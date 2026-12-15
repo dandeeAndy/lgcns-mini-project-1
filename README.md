@@ -102,28 +102,38 @@ cd lgcns-mini-project-2
 
 초기 코드 PR에는 DB 준비·문서 적재·서버 기동·화면 실행·테스트 명령을 실제로 확인한 뒤 추가합니다. 키, 토큰, 비밀번호는 Git, 스크린샷, 발표 자료, AI 대화에 넣지 않습니다.
 
-## Git 협업
+## Git 협업 (Git Flow)
 
-현재 기본 브랜치는 `develop`입니다. 이번 준비 문서는 [develop → main 변경 사항](https://github.com/dandeeAndy/lgcns-mini-project-2/compare/main...develop)을 검토해 PR로 반영합니다. 이후 강사 가이드에 따라 제출용 `main`에서 `feature/*`를 만들고 리뷰 후 `main`으로 병합합니다. `main`에는 직접 푸시하지 않습니다.
+기본 브랜치는 `develop`입니다. 기능 브랜치는 `develop`에서 만들고, PR도 `develop`으로 보냅니다. `main`은 제출·발표용이라 기능 동결 뒤 `release` 브랜치를 통해서만 갱신합니다. `main`과 `develop`에는 직접 푸시하지 않습니다.
 
-**초기 문서 병합 후** 첫 기능 작업 예시
+| 브랜치 | 용도 | 만드는 곳 | PR 대상 |
+| --- | --- | --- | --- |
+| `main` | 제출·발표용. 항상 실행되는 상태 | - | - |
+| `develop` | 기능을 모으는 통합 브랜치(기본 브랜치) | `main` | `main` (release로만) |
+| `feature/<설명>` | 기능 하나. 예: `feature/til-crud`, `feature/til-index` | `develop` | `develop` |
+| `fix/<설명>` | develop에서 찾은 버그 | `develop` | `develop` |
+| `release/<버전>` | 기능 동결 후 제출 준비(문서·버그 수정만) | `develop` | `main`, `develop` |
+| `hotfix/<설명>` | 제출 후 긴급 수정 | `main` | `main`, `develop` |
+
+### 기능 작업 순서
 
 ```bash
-git switch main
-git pull --ff-only origin main
-git switch -c feature/attendance
-# 담당 파일을 변경한 뒤
+git switch develop
+git pull --ff-only origin develop
+git switch -c feature/til-crud
+# 바꿀 파일을 수정한 뒤
 git status
-# 새 파일이 있으면 git add 파일경로 로 먼저 추가
-git add -p
+git add 새파일경로        # 새 파일은 경로를 지정해 따로 추가
+git add -p                # 기존 파일은 바뀐 부분을 확인하며 추가
 git diff --cached
-git commit -m "feat: 본인 출석 중복 등록 방지"
-git push -u origin feature/attendance
+git commit -m "feat: TIL 작성·수정 API"
+git push -u origin feature/til-crud
 ```
 
-- 새 파일은 `git add 파일경로`로 따로 추가합니다. PR 대상은 `main`인지 확인하고, 담당 기능과 재현 방법을 적습니다.
-- 커밋은 `feat`, `fix`, `docs`, `test` 등으로 의도를 표시합니다. 각자 본인 계정으로 커밋하고 설계 이유를 직접 설명합니다.
-- 공통 설정 변경은 A와 조율합니다. 매일 15분 동안 어제 한 일, 오늘 목표, 막힌 점을 공유합니다.
+- 작업 중에는 `git pull --rebase origin develop`으로 최신 `develop`을 따라갑니다. 이미 push한 내 브랜치를 rebase했다면 `git push --force-with-lease`로 올립니다. 다른 사람과 함께 쓰는 브랜치는 rebase하거나 force push하지 않습니다.
+- PR을 열 때 base 브랜치가 `develop`인지 확인합니다. 기본 브랜치가 `develop`이라 기본값을 그대로 두면 됩니다.
+- PR 본문에는 PR 양식에 따라 바꾼 기능, 확인 방법(Postman 요청·화면 캡처·실행한 명령), 관련 담당자를 적습니다.
+- 리뷰어 1명 이상이 승인하면 `develop`으로 squash merge합니다.
 
 ## 평가와 참고 자료
 
