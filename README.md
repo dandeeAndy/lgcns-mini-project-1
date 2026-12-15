@@ -1,168 +1,132 @@
 <div align="center">
 
-# LG CNS · 미니 프로젝트 2
+# LG CNS AM Inspire Camp 7기 · 미니 프로젝트 2
 
-**기획 단계 | 첫 회의에서 서비스 주제와 시연할 핵심 기능을 정합니다.**
+**6인 개발 계획 | 2026.12.15(화) ~ 12.21(월) | 개발 4.5일 · 발표 25분**
 
-[첫 회의 가이드](docs/kickoff.md) · [서비스 설계 예시](docs/design.md) · [이슈 만들기](https://github.com/dandeeAndy/lgcns-mini-project-2/issues/new/choose) · [Pull Requests](https://github.com/dandeeAndy/lgcns-mini-project-2/pulls)
+[첫 회의와 역할 배정](docs/kickoff.md) · [API 계약](docs/api.md) · [챗봇 검증 질문](docs/ai.md) · [발표·제출 점검표](docs/presentation.md)
 
 </div>
 
-## 처음 참여한다면
+> **기획 단계** · 주제와 팀원은 아직 확정 전입니다. 아래는 **스터디 일정·출석 관리와 AI 운영 도우미**를 가정한 6인 분담안입니다. 현재 저장소에는 설계 문서와 협업 양식이 있으며 실행 코드는 준비 전입니다.
 
-1. **기획 담당자**는 [20분 회의 가이드](docs/kickoff.md)를 따라 한 줄 소개, 일정, 시연 순서를 정합니다.
-2. **기능 담당자**는 [기능 이슈](https://github.com/dandeeAndy/lgcns-mini-project-2/issues/new?template=feature.md)에 완료 조건을 적고 담당자를 지정합니다.
-3. **개발자**는 [시작하기](#시작하기)에서 저장소를 복제한 뒤 [작업 흐름](#작업-흐름)에 따라 첫 PR을 엽니다.
+## 무엇을 만들까요?
 
-> 현재는 팀 프로젝트를 위한 문서와 협업 양식만 있습니다. 아래 표는 첫 회의에서 채울 항목입니다. 링크된 스터디 출석 서비스는 작성 예시입니다.
+스터디원이 일정과 출석을 한곳에서 관리하고, 챗봇 한 곳에서 **“출석 버튼을 두 번 누르면 어떻게 돼?”**와 **“나는 이번에 몇 번 출석했어?”**에 대한 답을 얻습니다. 첫 질문은 운영 규칙에서 근거를 찾고 두 번째 질문은 로그인한 회원의 실제 기록을 조회합니다.
 
-## 서비스 소개
+**12월 17일 최소 목표**는 브라우저에서 로그인 → 스터디 목록 조회 → 문서 질문 1건 → 내 데이터 질문 1건까지 끊김 없이 시연하는 것입니다.
 
-| 항목 | 첫 회의에서 정할 내용 |
-| --- | --- |
-| 서비스 이름과 목적 | 누가 어떤 상황에서 겪는 문제를 어떻게 해결하나요? |
-| 개발 기간 | 시작일, 첫 통합일, 발표일은 언제인가요? |
-| 첫 버전의 범위 | 1분 시연에서 반드시 보여줄 기능은 무엇인가요? |
-| 성공 기준 | 사용자가 어떤 결과를 확인하면 작업이 끝나나요? |
+## 6명은 어떻게 나눌까요?
 
-### 핵심 기능
-
-| 순서 | 화면과 경로 | 사용자 행동 | 완료 조건 |
+| 역할 | 맡을 기능 | 첫 작업 브랜치 예시 | 직접 시연할 결과 |
 | --- | --- | --- | --- |
-| 1. 진입 | 첫 화면 | 사용자가 작업 대상을 찾습니다. | 데이터가 있을 때와 비어 있을 때를 구분할 수 있습니다. |
-| 2. 실행 | 핵심 기능 화면 | 사용자가 원하는 작업을 실행합니다. | 성공 여부를 알 수 있고 실패하면 다시 시도할 수 있습니다. |
-| 3. 확인 | 결과 화면 | 사용자가 처리 결과를 확인합니다. | 기대한 결과와 실제 화면이 일치합니다. |
+| A · 백엔드 | 회원·JWT·보안, 공통 설정과 DB 연결 | `feature/auth` | 가입 후 로그인, 토큰 없는 요청 차단 |
+| B · 백엔드 | 스터디 CRUD, 참여, 목록 페이징 | `feature/studies` | 스터디 생성·참여, 운영자 권한 검증 |
+| C · 백엔드·AI | 일정·출석, 내 기록 조회 Tool | `feature/attendance` | 중복 없이 출석하고 내 기록 조회 |
+| D · AI | ChatClient, 프롬프트, RAG, Tool 통합 | `feature/assistant` | 문서와 내 데이터 구분, 근거 없는 질문 처리 |
+| E · 프론트엔드 | 회원가입·로그인·목록, 인증 상태 | `feature/auth-ui` | 로그인부터 목록에서 스터디 참여까지 |
+| F · 프론트엔드 | 상세·등록 및 수정·챗봇 | `feature/study-ui` | 출석 후 챗봇에서 변경된 횟수 확인 |
 
-실제 화면 경로와 기능명이 정해지면 각 행을 교체하고 관련 이슈를 연결합니다.
+팀장은 한 명이 겸임합니다. [계획서의 역할표](docs/kickoff.md)에 GitHub 아이디와 부재일을 기록하고 각자 [첫 이슈](https://github.com/dandeeAndy/lgcns-mini-project-2/issues/new?template=feature.md)를 만드세요. A와 D는 첫날 공통 기반을 함께 검증합니다. B·E는 목록, C·F는 출석 예시를 먼저 맞춥니다.
 
-## 팀원과 역할
+## 필수 범위와 팀 제안
 
-파트는 예시입니다. 기능별로 나눌 경우 한 사람이 화면부터 데이터 처리까지 맡아도 됩니다.
-
-| 파트 | 담당자 | 작업 브랜치 예시 | 담당 범위 |
-| --- | --- | --- | --- |
-| 기획·설계 | 미정 | `docs/1-scope` | 핵심 시나리오, 화면 흐름, 완료 조건 |
-| 프론트엔드 | 미정 | `feat/2-home` | 화면 구현, 입력 검증, 로딩·오류 표시 |
-| 백엔드 | 미정 | `feat/3-api` | API, 데이터 모델, 권한 확인, 테스트 |
-| 통합·발표 | 미정 | `chore/4-demo` | 실행 환경, 통합 테스트, 시연 데이터와 발표 준비 |
-
-## 기술 스택
-
-| 구분 | 선택한 기술 | 함께 기록할 내용 |
+| 영역 | 강사 가이드 기준 | 이 설계의 제안 |
 | --- | --- | --- |
-| 화면 | 미정 | 프레임워크, 버전, UI 구성 방식 |
-| 서버 | 미정 | 언어, 런타임, 빌드 도구 |
-| 데이터 | 미정 | 저장 방식, 초기 데이터 준비 방법 |
-| 테스트·배포 | 미정 | 테스트 명령, 시연 환경, 배포 주소 |
-| 협업 | Git · GitHub | Issues로 작업을 나누고 Pull Requests로 리뷰합니다. |
+| 업무 | 도메인 1개, JPA 엔티티 4~6개, 관계 2개 이상 | 회원·스터디·참여·일정·출석 5개, 관계 6개 |
+| 서버 | Java 17, Spring Boot 4.0.x, JPA, REST, 검증·예외, Security 7.x, JWT, 페이징 | Maven, jjwt 0.12.7, 목록 10건씩, 본인·운영자 확인 |
+| 화면 | Next.js 또는 React, 화면 5~8개, 라우팅·인증 상태·로딩 | Next.js App Router + TypeScript, [화면 6개](docs/frontend.md) |
+| AI | 같은 Spring Boot 내 Spring AI 2.0.3, Chat + RAG + Tool 또는 MCP | 챗봇 1개, OpenAI gpt-4o-mini, 읽기 전용 `@Tool` |
+| 저장소 | MariaDB와 PGvector 분리, OpenAI 임베딩 | 로컬 MariaDB, Docker PGvector, text-embedding-3-small 1536차원 |
 
-## 시작하기
+```text
+Next.js (3000) → Spring Boot (8080)
+                 ├─ JWT · 업무 API → JPA → MariaDB (3306)
+                 └─ Spring AI → ChatClient → OpenAI
+                              ├─ 규칙 질문 → PGvector (5432)
+                              └─ 내 기록 → @Tool → 로그인 회원의 출석 조회
+```
 
-Git이 설치된 터미널에서 실행합니다. 공개 저장소이므로 누구나 복제할 수 있습니다.
+[전체 구성도](docs/design.md) · [데이터 관계도](docs/database.md) · [테스트용 운영 규칙](docs/rules.md)
+
+## 일정과 완료 기준
+
+| 날짜 | 함께 확인할 결과 |
+| --- | --- |
+| 12/15 화 | 주제와 API 합의. **18시까지** 두 DB 연결, JWT 로그인, CORS·공통 오류, ChatClient 첫 호출, 전원 복제·실행 확인 |
+| 12/16 수 | 업무 API와 챗봇을 Postman에서 검증하고 화면의 예시 응답과 대조 |
+| 12/17 목 | 로그인 → 목록 → RAG → Tool을 실제 화면에서 시연 |
+| 12/18 금 | 질문 10개 전후 비교, 예외와 권한 점검, **오후 기능 동결** |
+| 12/21 월 | 오전 새 PC 검증·리허설, 산출물 제출, 14~17시 중 조별 25분 발표 |
+
+## 개발 산출물
+
+아래 문서 7종은 구현 전 초안입니다. 기능을 병합할 때 실제 클래스, API, 실행 결과를 반영합니다.
+
+| 문서 | 주 담당 | 확인할 내용 |
+| --- | --- | --- |
+| [01 프로젝트 계획서](docs/kickoff.md) | 팀장·전원 | 역할, 부재일, 일정, 기능별 완료 기준 |
+| [02 시스템 아키텍처 설계서](docs/design.md) | A·D | Spring AI 위치, DB 분리, 데이터 흐름 |
+| [03 데이터베이스 설계서](docs/database.md) | B·C | ERD, 키와 제약, 벡터 메타데이터 |
+| [04 API 설계서](docs/api.md) | B 취합·전원 검토 | 인증, 업무, 챗봇의 요청·응답 |
+| [05 Backend 개발 명세서](docs/backend.md) | A·B·C | 공통 설정, 인증, 소유권과 예외 |
+| [06 Frontend 개발 명세서](docs/frontend.md) | E·F | 페이지, 상태, 로딩·실패 처리 |
+| [07 AI 모듈 연동 명세서](docs/ai.md) | D·C | 프롬프트, 검색, Tool, 검증 질문 |
+
+**제출물**은 실행 가능한 저장소 URL과 README, 빈 환경변수 예시, 문서 7종, 발표 자료(PPT 또는 PDF)입니다. [25분 발표 구성](docs/presentation.md)에 시연 순서와 제출 체크리스트를 정리했습니다. 데모 영상은 선택입니다.
+
+## 실행 준비
+
+현재는 아래 명령으로 문서와 환경변수 양식을 받을 수 있습니다.
 
 ```bash
 git clone https://github.com/dandeeAndy/lgcns-mini-project-2.git
 cd lgcns-mini-project-2
-git branch --show-current
 ```
 
-마지막 명령의 결과는 `develop`입니다. 원본 저장소에 직접 작업 브랜치를 올리려면 쓰기 권한이 필요합니다.
-
-### 로컬 실행과 환경 변수
-
-아직 실행할 앱은 없습니다. 프로젝트 초기 설정을 맡은 팀원은 첫 코드 PR에 아래 내용을 포함합니다.
-
-- [ ] 필요한 도구와 버전, 설치 명령을 적습니다.
-- [ ] 환경 변수가 필요하면 값이 비어 있는 `.env.example`을 추가하고 각 키의 용도를 설명합니다.
-- [ ] 서버 실행 명령, 접속 주소, 정상 실행 시 나타나는 화면을 적습니다.
-- [ ] 테스트와 빌드 명령을 적고, 다른 팀원이 새로 복제한 폴더에서 따라 해 봅니다.
-
-실제 비밀번호와 API 키는 로컬 설정이나 배포 환경에만 보관합니다. 커밋 전에는 `git diff --cached`로 올릴 내용을 확인하세요.
-
-## 서비스 구조와 데이터 모델
-
-[설계 문서](docs/design.md)에서 화면 동작 → 서버 요청 → 데이터 저장 → 결과 표시 순서를 확인할 수 있습니다. 실제 기능을 설계할 때 아래 세 가지를 먼저 합의합니다.
-
-| 합의할 항목 | 확인할 질문 |
+| 위치 | 용도 |
 | --- | --- |
-| 화면과 API | 어떤 값을 보내고, 어떤 응답이 오면 화면을 바꾸나요? |
-| 데이터 모델 | 무엇을 저장하고, 같은 요청이 두 번 들어오면 어떻게 처리하나요? |
-| 예외 처리 | 권한이 없거나 데이터가 사라지면 사용자에게 무엇을 보여주나요? |
+| `docs/` | 계획·설계·개발 명세, 운영 규칙 예시와 발표 점검표 |
+| `.github/` | [이슈](https://github.com/dandeeAndy/lgcns-mini-project-2/issues/new/choose)와 [PR 작성 양식](.github/pull_request_template.md) |
+| `backend/` (예정) | Maven 프로젝트, Spring Boot와 Spring AI |
+| `frontend/` (예정) | Next.js 화면과 API 요청 |
 
-## 폴더 구조
+[.env.example](.env.example)은 값이 비어 있는 서버용 양식입니다. 실제 값은 각자 IDE 실행 설정이나 프로세스 환경변수로 주입합니다.
 
-```text
-lgcns-mini-project-2/
-├── .github/
-│   ├── ISSUE_TEMPLATE/
-│   │   ├── feature.md              기능 제안
-│   │   └── bug.md                  버그 재현과 기대 동작
-│   └── pull_request_template.md    PR 작성 양식
-├── docs/
-│   ├── kickoff.md                  첫 회의 진행 가이드
-│   └── design.md                   요청·응답, 데이터 모델, 테스트 예시
-├── .gitignore                      로컬 설정과 비밀 파일 제외
-└── README.md                       프로젝트 소개와 협업 방법
-```
+| 키 | 용도 |
+| --- | --- |
+| `DB_USERNAME`, `DB_PASSWORD` | MariaDB의 appdb 접속 |
+| `VECTOR_DB_USERNAME`, `VECTOR_DB_PASSWORD` | PGvector의 vectordb 접속 |
+| `JWT_SECRET` | 서버 토큰 서명 |
+| `OPENAI_API_KEY` | 서버의 채팅·임베딩 호출 |
 
-## 브랜치 전략
+초기 코드 PR에는 DB 준비·문서 적재·서버 기동·화면 실행·테스트 명령을 실제로 확인한 뒤 추가합니다. 키, 토큰, 비밀번호는 Git, 스크린샷, 발표 자료, AI 대화에 넣지 않습니다.
 
-| 브랜치 | 용도 | 변경 방법 |
-| --- | --- | --- |
-| `main` | 발표·배포용 버전 | 통합 검증 후 `develop`에서 PR |
-| `develop` | 기본 브랜치, 팀 작업 통합 | 작업 브랜치에서 PR |
-| `feat/*`, `fix/*`, `docs/*` 등 | 기능, 수정, 문서 작업 | 최신 `develop`에서 분기 |
+## Git 협업
 
-브랜치는 `타입/이슈번호-짧은설명`을 권장합니다. 한 브랜치에 한 가지 작업을 담으면 리뷰하기 쉽습니다.
+현재 기본 브랜치는 `develop`입니다. 이번 준비 문서는 [develop → main 변경 사항](https://github.com/dandeeAndy/lgcns-mini-project-2/compare/main...develop)을 검토해 PR로 반영합니다. 이후 강사 가이드에 따라 제출용 `main`에서 `feature/*`를 만들고 리뷰 후 `main`으로 병합합니다. `main`에는 직접 푸시하지 않습니다.
 
-## 작업 흐름
-
-다음은 쓰기 권한이 있는 팀원이 1번 이슈에서 서비스 소개를 작성하는 예시입니다. 실제 이슈 번호에 맞게 브랜치 이름을 바꿔 주세요.
+**초기 문서 병합 후** 첫 기능 작업 예시
 
 ```bash
-git switch develop
-git pull --ff-only origin develop
-git switch -c docs/1-scope
-```
-
-`README.md`를 수정하고 변경 내용을 확인한 뒤 올립니다.
-
-```bash
-git add README.md
+git switch main
+git pull --ff-only origin main
+git switch -c feature/attendance
+# 담당 파일을 변경한 뒤
+git status
+# 새 파일이 있으면 git add 파일경로 로 먼저 추가
+git add -p
 git diff --cached
-git commit -m "docs: 서비스 소개와 핵심 기능 정리"
-git push -u origin docs/1-scope
+git commit -m "feat: 본인 출석 중복 등록 방지"
+git push -u origin feature/attendance
 ```
 
-GitHub에서 **Compare & pull request**를 누르고 대상 브랜치가 `develop`인지 확인합니다. [PR 양식](.github/pull_request_template.md)에 따라 변경 내용, 관련 이슈, 확인 방법을 적습니다.
+- 새 파일은 `git add 파일경로`로 따로 추가합니다. PR 대상은 `main`인지 확인하고, 담당 기능과 재현 방법을 적습니다.
+- 커밋은 `feat`, `fix`, `docs`, `test` 등으로 의도를 표시합니다. 각자 본인 계정으로 커밋하고 설계 이유를 직접 설명합니다.
+- 공통 설정 변경은 A와 조율합니다. 매일 15분 동안 어제 한 일, 오늘 목표, 막힌 점을 공유합니다.
 
-### PR과 리뷰
+## 평가와 참고 자료
 
-| 방향 | 권장 리뷰 | 권장 병합 방식 |
-| --- | --- | --- |
-| 작업 브랜치 → `develop` | 팀원 1명 | Squash and merge |
-| `develop` → `main` | 발표·배포 담당자 | Create a merge commit |
+팀 결과물은 백엔드 40점, 프론트엔드 30점, AI 20점, 설계·문서 10점입니다. 최종 평가는 **개인 70%**(기여 30·이해 30·협업 10)와 **팀 30%**입니다. 각자 구현한 코드, 검증 결과와 리뷰 기록을 함께 남깁니다.
 
-위 표는 팀이 정할 수 있는 권장 규칙입니다. 충돌이 생기면 작업 브랜치에서 최신 `origin/develop`을 병합하고, 충돌을 해결한 뒤 다시 검증합니다.
-
-### 커밋 메시지
-
-제목은 `타입: 변경 내용`으로 작성합니다. 이유가 필요한 경우 한 줄을 비우고 본문에 적습니다.
-
-| 타입 | 용도 | 예시 |
-| --- | --- | --- |
-| `feat` | 기능 추가 | `feat: 목록 검색 기능 추가` |
-| `fix` | 오류 수정 | `fix: 빈 검색어로 요청하는 문제 수정` |
-| `refactor` | 동작을 유지하며 구조 개선 | `refactor: 입력 검증 로직 분리` |
-| `test` | 테스트 작성 | `test: 중복 요청 처리 검증` |
-| `docs` | 문서 변경 | `docs: 로컬 실행 방법 추가` |
-| `chore` | 설정과 도구 관리 | `chore: 코드 포맷 설정 추가` |
-
-## 발표와 배포
-
-배포 환경은 미정입니다. 발표 전에는 아래 순서로 확인합니다.
-
-1. 다른 팀원이 새로 복제한 상태에서 실행 방법을 검증합니다.
-2. 시연용 데이터로 핵심 기능과 실패 상황을 한 번씩 확인합니다.
-3. 검증한 `develop`을 `main`으로 병합합니다.
-4. 배포했다면 README 상단에 시연 주소를 추가합니다. 로컬 발표라면 실행 순서와 데이터 초기화 방법을 기록합니다.
+[강사 프로젝트 가이드](https://github.com/inspirecamp7/Project_Guide/blob/main/1-1%ED%94%84%EB%A1%9C%EC%A0%9D%ED%8A%B8_%EA%B0%80%EC%9D%B4%EB%93%9C.md) · [평가표](https://github.com/inspirecamp7/Project_Guide/blob/main/1-2.%ED%94%84%EB%A1%9C%EC%A0%9D%ED%8A%B8_%ED%8F%89%EA%B0%80%ED%91%9C.md) · [발표 안내](https://github.com/inspirecamp7/Project_Guide/blob/main/2-1.%ED%94%84%EB%A1%9C%EC%A0%9D%ED%8A%B8%EB%B0%9C%ED%91%9C_%EC%95%88%EB%82%B4.md) · [공개 자료 전체](https://github.com/inspirecamp7/Project_Guide/tree/main)
