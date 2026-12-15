@@ -139,22 +139,23 @@ npm run lint && npm run build
 - OpenAI 키는 Backend의 `OPENAI_API_KEY`에만 둔다. `NEXT_PUBLIC_`으로 시작하는 변수에는 비밀 값을 넣지 않는다.
 - 키를 로그, 캡처, 발표 자료에 노출하지 않는다.
 
-## 7. Git 브랜치 전략 (Git Flow)
+## 7. Git 브랜치 전략 (develop 통합, main 배포)
 
 | 브랜치 | 용도 | 만드는 곳 | 합치는 곳 |
 | --- | --- | --- | --- |
-| `main` | 제출·발표용. 항상 실행되는 상태 | - | - |
-| `develop` | 통합 브랜치 | `main` | `main` (release로만) |
+| `develop` | 개발 통합 브랜치. 모든 기능 PR이 여기로 병합된다 | `main` | `main` (배포할 때만) |
 | `feature/<담당>-<설명>` | 기능 하나. 예: `feature/be2-til-crud`, `feature/ai-til-index`, `feature/fe1-chat` | `develop` | `develop` |
 | `fix/<설명>` | develop 버그 | `develop` | `develop` |
-| `release/<버전>` | 기능 동결 후 제출 준비 (문서·버그 수정만). 예: `release/1.0.0` | `develop` | `main`, `develop` |
-| `hotfix/<설명>` | 제출 후 긴급 수정 | `main` | `main`, `develop` |
+| `main` | 배포 브랜치. 배포·제출할 때만 develop을 합친다. 항상 실행되는 상태 | - | - |
+| `hotfix/<설명>` | 배포 후 main에서 발견된 긴급 수정 | `main` | `main`, `develop` |
 
+- 평소 작업은 모두 `develop`에 병합한다. `main`은 배포할 때만 쓴다.
 - `main`과 `develop`에 직접 push하지 않는다. 모든 변경은 PR로 들어간다.
 - 브랜치 이름은 소문자와 `-`만 쓰고, 앞에 담당(`be1`, `be2`, `fe1`, `fe2`, `ai`)을 붙인다.
 - 작업 중에는 `git pull --rebase origin develop`으로 최신을 따라간다. 다른 사람이 쓰는 브랜치는 rebase나 force push하지 않는다.
-- 2일차 끝(기능 동결)에 `release/1.0.0`을 만들고, 그 뒤 develop에는 새 기능을 합치지 않는다.
-- `main`에 합친 뒤 `v1.0.0` 태그를 단다.
+- 배포할 때는 Team Lead가 `develop → main` PR을 만들고, 통합 테스트(실행·최소 완성선 시연)를 통과한 뒤 merge commit으로 합친다.
+- `main`에 합친 뒤 버전 태그(`v1.0.0`, `v1.0.1` …)를 단다.
+- 2일차 끝(기능 동결) 뒤에는 `develop`에 새 기능을 합치지 않고, 버그 수정·문서만 합친 뒤 제출 전에 `main`으로 배포한다.
 
 ## 8. 커밋과 PR
 
@@ -165,7 +166,7 @@ npm run lint && npm run build
   - Backend: `./mvnw test` (가능하면 `./mvnw spring-boot:run`으로 기동까지 확인)
   - Frontend: `npm run lint && npm run build`
   - AI를 바꿨다면: 평가 질문(RAG 4, Tool 4, 둘 다 2, 범위 밖 3)을 돌려 결과를 PR에 적는다
-- 리뷰어 1명 이상 승인 후 `develop`으로 squash merge한다. release와 hotfix는 merge commit으로 합친다.
+- 리뷰어 1명 이상 승인 후 `develop`으로 squash merge한다. `develop → main` 배포 PR과 hotfix는 merge commit으로 합친다.
 
 ## 9. 하지 말아야 할 것
 
