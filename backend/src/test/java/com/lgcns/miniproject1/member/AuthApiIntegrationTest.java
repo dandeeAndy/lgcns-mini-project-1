@@ -114,6 +114,14 @@ class AuthApiIntegrationTest {
     }
 
     @Test
+    @DisplayName("비밀번호 확인 값은 보내지 않아도 가입된다 (화면에서 먼저 검사)")
+    void signupWithoutPasswordConfirm() throws Exception {
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"lemon01\",\"email\":\"lemon@test.com\",\"nickname\":\"레몬\",\"password\":\"password123\"}"))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     @DisplayName("중복 아이디·이메일: 409, 해당 칸 아래 문구")
     void signupDuplicate() throws Exception {
         signup("lemon01", "lemon@test.com");

@@ -28,10 +28,9 @@ public record SignupRequest(
         @Size(min = 8, max = 64, message = "비밀번호는 8자 이상 64자 이하로 입력하세요.")
         String password,
 
-        @NotBlank(message = "비밀번호를 한 번 더 입력하세요.")
-        String passwordConfirm
+        String passwordConfirm // 선택: 화면이 먼저 검사한다. 보내면 서버도 한 번 더 확인한다
 ) {
-    /** 비밀번호 확인 칸이 같은지. 틀리면 data.errors.passwordConfirm 으로 내려간다 */
+    /** 비밀번호 확인 값을 보냈다면 같은지. 틀리면 data.errors.passwordConfirm 으로 내려간다 */
     @AssertTrue(message = "비밀번호가 일치하지 않습니다.")
     public boolean isPasswordConfirm() {
         return password == null || passwordConfirm == null || password.equals(passwordConfirm);
