@@ -212,6 +212,92 @@ class AuthApiIntegrationTest {
     }
 
     @Test
+    @DisplayName("한글·이모지 닉네임은 앞뒤 공백만 빼고 그대로 저장, 특수문자 전부 들어간 비밀번호로 로그인")
+    void koreanNicknameAndSpecialPassword() throws Exception {
+        String special = "A1 !\\\"#$%&'()*+,-./:;<=>?@[\\\\]^_`{|}~"; // JSON 안의 \" 와 \\ 는 각각 " 와 \
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"lemon01\",\"email\":\"lemon@test.com\",\"nickname\":\"  레몬🍋 테스트 \","
+                                + "\"password\":\"" + special + "\",\"passwordConfirm\":\"" + special + "\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.nickname").value("레몬🍋 테스트"));
+
+        String body = mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"lemon01\",\"password\":\"" + special + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat((String) JsonPath.read(body, "$.data.nickname")).isEqualTo("레몬🍋 테스트");
+    }
+
+    @Test
+    @DisplayName("아이디·이메일은 소문자로 통일: 대문자로 가입한 아이디도 소문자로 로그인, 대소문자만 다른 이메일은 중복")
+    void caseInsensitiveUsernameAndEmail() throws Exception {
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                        .content(signupJson(" Lemon01 ", "Lemon@Test.com", "레몬", "password123", "password123")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.username").value("lemon01"));
+
+        assertThat(loginAndGetToken("LEMON01", "password123")).isNotBlank();
+
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                        .content(signupJson("lemon02", "LEMON@test.COM", "레몬2", "password123", "password123")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.data.errors.email").value("이미 가입한 이메일입니다"));
+    }
+
+    @Test
+    @DisplayName("한글 비밀번호는 가입 400, 72바이트 넘는 비밀번호로 로그인하면 500이 아니라 401")
+    void nonAsciiPassword() throws Exception {
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                        .content(signupJson("lemon01", "lemon@test.com", "레몬", "비밀번호한글입력", "비밀번호한글입력")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.data.errors.password").value("비밀번호는 영문, 숫자, 특수문자만 쓸 수 있어요."));
+
+        signup("lemon01", "lemon@test.com");
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"lemon01\",\"password\":\"" + "한".repeat(64) + "\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("LOGIN_FAILED"));
+    }
+
+    @Test
+    @DisplayName("닉네임: 다듬은 뒤 1자거나 줄바꿈이 있으면 400")
+    void nicknameRules() throws Exception {
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                        .content(signupJson("lemon01", "lemon@test.com", " 가 ", "password123", "password123")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.data.errors.nickname").value("닉네임은 2자 이상 20자 이하로 입력하세요."));
+
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                        .content(signupJson("lemon01", "lemon@test.com", "줄\\n바꿈", "password123", "password123")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.data.errors.nickname").value("닉네임에 줄바꿈이나 제어 문자는 쓸 수 없어요."));
+    }
+
+    @Test
+    @DisplayName("JSON이 아닌 Content-Type: 500이 아니라 415")
+    void unsupportedMediaType() throws Exception {
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.TEXT_PLAIN).content("username=a"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
+    }
+
+    @Test
+    @DisplayName("소문자 bearer도 받아들이고, 토큰은 맞는데 회원이 없어졌으면 401")
+    void bearerCaseAndDeletedMember() throws Exception {
+        signup("lemon01", "lemon@test.com");
+        String token = loginAndGetToken("lemon01", "password123");
+
+        mockMvc.perform(get("/api/members/me").header(HttpHeaders.AUTHORIZATION, "bearer " + token))
+                .andExpect(status().isOk());
+
+        memberRepository.deleteAll();
+        mockMvc.perform(get("/api/members/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
     @DisplayName("잘못된 JSON 본문: 400 INVALID_INPUT")
     void malformedJson() throws Exception {
         mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("{oops"))

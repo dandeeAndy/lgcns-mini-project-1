@@ -18,11 +18,15 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+
 /** 회원가입·로그인 업무 */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuthService {
+
+    private static final int MAX_PASSWORD_BYTES = 72;
 
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
@@ -42,7 +46,7 @@ public class AuthService {
                 .username(request.username())
                 .email(request.email())
                 .password(passwordEncoder.encode(request.password())) // 원래 비밀번호는 저장하지 않는다
-                .nickname(request.nickname().strip())
+                .nickname(request.nickname())
                 .role(Role.ROLE_USER)
                 .build());
         log.info("[AUDIT] 회원가입 memberId={}", member.getId());
@@ -52,6 +56,11 @@ public class AuthService {
     /** 로그인: 아이디·비밀번호 확인 → JWT 발급 */
     @Transactional(readOnly = true)
     public LoginResponse login(LoginRequest request) {
+        // BCrypt는 72바이트까지만 비교한다. 가입 규칙(영문·숫자·특수문자 64자)으로는 나올 수 없는 값이므로 바로 실패 처리
+        if (request.password().getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+            log.info("[AUDIT] 로그인 실패: 비밀번호 길이 초과");
+            throw new BusinessException(ErrorCode.LOGIN_FAILED);
+        }
         Authentication authentication;
         try {
             authentication = authenticationManager.authenticate(

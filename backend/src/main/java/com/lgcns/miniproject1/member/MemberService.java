@@ -17,6 +17,6 @@ public class MemberService {
     public MemberResponse getMe(Long memberId) {
         return memberRepository.findById(memberId)
                 .map(MemberResponse::from)
-                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND)); // 토큰은 있는데 탈퇴한 경우
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED)); // 토큰은 올바른데 회원이 없어진 경우 → 다시 로그인
     }
 }
