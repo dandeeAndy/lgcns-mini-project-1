@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 /**
  * 대화기록 테이블(chat_message). 학습 튜터와 주고받은 말풍선 하나 = 한 행.
  * 회원 1 : 메시지 N. 화면을 다시 열 때 GET /api/chat/messages로 이 기록을 보여 준다.
- * 저장은 AI 담당의 POST /api/chat이 질문·답변마다 한 줄씩 넣는다.
+ * 저장은 Spring의 POST /api/chat이 AI 서비스 답을 받은 뒤 질문·답 두 줄을 한 트랜잭션으로 넣는다.
  * (AI의 ChatMemory = "LLM이 앞 대화를 기억하는 기능"과는 별개. 이건 화면에 다시 보여 줄 기록이다.)
  */
 @Entity

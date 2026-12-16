@@ -1,6 +1,7 @@
 package com.lgcns.miniproject1.exception;
 
 import com.lgcns.miniproject1.common.ApiResponse;
+import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -60,8 +62,9 @@ public class GlobalExceptionHandler {
         return badRequest(null);
     }
 
-    /** 쿼리 파라미터 누락·타입 오류 (예: page=abc) */
-    @ExceptionHandler({MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class})
+    /** 쿼리 파라미터 누락·타입 오류·범위 오류 (예: page=abc, size=1000) */
+    @ExceptionHandler({MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class,
+            HandlerMethodValidationException.class, ConstraintViolationException.class})
     public ResponseEntity<ApiResponse<?>> handleBadParameter(Exception e) {
         log.info("[BadRequest] {}", e.getMessage());
         return badRequest(null);
