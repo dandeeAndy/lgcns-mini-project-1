@@ -35,7 +35,7 @@ Claude Code가 이 저장소에서 작업할 때 읽는 파일이다. 팀 규칙
 | --- | --- | --- |
 | BE1 (공통 기반) | 프로젝트 생성, `DataSourceConfig`, 회원가입·로그인 JWT, CORS, 공통 오류 응답, Category, ChatMessage, `/api/members/me`, `/api/categories`, `/api/chat/messages`, `POST /api/chat`(AI 서비스로 중계), AI 클라이언트(질문·색인·색인 삭제 호출) | `config/`, `security/`, `exception/`, `member/`, `category/`, `chat/`, `aiclient/`, `pom.xml`, `application.properties`, `docker-compose.yml` |
 | BE2 (TIL 글) | TilPost 엔티티, 작성·수정·삭제·상세·목록 API, 소유자 검증, 저장·수정·삭제 뒤 AI 클라이언트로 색인 요청, `indexed_at` 관리와 기동 시 재색인 | `til/` (엔티티, Repository, Service, Controller, DTO) |
-| AI | Python AI 서비스: 내부 API(질문, 색인, 색인 삭제), RAG, `@tool` 2개(`my_recent_tils(days)`: 최근 N일 글 목록, `my_til_count_by_category()`: 과목별 글 개수), 시스템 프롬프트, 평가 질문 | `ai/` 전체(`src/til_ai/`, `prompts/`, `tests/`) |
+| AI | Python AI 서비스: 내부 API(질문, 색인, 색인 삭제), RAG, `@tool` 2개(`my_recent_tils(days)`: 최근 N일 글 목록, `my_til_count_by_category()`: 과목별 글 개수), 시스템 프롬프트, 평가 질문 | `ai/` 전체(`src/til_ai/`, `tests/`) |
 | FE1 | 로그인·회원가입·챗봇 화면, API 클라이언트, 인증 처리 | `app/login`, `app/signup`, `app/chat`, `components/auth`, `components/chat`, `lib/api` |
 | FE2 | TIL 목록·상세·작성·수정 화면, 공통 컴포넌트 | `app/tils/**`, `components/til`, `components/common` |
 
@@ -127,9 +127,9 @@ npm run lint && npm run build
 ### 6.3 AI (Python 서비스 `ai/`)
 
 - Python 3.12, 의존성은 `uv`로 관리한다. 패키지는 `uv add`로만 추가하고 `pyproject.toml`과 `uv.lock`을 함께 커밋한다.
-- 패키지 의존 방향은 `api → services → llm·rag·tools → db`이다. `fastapi`는 `api/`와 앱을 만드는 `main.py`에서만 import한다. 아래 층이 위 층을 import하지 않는다.
+- 패키지 의존 방향은 `api → agents·indexing`, `agents → agentkit·retrieval·db`, `indexing → retrieval`이다. `agentkit`·`retrieval`·`db`는 `agents`·`indexing`·`api`를 import하지 않는다. `retrieval`은 PGvector를 쓰고 til_db(`db/`)는 쓰지 않는다. `fastapi`는 `api/`와 앱을 만드는 `main.py`에서만 import한다.
 - 모델 이름과 옵션(temperature, k, 점수 기준)은 `config.py`의 `Settings`와 `.env`로만 바꾼다. `config.py` 밖의 코드에 모델 옵션 값을 직접 쓰지 않는다.
-- 프롬프트는 `ai/prompts/system.md`에만 둔다. 코드에 프롬프트 문자열을 넣지 않는다.
+- 프롬프트는 에이전트 폴더의 `prompt.md`(학습 튜터는 `ai/src/til_ai/agents/tutor/prompt.md`)에만 둔다. 코드에 프롬프트 문자열을 넣지 않는다.
 - 역할은 "학습 튜터"로 고정한다. 내 TIL에 있는 내용만 근거로 답하고, 근거 글의 제목과 날짜를 밝힌다. 없으면 "TIL에 기록이 없다"고 답한다.
 - AI 서비스는 memberId를 Spring이 보낸 내부 API 요청에서만 읽는다. AI 서비스는 요청마다 memberId를 묶은 Tool 함수를 새로 만들고, LLM이 채우는 Tool 인자에는 memberId를 넣지 않는다.
 - Tool은 `my_recent_tils(days)`(최근 N일 글의 제목·과목·날짜)와 `my_til_count_by_category()`(과목별 글 개수) 두 개다. Tool은 MariaDB를 SELECT 권한만 있는 계정으로 읽는다.
