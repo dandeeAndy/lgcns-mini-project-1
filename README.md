@@ -1,6 +1,6 @@
 <div align="center">
 
-# LG CNS AM Inspire Camp 7기 · 미니 프로젝트 2
+# LG CNS AM Inspire Camp 7기 · 미니 프로젝트 1
 
 **6인 개발 계획 | 2026.12.15(화) ~ 12.21(월) | 개발 4.5일 · 발표 25분**
 
