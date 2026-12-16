@@ -27,16 +27,16 @@ public class Member {
     private Long id;
 
     @Column(name = "username", nullable = false, unique = true, length = 20)
-    private String username; // 로그인 아이디. 영문·숫자 4~20자, 중복 불가
+    private String username; // 로그인 아이디. 영문 소문자·숫자·_ 1~20자, 중복 불가
 
     @Column(name = "email", nullable = false, unique = true, length = 100)
     private String email; // 기획서: 100자 이하, 중복 불가
 
     @Column(name = "password", nullable = false, length = 100)
-    private String password; // BCrypt 해시값(60자). 원래 비밀번호(8~64자)는 저장하지 않는다
+    private String password; // BCrypt 해시값(60자). 원래 비밀번호(8~20자)는 저장하지 않는다
 
     @Column(name = "nickname", nullable = false, length = 20)
-    private String nickname; // 기획서: 2~20자
+    private String nickname; // 입력 규칙 2~12자 (칸 길이는 여유 있게 20 유지)
 
     @Enumerated(EnumType.STRING) // 숫자(0,1)가 아니라 "ROLE_USER" 글자로 저장
     @Column(name = "role", nullable = false, length = 20)
@@ -53,6 +53,11 @@ public class Member {
         this.password = password;
         this.nickname = nickname;
         this.role = (role != null) ? role : Role.ROLE_USER;
+    }
+
+    /** 비밀번호 재설정. 암호화된 값만 받는다 */
+    public void changePassword(String encodedPassword) {
+        this.password = encodedPassword;
     }
 
     public void changeNickname(String nickname) {

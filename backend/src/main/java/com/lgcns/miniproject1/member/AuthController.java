@@ -8,6 +8,9 @@ import com.lgcns.miniproject1.member.dto.CheckUsernameRequest;
 import com.lgcns.miniproject1.member.dto.FindIdRequest;
 import com.lgcns.miniproject1.member.dto.FindIdResponse;
 import com.lgcns.miniproject1.member.dto.LoginRequest;
+import com.lgcns.miniproject1.member.dto.PasswordResetConfirmRequest;
+import com.lgcns.miniproject1.member.dto.PasswordResetRequest;
+import com.lgcns.miniproject1.member.dto.PasswordResetSentResponse;
 import com.lgcns.miniproject1.member.dto.LoginResponse;
 import com.lgcns.miniproject1.member.dto.SignupRequest;
 import com.lgcns.miniproject1.member.dto.SignupResponse;
@@ -22,7 +25,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 회원가입·중복 확인·로그인·아이디 찾기·로그아웃 API */
+/** 회원가입·중복 확인·로그인·아이디 찾기·비밀번호 재설정·로그아웃 API */
 @Slf4j
 @RestController
 @RequestMapping("/api/auth")
@@ -30,6 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final PasswordResetService passwordResetService;
 
     /** 회원가입 → 201 Created */
     @PostMapping("/signup")
@@ -69,6 +73,19 @@ public class AuthController {
     @PostMapping("/find-id")
     public ResponseEntity<ApiResponse<FindIdResponse>> findId(@Valid @RequestBody FindIdRequest request) {
         return ResponseEntity.ok(ApiResponse.ok(authService.findId(request)));
+    }
+
+    /** 비밀번호 찾기: 가입 이메일로 보안키 메일 보내기 → 200 OK + 가린 이메일, 없는 이메일 404, 메일 실패 503 */
+    @PostMapping("/password-reset/request")
+    public ResponseEntity<ApiResponse<PasswordResetSentResponse>> requestPasswordReset(@Valid @RequestBody PasswordResetRequest request) {
+        return ResponseEntity.ok(ApiResponse.ok(passwordResetService.request(request)));
+    }
+
+    /** 비밀번호 재설정: 보안키 + 새 비밀번호 → 204 No Content, 보안키가 틀리거나 만료·사용됐으면 400 */
+    @PostMapping("/password-reset/confirm")
+    public ResponseEntity<Void> confirmPasswordReset(@Valid @RequestBody PasswordResetConfirmRequest request) {
+        passwordResetService.confirm(request);
+        return ResponseEntity.noContent().build();
     }
 
     /**
