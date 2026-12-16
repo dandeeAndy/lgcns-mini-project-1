@@ -9,5 +9,6 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     // 쿼리 메서드: 이름만 보고 Spring Data JPA가 SQL을 만들어 준다
     Optional<Member> findByUsername(String username); // 로그인
     boolean existsByUsername(String username);        // 회원가입 때 중복 아이디 검사(409)
+    Optional<Member> findByEmail(String email);       // 아이디 찾기
     boolean existsByEmail(String email);              // 회원가입 때 중복 이메일 검사(409)
 }

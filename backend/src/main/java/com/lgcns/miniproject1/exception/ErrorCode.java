@@ -25,6 +25,7 @@ public enum ErrorCode {
     DUPLICATE_USERNAME(HttpStatus.CONFLICT, "이미 사용 중인 아이디입니다"),
     DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 가입한 이메일입니다"),
     PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "비밀번호가 일치하지 않습니다."),
+    ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND, "입력한 이메일로 가입한 계정이 없어요. 이메일을 다시 확인해 주세요."),
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다."),
 
     // ===== 과목 =====

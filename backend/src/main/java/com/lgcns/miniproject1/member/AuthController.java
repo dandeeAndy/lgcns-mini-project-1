@@ -1,6 +1,8 @@
 package com.lgcns.miniproject1.member;
 
 import com.lgcns.miniproject1.common.ApiResponse;
+import com.lgcns.miniproject1.member.dto.FindIdRequest;
+import com.lgcns.miniproject1.member.dto.FindIdResponse;
 import com.lgcns.miniproject1.member.dto.LoginRequest;
 import com.lgcns.miniproject1.member.dto.LoginResponse;
 import com.lgcns.miniproject1.member.dto.SignupRequest;
@@ -35,6 +37,15 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<LoginResponse>> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(ApiResponse.ok(authService.login(request)));
+    }
+
+    /**
+     * 아이디 찾기 → 200 OK + 가려진 아이디·이메일, 없으면 404.
+     * 이메일이 주소창·접속 기록에 남지 않도록 GET이 아니라 POST 본문으로 받는다.
+     */
+    @PostMapping("/find-id")
+    public ResponseEntity<ApiResponse<FindIdResponse>> findId(@Valid @RequestBody FindIdRequest request) {
+        return ResponseEntity.ok(ApiResponse.ok(authService.findId(request)));
     }
 
     /**

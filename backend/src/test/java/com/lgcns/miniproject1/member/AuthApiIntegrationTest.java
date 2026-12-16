@@ -298,6 +298,37 @@ class AuthApiIntegrationTest {
     }
 
     @Test
+    @DisplayName("아이디 찾기: 로그인 없이 이메일로 조회, 아이디·이메일은 일부 가려서 응답")
+    void findId() throws Exception {
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                        .content(signupJson("student23", "student@example.com", "레몬", "password123", "password123")))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/auth/find-id").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"  Student@Example.com \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.maskedUsername").value("st*****23"))
+                .andExpect(jsonPath("$.data.maskedEmail").value("s***@example.com"))
+                .andExpect(jsonPath("$.data.username").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("아이디 찾기: 없는 이메일 404, 형식 오류 400")
+    void findIdErrors() throws Exception {
+        mockMvc.perform(post("/api/auth/find-id").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"nobody@example.com\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_NOT_FOUND"))
+                .andExpect(jsonPath("$.message").value("입력한 이메일로 가입한 계정이 없어요. 이메일을 다시 확인해 주세요."));
+
+        mockMvc.perform(post("/api/auth/find-id").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"not-email\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.data.errors.email").value("이메일 형식이 아닙니다."));
+    }
+
+    @Test
     @DisplayName("잘못된 JSON 본문: 400 INVALID_INPUT")
     void malformedJson() throws Exception {
         mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("{oops"))

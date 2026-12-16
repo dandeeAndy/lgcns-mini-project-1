@@ -30,7 +30,7 @@ import java.util.List;
  * 보안 설정.
  * - 비밀번호: BCrypt로 암호화해서 저장하고 비교한다.
  * - 로그인 상태: 서버 세션을 쓰지 않고(STATELESS) 요청마다 JWT로 확인한다.
- * - 가입·로그인만 누구나 부를 수 있고, 나머지 /api/** 는 로그인해야 한다.
+ * - 가입·로그인·아이디 찾기만 누구나 부를 수 있고, 나머지 /api/** 는 로그인해야 한다.
  * - CORS: 화면 주소(기본 http://localhost:3000)에서 오는 요청만 허용한다.
  */
 @Configuration
@@ -69,7 +69,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll() // CORS 사전 요청
-                        .requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login", "/api/auth/find-id").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/actuator/health").permitAll()
                         .anyRequest().authenticated())

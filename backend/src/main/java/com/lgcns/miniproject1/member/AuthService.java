@@ -2,6 +2,8 @@ package com.lgcns.miniproject1.member;
 
 import com.lgcns.miniproject1.exception.BusinessException;
 import com.lgcns.miniproject1.exception.ErrorCode;
+import com.lgcns.miniproject1.member.dto.FindIdRequest;
+import com.lgcns.miniproject1.member.dto.FindIdResponse;
 import com.lgcns.miniproject1.member.dto.LoginRequest;
 import com.lgcns.miniproject1.member.dto.LoginResponse;
 import com.lgcns.miniproject1.member.dto.SignupRequest;
@@ -51,6 +53,18 @@ public class AuthService {
                 .build());
         log.info("[AUDIT] 회원가입 memberId={}", member.getId());
         return SignupResponse.from(member);
+    }
+
+    /** 아이디 찾기: 가입 이메일로 찾아 일부를 가린 아이디를 알려 준다 */
+    @Transactional(readOnly = true)
+    public FindIdResponse findId(FindIdRequest request) {
+        Member member = memberRepository.findByEmail(request.email())
+                .orElseThrow(() -> {
+                    log.info("[AUDIT] 아이디 찾기: 일치하는 계정 없음");
+                    return new BusinessException(ErrorCode.ACCOUNT_NOT_FOUND);
+                });
+        log.info("[AUDIT] 아이디 찾기 memberId={}", member.getId());
+        return FindIdResponse.from(member);
     }
 
     /** 로그인: 아이디·비밀번호 확인 → JWT 발급 */
