@@ -1,6 +1,5 @@
-import asyncio
 import logging
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 
 from langchain_core.exceptions import ModelError, ModelRateLimitError
 from langchain_core.language_models import BaseChatModel
@@ -24,6 +23,8 @@ def build_chat_model(settings: Settings) -> ChatOpenAI:
         max_tokens=settings.chat_max_tokens,
         timeout=settings.chat_timeout_seconds,
         max_retries=settings.chat_max_retries,
+        stream_chunk_timeout=settings.chat_stream_chunk_timeout_seconds,
+        stream_usage=True,
         api_key=settings.openai_api_key,
     )
 
@@ -33,18 +34,19 @@ async def close_chat_model(model: ChatOpenAI) -> None:
         await model.root_async_client.close()
 
 
-async def generate_answer(
+async def stream_answer(
     *,
     model: BaseChatModel,
     messages: Sequence[BaseMessage],
-    deadline_seconds: float,
-) -> str:
+) -> AsyncIterator[str]:
+    answered = False
+    finish_reason = None
     try:
-        async with asyncio.timeout(deadline_seconds):
-            reply = await model.ainvoke(list(messages))
-    except TimeoutError as exc:
-        logger.warning("OpenAI 응답이 %s초 안에 오지 않았습니다.", deadline_seconds)
-        raise ServiceError(ErrorCode.AI_UNAVAILABLE, UNAVAILABLE_MESSAGE) from exc
+        async for chunk in model.astream(list(messages)):
+            finish_reason = chunk.response_metadata.get("normalized_finish_reason", finish_reason)
+            if chunk.text:
+                answered = answered or bool(chunk.text.strip())
+                yield chunk.text
     except ModelRateLimitError as exc:
         if getattr(exc, "code", None) == "insufficient_quota":
             _log_model_error("OpenAI 크레딧 소진", exc)
@@ -56,7 +58,18 @@ async def generate_answer(
     except ModelError as exc:
         _log_model_error("OpenAI 호출 실패", exc)
         raise ServiceError(ErrorCode.AI_UNAVAILABLE, UNAVAILABLE_MESSAGE) from exc
-    return reply.text
+    except TimeoutError as exc:
+        logger.warning(
+            "OpenAI 스트림 시간 초과: %s (받은 조각 %s개)",
+            type(exc).__name__,
+            getattr(exc, "chunks_received", None),
+        )
+        raise ServiceError(ErrorCode.AI_UNAVAILABLE, UNAVAILABLE_MESSAGE) from exc
+    if not answered:
+        logger.warning("OpenAI가 빈 답을 돌려줬습니다. (finish_reason=%s)", finish_reason)
+        raise ServiceError(ErrorCode.AI_UNAVAILABLE, UNAVAILABLE_MESSAGE)
+    if finish_reason == "length":
+        logger.warning("답이 최대 토큰 수(chat_max_tokens)에서 잘렸습니다.")
 
 
 def _log_model_error(summary: str, exc: ModelError) -> None:

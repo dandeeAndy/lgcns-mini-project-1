@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     chat_max_tokens: int = 800
     chat_timeout_seconds: float = 12.0
     chat_max_retries: int = 1
-    chat_deadline_seconds: float = 25.0
+    chat_stream_chunk_timeout_seconds: float = 30.0
     embedding_model: str = "text-embedding-3-small"
     embedding_dimensions: int = 1536
     max_question_length: int = 500
