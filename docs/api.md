@@ -45,14 +45,86 @@
 
 ## 챗봇
 
-D가 `POST /ai/chat`을 맡습니다. 아래는 실제 호출 전 화면 개발에 사용할 예시입니다.
+화면은 `POST /chat`(전체 경로 `/api/chat`)으로 질문합니다. Spring이 JWT로 회원을 확인한 뒤 아래 내부 API로 AI 서비스를 부르고, 받은 답을 공통 응답 형식에 담아 돌려줍니다. 아래는 실제 호출 전 화면 개발에 사용할 예시입니다.
 
 ```json
-{"question":"출석은 몇 번 기록되나요?"}
+{"question":"내가 N+1 해결법을 뭐라고 정리했지?"}
 ```
 
 ```json
-{"success":true,"data":{"answer":"회차마다 한 번만 기록됩니다.","sources":["운영 규칙 3항"]}}
+{"success":true,"data":{"answer":"12/03 TIL에 ...","sources":[{"postId":42,"title":"JPA 연관관계와 N+1","studyDate":"2026-12-03"}]}}
 ```
 
-공백 또는 500자 초과는 모델 호출 전 400으로 처리합니다. Tool 응답은 `sources`가 빈 배열이어도 정상입니다. 브라우저는 회원 번호를 보내지 않습니다. 문서는 로컬에서 일괄 적재하고, OpenAI 호출은 서버의 Spring AI를 통해서만 수행합니다. [질문별 기대 동작](ai.md)을 함께 확인하세요.
+공백 또는 500자 초과는 Spring이 AI 서비스를 부르기 전에 400 `INVALID_INPUT`으로 처리합니다. Tool로만 답한 경우 `sources`가 빈 배열이어도 정상입니다. 브라우저는 회원 번호를 보내지 않습니다. OpenAI 호출은 AI 서비스만 수행합니다. [질문별 기대 동작](ai.md)을 함께 확인하세요.
+
+## 내부 API (Spring → AI 서비스)
+
+- 기준 주소는 `AI_SERVICE_URL`(비우면 `http://localhost:8000`)입니다. 이 주소는 외부에 공개하지 않습니다.
+- Spring은 모든 `/internal/**` 요청에 `X-Internal-Token: {AI_INTERNAL_TOKEN}` 헤더를 붙입니다. 헤더가 없거나 값이 틀리면 AI 서비스는 401 `INTERNAL_UNAUTHORIZED`를 돌려줍니다. AI 서비스에 `AI_INTERNAL_TOKEN`이 비어 있으면 AI 서비스는 모든 내부 요청을 거절합니다.
+- JSON 필드 이름은 camelCase입니다. 오류 응답은 `{"code": "...", "message": "..."}`입니다. AI 서비스는 FastAPI 기본 검증 오류(422)를 400 `VALIDATION_FAILED`로 바꿔서 돌려줍니다.
+
+| 메서드 | 경로 | 요청 | 성공 | Spring이 부르는 때 | 타임아웃 |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/internal/chat` | memberId, question | 200 answer, sources, route | `/api/chat` 요청마다 | 30초 |
+| POST | `/internal/index` | postId, memberId, title, category, studyDate, content | 204 | TIL 작성·수정 커밋 뒤 | 10초 |
+| DELETE | `/internal/index/{postId}` | 없음 | 204 (없는 글도 204) | TIL 삭제 커밋 뒤 | 10초 |
+| GET | `/health` | 없음, 토큰 불필요 | 200 `{"status":"ok"}` | 기동 확인 | 2초 |
+
+### POST /internal/chat
+
+```json
+{ "memberId": 7, "question": "내가 N+1 해결법을 뭐라고 정리했지?" }
+```
+
+```json
+{
+  "answer": "12/03 TIL에 ...",
+  "sources": [{ "postId": 42, "title": "JPA 연관관계와 N+1", "studyDate": "2026-12-03" }],
+  "route": ["rag"]
+}
+```
+
+- `sources`는 답의 근거가 된 글 목록이고, 같은 postId는 한 번만 들어갑니다. Tool로만 답했으면 빈 배열입니다.
+- `route`는 이 질문에 쓰인 경로(`rag`, `tool:my_recent_tils` 등)입니다. Spring은 `route`를 로그에만 남기고 `/api/chat` 응답에는 넣지 않습니다.
+
+### POST /internal/index
+
+```json
+{ "postId": 42, "memberId": 7, "title": "JPA 연관관계와 N+1",
+  "category": "DB", "studyDate": "2026-12-03", "content": "## 문제\n..." }
+```
+
+| 필드 | 타입 | 규칙 |
+| --- | --- | --- |
+| postId | 정수 | 필수 |
+| memberId | 정수 | 필수, 글 작성자 |
+| title | 문자열 | 1~100자 |
+| category | 문자열 | 필수, 과목 이름(예: `DB`) |
+| studyDate | 문자열 | 필수, `YYYY-MM-DD` |
+| content | 문자열 | 1~20,000자, 마크다운 |
+
+같은 postId로 다시 부르면 AI 서비스는 예전 조각을 지우고 새로 색인합니다. 그래서 Spring은 수정과 재시도에 같은 API를 씁니다.
+
+### DELETE /internal/index/{postId}
+
+AI 서비스는 그 글의 조각을 모두 지웁니다. 조각이 없어도 204를 돌려주므로, Spring이 같은 요청을 다시 보내도 결과가 같습니다.
+
+### 오류 코드
+
+아래 표의 "화면이 받는 응답" 열은 `/internal/chat`에만 적용합니다.
+
+| 상태 | code | 언제 | 화면이 받는 응답 |
+| --- | --- | --- | --- |
+| 400 | `VALIDATION_FAILED` | 필드 누락·형식 오류 | 400 `INVALID_INPUT` |
+| 400 | `QUESTION_TOO_LONG` | 질문 500자 초과 | 400 `INVALID_INPUT` (Spring이 먼저 막으므로 보통은 오지 않음) |
+| 401 | `INTERNAL_UNAUTHORIZED` | 내부 토큰 누락·불일치 | 503 `AI_UNAVAILABLE` (Spring은 설정 오류로 로그를 남김) |
+| 429 | `AI_RATE_LIMITED` | OpenAI 호출 한도 | 429 `AI_RATE_LIMITED` |
+| 503 | `AI_UNAVAILABLE` | OpenAI·DB 오류 | 503 `AI_UNAVAILABLE` |
+
+- `/api/chat`에서 AI 서비스에 연결하지 못하거나 타임아웃이 나면 Spring은 503 `AI_UNAVAILABLE`을 돌려줍니다.
+- 색인·색인 삭제 호출이 실패하면 Spring은 오류를 로그에만 남깁니다. 글 저장을 되돌리지 않고, TIL API는 원래 성공 응답을 돌려줍니다.
+
+### 색인 상태 (`indexed_at`)
+
+- Spring은 TIL을 작성·수정하는 트랜잭션에서 `indexed_at`을 비웁니다. 커밋 뒤 색인 API가 204를 돌려주면 Spring이 `indexed_at`을 채웁니다.
+- Spring은 기동할 때 `indexed_at`이 빈 글을 색인 API로 다시 보냅니다.
