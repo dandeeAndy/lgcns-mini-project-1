@@ -11,8 +11,10 @@
 ```
 
 ```json
-{"success":false,"error":{"code":"INVALID_INPUT","message":"질문을 1~500자로 입력해 주세요."}}
+{"success":false,"code":"INVALID_INPUT","message":"입력값을 확인해주세요","data":{"errors":{"question":"질문을 1~500자로 입력해 주세요."}}}
 ```
+
+실패 응답은 `success`, `code`, `message`를 항상 주고, 칸별 문구가 있으면 `data.errors.{칸 이름}`에 담습니다(400 입력 오류, 409 중복). 스택 트레이스와 SQL은 넣지 않습니다.
 
 | 상태 | 화면 처리 |
 | --- | --- |
@@ -25,8 +27,10 @@
 
 | 담당 | 메서드와 경로 | 요청 | 성공 시 data 또는 상태 |
 | --- | --- | --- | --- |
-| A | POST `/auth/signup` | email, password, nickname | 201 · id, nickname |
-| A | POST `/auth/login` | email, password | accessToken, nickname |
+| A | POST `/auth/signup` | username, email, nickname, password, passwordConfirm(선택) | 201 · id, username, nickname. 중복은 409 `DUPLICATE_USERNAME`·`DUPLICATE_EMAIL` |
+| A | POST `/auth/login` | username, password | accessToken, tokenType(`Bearer`), expiresIn(초), nickname. 실패는 401 `LOGIN_FAILED` |
+| A | POST `/auth/logout` | 본문 없음, 토큰 필요 | 204. 서버는 기록만 남기고, 화면이 토큰을 지우면 로그아웃이 끝남 |
+| A | GET `/members/me` | 토큰 필요 | id, username, email, nickname |
 | B | GET `/studies?page=0&size=10&sort=createdAt,desc` | 페이지는 0부터 | content, number, size, totalPages, totalElements |
 | B | POST `/studies` | title | 201 · id, title |
 | B | GET `/studies/{id}` | 경로의 스터디 번호 | id, title, joined, isOwner |
