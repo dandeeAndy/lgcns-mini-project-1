@@ -1,6 +1,6 @@
 # CLAUDE.md – TIL 학습 도우미
 
-Claude Code가 이 저장소에서 작업할 때 읽는 파일이다. 팀 규칙과 Claude 작업 규칙이 모두 여기 있으므로 이 파일만 보면 된다. 기준 문서는 팀 작업 지도(TIL 학습 도우미 2일 완성 작업 지도)와 `inspirecamp7/Project_Guide`의 `1-1프로젝트_가이드.md`다. 이 파일과 작업 지도에 없는 기능은 만들지 않는다.
+Claude Code가 이 저장소에서 작업할 때 읽는 파일이다. 팀 규칙과 Claude 작업 규칙이 모두 여기 있으므로 이 파일만 보면 된다. 기준 문서는 팀 작업 지도(TIL 학습 도우미 2일 완성 작업 지도)와 `inspirecamp7/Project_Guide`의 `1-1프로젝트_가이드.md`다. 단, AI 파트는 가이드와 달리 Python 서비스 `ai/`로 나누며, AI 구조는 이 파일과 `docs/design.md`·`docs/api.md`를 따른다. 이 파일과 작업 지도에 없는 기능은 만들지 않는다.
 
 ## 0. This is NOT the Next.js you know
 
@@ -18,9 +18,9 @@ Claude Code가 이 저장소에서 작업할 때 읽는 파일이다. 팀 규칙
 | 영역 | 기술 |
 | --- | --- |
 | Backend | Spring Boot 4.0.10, Java 17, Maven, Spring Security + JWT (BCrypt), Spring Data JPA |
-| AI | Spring AI 2.0.3: `ChatClient`, `PgVectorStore`, `TokenTextSplitter`, `@Tool` |
+| AI | Python 3.12 + FastAPI 서비스(`ai/`, :8000). `langchain-openai`(ChatOpenAI), `langchain-postgres`(PGVectorStore), `langchain-text-splitters`, Tool은 `@tool` |
 | LLM · 임베딩 | OpenAI `gpt-4o-mini`, `text-embedding-3-small` (1536차원) |
-| DB | MariaDB :3306 (JPA, 기본 DataSource), PGvector :5432 (VectorStore, 두 번째 DataSource) |
+| DB | MariaDB :3306 (Spring JPA가 쓰고, AI 서비스는 읽기 전용 계정으로 조회), PGvector :5432 (AI 서비스만 씀) |
 | Frontend | Next.js (App Router), `react-markdown` |
 | 실행 | Docker Compose (MariaDB, PGvector) |
 
@@ -33,9 +33,9 @@ Claude Code가 이 저장소에서 작업할 때 읽는 파일이다. 팀 규칙
 
 | 담당 | 맡는 일 | 주로 고치는 곳 |
 | --- | --- | --- |
-| BE1 (공통 기반) | 프로젝트 생성, `DataSourceConfig`, 회원가입·로그인 JWT, CORS, 공통 오류 응답, Category, ChatMessage, `/api/members/me`, `/api/categories`, `/api/chat/messages` | `config/`, `security/`, `exception/`, `member/`, `category/`, `chat/`, `pom.xml`, `application.properties`, `docker-compose.yml` |
-| BE2 (TIL 글) | TilPost 엔티티, 작성·수정·삭제·상세·목록 API, 소유자 검증, Tool용 조회 메서드 | `til/` (엔티티, Repository, Service, Controller, DTO) |
-| AI | 색인 서비스, RAG 챗 API, `@Tool` 2개, 시스템 프롬프트, 평가 질문 | `ai/` (`TilIndexService`, `TilChatService`, `TilTools`, `ChatService`, `ChatController`), `resources/prompts/` |
+| BE1 (공통 기반) | 프로젝트 생성, `DataSourceConfig`, 회원가입·로그인 JWT, CORS, 공통 오류 응답, Category, ChatMessage, `/api/members/me`, `/api/categories`, `/api/chat/messages`, `POST /api/chat`(AI 서비스로 중계), AI 클라이언트(질문·색인·색인 삭제 호출) | `config/`, `security/`, `exception/`, `member/`, `category/`, `chat/`, `aiclient/`, `pom.xml`, `application.properties`, `docker-compose.yml` |
+| BE2 (TIL 글) | TilPost 엔티티, 작성·수정·삭제·상세·목록 API, 소유자 검증, 저장·수정·삭제 뒤 AI 클라이언트로 색인 요청, `indexed_at` 관리와 기동 시 재색인 | `til/` (엔티티, Repository, Service, Controller, DTO) |
+| AI | Python AI 서비스: 내부 API(질문, 색인, 색인 삭제), RAG, `@tool` 2개(`my_recent_tils(days)`: 최근 N일 글 목록, `my_til_count_by_category()`: 과목별 글 개수), 시스템 프롬프트, 평가 질문 | `ai/` 전체(`src/til_ai/`, `prompts/`, `tests/`) |
 | FE1 | 로그인·회원가입·챗봇 화면, API 클라이언트, 인증 처리 | `app/login`, `app/signup`, `app/chat`, `components/auth`, `components/chat`, `lib/api` |
 | FE2 | TIL 목록·상세·작성·수정 화면, 공통 컴포넌트 | `app/tils/**`, `components/til`, `components/common` |
 
@@ -46,11 +46,13 @@ Claude Code가 이 저장소에서 작업할 때 읽는 파일이다. 팀 규칙
 
 | 시점 | 누가 → 누구 | 넘기는 것 |
 | --- | --- | --- |
-| 1일차 오전 | AI → BE2 | `TilIndexService.index(post)`, `remove(postId)` 메서드 모양 (속이 비어 있어도 먼저) |
-| 1일차 점심 | BE1 → 전원 | clone하면 바로 뜨는 프로젝트, 로그인 API, DataSource 2개 연결 |
+| 1일차 오전 | AI → BE1·BE2 | 내부 API 계약(`docs/api.md`의 내부 API 절): 질문·색인·색인 삭제의 요청·응답과 `X-Internal-Token` 규칙 |
+| 1일차 점심 | BE1 → 전원 | clone하면 바로 뜨는 프로젝트, 로그인 API, MariaDB 연결 |
+| 1일차 오후 | BE1 → BE2 | AI 클라이언트의 색인·색인 삭제 메서드 모양 (속이 비어 있어도 먼저) |
 | 1일차 끝 | BE2 → FE2 | Postman으로 확인한 TIL 작성·수정·삭제·상세 API |
-| 2일차 오전 초 | BE2 → AI | Tool용 조회 메서드: 최근 N일 글 목록, 과목별 글 개수 |
-| 2일차 오전 | AI → FE1 | 챗 응답 형식 `{answer, sources:[{postId, title, studyDate}]}`와 오류 형식 |
+| 2일차 오전 초 | BE1·BE2 → AI | Tool이 읽을 `til_post`·`category` 테이블·컬럼 이름 확정 |
+| 2일차 오전 초 | BE1 → AI | MariaDB 읽기 전용(SELECT) 계정. 계정 정보는 팀 메신저로 보내고, 받은 사람이 자기 `.env`에 넣는다 |
+| 2일차 오전 | AI·BE1 → FE1 | 챗 응답 형식 `{answer, sources:[{postId, title, studyDate}]}`와 오류 형식 |
 
 ## 4. 작업 시작 전에
 
@@ -65,7 +67,7 @@ Claude Code가 이 저장소에서 작업할 때 읽는 파일이다. 팀 규칙
 | `docs/2.시스템_아키텍처_설계서.md` | 저장 → 색인, 질문 → 답변 흐름 |
 | `docs/3.데이터베이스_설계서.md` | 테이블, 컬럼, 연관관계, vector_store |
 | `docs/4.API_설계서.md` | URL, 요청·응답 JSON, 오류 형식 |
-| `docs/5.Backend_개발_명세서.md` | 패키지 구조, DataSource 2개, Security |
+| `docs/5.Backend_개발_명세서.md` | 패키지 구조, DataSource, AI 클라이언트, Security |
 | `docs/6.Frontend_개발_명세서.md` | 페이지, 컴포넌트, `lib/api` |
 | `docs/7.AI모듈연동명세서.md` | 프롬프트, RAG 필터, Tool, 평가 질문 |
 
@@ -82,6 +84,13 @@ cd backend
 ./mvnw test
 ./mvnw test -Dtest=TilServiceTest          # 한 클래스만
 
+# AI 서비스 (FastAPI :8000)
+cd ai
+uv sync                                     # 처음 한 번, 의존성 설치
+uv run uvicorn til_ai.main:app --reload --port 8000
+uv run pytest
+uv run ruff check . && uv run ruff format --check .
+
 # Frontend
 cd frontend
 npm run dev                                 # http://localhost:3000
@@ -96,33 +105,39 @@ npm run lint && npm run build
 ### 6.1 데이터와 권한
 
 - 모든 TIL은 **본인만** 본다. TIL API는 요청 값이 아니라 로그인 사용자 ID로 조회하고, 남의 글이면 403을 돌려준다.
-- 로그인 사용자는 `SecurityUtil.currentMemberId()`로만 얻는다. 요청 파라미터나 Tool 인자로 받지 않는다.
+- Spring에서 로그인 사용자는 `SecurityUtil.currentMemberId()`로만 얻는다. 화면의 요청 파라미터로 받지 않는다. AI 서비스는 내부 API 요청의 memberId만 쓴다(6.3).
 - RAG 검색에는 질문할 때마다 `member_id == {로그인 사용자}` 필터를 건다. 필터 없는 검색 코드는 작성하지 않는다. 다른 계정으로 로그인해 내 글이 검색되지 않는지 반드시 확인한다.
-- BE2는 글을 저장·수정한 뒤 `TilIndexService.index(post)`를, 삭제한 뒤 `remove(postId)`를 부른다. 색인이 실패하면 `indexed_at`을 비워 두고, 앱 시작 때 다시 색인한다.
-- 색인 메타데이터는 `member_id`, `post_id`, `title`, `study_date` 네 개다. 본문 앞에 `[제목 / 날짜]`를 붙여 나눈다.
+- BE2는 글 저장·수정이 커밋된 뒤 AI 클라이언트로 `POST /internal/index`를, 삭제가 커밋된 뒤 `DELETE /internal/index/{postId}`를 부른다.
+- BE2는 저장·수정 트랜잭션에서 `indexed_at`을 비우고, 색인 API가 204를 돌려주면 채운다. 색인이 실패해도 글 저장은 되돌리지 않고, TIL API는 원래 성공 응답을 돌려준다. Spring은 기동할 때 `indexed_at`이 빈 글을 다시 색인한다.
+- 색인 메타데이터는 `member_id`, `post_id`, `title`, `study_date`, `category` 다섯 개다. 본문 앞에 `[제목 / 날짜]`를 붙여 나눈다.
 - 시연용 TIL에서 실명·연락처·토큰·비밀번호는 지우고 넣는다.
 
 ### 6.2 Backend
 
 - Spring Boot **4.0.10** 기준이다. 3.x 예제를 그대로 쓰지 않는다. 예를 들어 `DataSourceProperties`는 `org.springframework.boot.jdbc.autoconfigure` 패키지에 있다.
-- `DataSourceConfig`는 가이드 2.7절 템플릿 그대로 쓴다.
-  - MariaDB가 `@Primary`이고, PGvector는 `vector.datasource.*`로 연결한다.
-  - `PgVectorStore` 빈 이름은 `tilVectorStore`다. `vectorStore`로 짓지 않는다.
-  - `spring.ai.vectorstore.pgvector.*` 속성은 적용되지 않으니 추가하지 않는다.
+- Spring Boot는 MariaDB DataSource 하나만 쓴다. PGvector 연결, `PgVectorStore`, Spring AI 의존성은 Spring에 두지 않는다(AI 서비스가 맡는다).
+- Spring은 AI 서비스를 AI 클라이언트 클래스 한 곳에서만 부른다. 주소는 `AI_SERVICE_URL`, 헤더는 `X-Internal-Token: {AI_INTERNAL_TOKEN}`이다. 요청·응답과 타임아웃은 `docs/api.md`의 내부 API 절을 따른다.
+- `/api/chat`에서 AI 서비스 연결이 실패하거나 타임아웃이 나면 Spring은 503 `AI_UNAVAILABLE`을 돌려준다. 색인·색인 삭제 호출의 오류는 로그에만 남기고 TIL API 응답을 바꾸지 않는다.
 - `controller → service → repository` 3계층을 지킨다. 엔티티를 응답으로 내보내지 않고 DTO로 바꾼다.
 - 엔티티 연관관계는 모두 `FetchType.LAZY`로 둔다. 목록은 `Page`와 `PageResponse`로 돌려준다.
 - 입력은 `@Valid`로 검증한다. 빈 질문과 길이 초과는 LLM을 부르지 않고 400을 돌려준다.
 - 예외는 `@RestControllerAdvice` 한 곳에서 공통 오류 형식으로 바꾼다. 새 예외는 `ErrorCode`에 추가한다. 스택 트레이스와 SQL을 응답에 넣지 않는다.
+- 테스트에서는 AI 서비스를 부르지 않는다. AI 클라이언트는 `@MockitoBean`으로 대체한다.
 
-### 6.3 AI
+### 6.3 AI (Python 서비스 `ai/`)
 
-- Spring AI **2.0.3** 기준이다. 클래스·상수 이름(`QuestionAnswerAdvisor`, `FILTER_EXPRESSION`, `RETRIEVED_DOCUMENTS` 등)이 기억과 다를 수 있다. 확실하지 않으면 의존성 소스나 공식 문서를 확인하고 쓴다.
-- 모델 이름과 옵션(temperature, topK, threshold)은 `application.properties`에만 둔다.
-- 프롬프트는 `resources/prompts/system.st`에만 둔다. 자바 코드에 프롬프트 문자열을 하드코딩하지 않는다.
+- Python 3.12, 의존성은 `uv`로 관리한다. 패키지는 `uv add`로만 추가하고 `pyproject.toml`과 `uv.lock`을 함께 커밋한다.
+- 패키지 의존 방향은 `api → services → llm·rag·tools → db`이다. `fastapi`는 `api/`와 앱을 만드는 `main.py`에서만 import한다. 아래 층이 위 층을 import하지 않는다.
+- 모델 이름과 옵션(temperature, k, 점수 기준)은 `config.py`의 `Settings`와 `.env`로만 바꾼다. `config.py` 밖의 코드에 모델 옵션 값을 직접 쓰지 않는다.
+- 프롬프트는 `ai/prompts/system.md`에만 둔다. 코드에 프롬프트 문자열을 넣지 않는다.
 - 역할은 "학습 튜터"로 고정한다. 내 TIL에 있는 내용만 근거로 답하고, 근거 글의 제목과 날짜를 밝힌다. 없으면 "TIL에 기록이 없다"고 답한다.
-- 응답의 `sources`는 검색된 문서 metadata의 `post_id`·`title`·`study_date`로 만든다.
-- 청크 크기·topK·threshold를 바꾸면 평가 질문으로 Before/After를 적는다.
-- 테스트에서는 실제 OpenAI를 부르지 않는다. `TilIndexService`와 `TilChatService`는 `@MockitoBean`으로 대체한다.
+- AI 서비스는 memberId를 Spring이 보낸 내부 API 요청에서만 읽는다. AI 서비스는 요청마다 memberId를 묶은 Tool 함수를 새로 만들고, LLM이 채우는 Tool 인자에는 memberId를 넣지 않는다.
+- Tool은 `my_recent_tils(days)`(최근 N일 글의 제목·과목·날짜)와 `my_til_count_by_category()`(과목별 글 개수) 두 개다. Tool은 MariaDB를 SELECT 권한만 있는 계정으로 읽는다.
+- 벡터 저장소의 `member_id`·`post_id`는 `metadata_columns`로 만든 컬럼에 둔다. 검색은 항상 `member_id`로 거르고, 색인 삭제는 `post_id`로 거른다. 필터 없는 검색 코드는 쓰지 않는다.
+- 응답의 `sources`는 검색된 조각의 `post_id`·`title`·`study_date`로 만든다.
+- 청크 크기·k·점수 기준을 바꾸면 평가 질문으로 Before/After를 적는다.
+- 테스트에서는 실제 OpenAI를 부르지 않는다.
+- LangChain 클래스 이름과 인자는 버전마다 바뀐다. 기억에 기대지 말고 설치된 버전의 소스를 확인하고 쓴다.
 
 ### 6.4 Frontend
 
@@ -136,7 +151,8 @@ npm run lint && npm run build
 
 - `.env`, `.env.local`, API 키, DB 비밀번호, JWT secret은 커밋하지 않는다. 저장소에는 값을 비운 `.env.example`만 둔다.
 - 비밀 파일을 읽어서 출력하거나, 그 값을 코드·커밋·PR 본문에 넣지 않는다.
-- OpenAI 키는 Backend의 `OPENAI_API_KEY`에만 둔다. `NEXT_PUBLIC_`으로 시작하는 변수에는 비밀 값을 넣지 않는다.
+- OpenAI 키(`OPENAI_API_KEY`)는 AI 서비스만 읽는다. Spring과 화면 코드에서 쓰지 않는다. `NEXT_PUBLIC_`으로 시작하는 변수에는 비밀 값을 넣지 않는다.
+- `AI_INTERNAL_TOKEN`은 Spring과 AI 서비스에 같은 값을 넣는다. Spring은 IDE 실행 설정이나 프로세스 환경변수로, AI 서비스는 저장소 루트의 `.env`로 받는다. 값은 저장소 밖(팀 메신저 등)으로 전달한다.
 - 키를 로그, 캡처, 발표 자료에 노출하지 않는다.
 
 ## 7. Git 브랜치 전략 (develop 통합, main 배포)
@@ -165,6 +181,7 @@ npm run lint && npm run build
 - PR 전에 통과해야 하는 것:
   - Backend: `./mvnw test` (가능하면 `./mvnw spring-boot:run`으로 기동까지 확인)
   - Frontend: `npm run lint && npm run build`
+  - AI 서비스: `cd ai && uv run pytest && uv run ruff check . && uv run ruff format --check .`
   - AI를 바꿨다면: 평가 질문(RAG 4, Tool 4, 둘 다 2, 범위 밖 3)을 돌려 결과를 PR에 적는다
 - 리뷰어 1명 이상 승인 후 `develop`으로 squash merge한다. `develop → main` 배포 PR과 hotfix는 merge commit으로 합친다.
 
@@ -188,4 +205,5 @@ npm run lint && npm run build
 - [ ] 글을 수정·삭제하면 예전 내용이 챗봇 답에 나오지 않는다
 - [ ] 빈 질문·길이 초과가 400을 돌려주고 LLM을 부르지 않는다
 - [ ] 저장소에 키·비밀번호가 없고 `.env.example`이 있다
-- [ ] 다른 PC에서 `docker compose up -d` → `./mvnw spring-boot:run` → `npm run dev`로 실행된다
+- [ ] AI 서비스를 내부 토큰 없이 부르면 401이 된다
+- [ ] 다른 PC에서 `docker compose up -d` → `ai/`에서 `uv run uvicorn til_ai.main:app --port 8000` → `./mvnw spring-boot:run` → `npm run dev` 순서로 실행된다
