@@ -9,22 +9,22 @@ import jakarta.validation.constraints.Size;
 import java.util.Locale;
 
 /**
- * 회원가입 요청. 검사 규칙은 기획서 8.1 입력 규칙을 따른다.
+ * 회원가입 요청. 검사 규칙은 기획서 8.1 입력 규칙을 따른다(값은 MemberRules 한곳에서 관리).
  * 문구는 오류 응답의 data.errors.{칸 이름}으로 내려가 그 칸 아래에 표시된다.
  */
 public record SignupRequest(
-        @NotBlank(message = "아이디를 입력하세요.")
-        @Pattern(regexp = "^[a-z0-9]{4,20}$", message = "아이디는 영문과 숫자로 4자 이상 20자 이하로 입력하세요.")
+        @NotBlank(message = MemberRules.USERNAME_REQUIRED)
+        @Pattern(regexp = MemberRules.USERNAME_REGEX, message = MemberRules.USERNAME_MESSAGE)
         String username,
 
-        @NotBlank(message = "이메일을 입력하세요.")
-        @Email(regexp = "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", message = "이메일 형식이 아닙니다.")
-        @Size(max = 100, message = "이메일은 100자 이하로 입력하세요.")
+        @NotBlank(message = MemberRules.EMAIL_REQUIRED)
+        @Email(regexp = MemberRules.EMAIL_REGEX, message = MemberRules.EMAIL_MESSAGE)
+        @Size(max = MemberRules.EMAIL_MAX, message = MemberRules.EMAIL_SIZE_MESSAGE)
         String email,
 
-        @NotBlank(message = "닉네임을 입력하세요.")
-        @Size(min = 2, max = 20, message = "닉네임은 2자 이상 20자 이하로 입력하세요.")
-        @Pattern(regexp = "^[^\\p{Cntrl}]*$", message = "닉네임에 줄바꿈이나 제어 문자는 쓸 수 없어요.")
+        @NotBlank(message = MemberRules.NICKNAME_REQUIRED)
+        @Size(min = MemberRules.NICKNAME_MIN, max = MemberRules.NICKNAME_MAX, message = MemberRules.NICKNAME_SIZE_MESSAGE)
+        @Pattern(regexp = MemberRules.NO_CONTROL_REGEX, message = MemberRules.NICKNAME_CONTROL_MESSAGE)
         String nickname,
 
         @NotBlank(message = "비밀번호를 입력하세요.")

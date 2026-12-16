@@ -1,6 +1,10 @@
 package com.lgcns.miniproject1.member;
 
 import com.lgcns.miniproject1.common.ApiResponse;
+import com.lgcns.miniproject1.member.dto.AvailabilityResponse;
+import com.lgcns.miniproject1.member.dto.CheckEmailRequest;
+import com.lgcns.miniproject1.member.dto.CheckNicknameRequest;
+import com.lgcns.miniproject1.member.dto.CheckUsernameRequest;
 import com.lgcns.miniproject1.member.dto.FindIdRequest;
 import com.lgcns.miniproject1.member.dto.FindIdResponse;
 import com.lgcns.miniproject1.member.dto.LoginRequest;
@@ -18,7 +22,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 회원가입·로그인·로그아웃 API */
+/** 회원가입·중복 확인·로그인·아이디 찾기·로그아웃 API */
 @Slf4j
 @RestController
 @RequestMapping("/api/auth")
@@ -37,6 +41,25 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<LoginResponse>> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(ApiResponse.ok(authService.login(request)));
+    }
+
+    /*
+     * 중복 확인 → 200 OK + {available: true/false}. 입력 규칙에 맞지 않으면 400.
+     * 이메일이 주소창·접속 기록에 남지 않도록 셋 다 POST 본문으로 받는다.
+     */
+    @PostMapping("/check-username")
+    public ResponseEntity<ApiResponse<AvailabilityResponse>> checkUsername(@Valid @RequestBody CheckUsernameRequest request) {
+        return ResponseEntity.ok(ApiResponse.ok(authService.checkUsername(request)));
+    }
+
+    @PostMapping("/check-email")
+    public ResponseEntity<ApiResponse<AvailabilityResponse>> checkEmail(@Valid @RequestBody CheckEmailRequest request) {
+        return ResponseEntity.ok(ApiResponse.ok(authService.checkEmail(request)));
+    }
+
+    @PostMapping("/check-nickname")
+    public ResponseEntity<ApiResponse<AvailabilityResponse>> checkNickname(@Valid @RequestBody CheckNicknameRequest request) {
+        return ResponseEntity.ok(ApiResponse.ok(authService.checkNickname(request)));
     }
 
     /**

@@ -2,6 +2,10 @@ package com.lgcns.miniproject1.member;
 
 import com.lgcns.miniproject1.exception.BusinessException;
 import com.lgcns.miniproject1.exception.ErrorCode;
+import com.lgcns.miniproject1.member.dto.AvailabilityResponse;
+import com.lgcns.miniproject1.member.dto.CheckEmailRequest;
+import com.lgcns.miniproject1.member.dto.CheckNicknameRequest;
+import com.lgcns.miniproject1.member.dto.CheckUsernameRequest;
 import com.lgcns.miniproject1.member.dto.FindIdRequest;
 import com.lgcns.miniproject1.member.dto.FindIdResponse;
 import com.lgcns.miniproject1.member.dto.LoginRequest;
@@ -12,6 +16,7 @@ import com.lgcns.miniproject1.security.JwtTokenProvider;
 import com.lgcns.miniproject1.security.MemberPrincipal;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -35,6 +40,13 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider jwtTokenProvider;
 
+    /**
+     * 가입할 때 닉네임 중복을 막을지. 팀 결정 전이라 기본은 false(중복 허용).
+     * 막기로 하면 .env 에 MEMBER_NICKNAME_UNIQUE=true 만 넣으면 된다.
+     */
+    @Value("${app.member.nickname-unique:false}")
+    private boolean nicknameUnique;
+
     /** 회원가입: 중복 검사 → 비밀번호 BCrypt 암호화 → 저장 */
     @Transactional
     public SignupResponse signup(SignupRequest request) {
@@ -43,6 +55,9 @@ public class AuthService {
         }
         if (memberRepository.existsByEmail(request.email())) {
             throw BusinessException.ofField(ErrorCode.DUPLICATE_EMAIL, "email");
+        }
+        if (nicknameUnique && memberRepository.existsByNicknameIgnoreCase(request.nickname())) {
+            throw BusinessException.ofField(ErrorCode.DUPLICATE_NICKNAME, "nickname");
         }
         Member member = memberRepository.save(Member.builder()
                 .username(request.username())
@@ -53,6 +68,25 @@ public class AuthService {
                 .build());
         log.info("[AUDIT] 회원가입 memberId={}", member.getId());
         return SignupResponse.from(member);
+    }
+
+    /*
+     * 중복 확인: 가입 화면의 "중복 확인" 버튼용. 쓸 수 있으면 available=true.
+     * 확인한 뒤 가입 전에 누가 먼저 가져갈 수 있으므로, 가입할 때도 한 번 더 검사한다(위 signup).
+     */
+    @Transactional(readOnly = true)
+    public AvailabilityResponse checkUsername(CheckUsernameRequest request) {
+        return new AvailabilityResponse(!memberRepository.existsByUsername(request.username()));
+    }
+
+    @Transactional(readOnly = true)
+    public AvailabilityResponse checkEmail(CheckEmailRequest request) {
+        return new AvailabilityResponse(!memberRepository.existsByEmail(request.email()));
+    }
+
+    @Transactional(readOnly = true)
+    public AvailabilityResponse checkNickname(CheckNicknameRequest request) {
+        return new AvailabilityResponse(!memberRepository.existsByNicknameIgnoreCase(request.nickname()));
     }
 
     /** 아이디 찾기: 가입 이메일로 찾아 일부를 가린 아이디를 알려 준다 */

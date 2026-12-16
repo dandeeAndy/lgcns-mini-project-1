@@ -11,4 +11,5 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     boolean existsByUsername(String username);        // 회원가입 때 중복 아이디 검사(409)
     Optional<Member> findByEmail(String email);       // 아이디 찾기
     boolean existsByEmail(String email);              // 회원가입 때 중복 이메일 검사(409)
+    boolean existsByNicknameIgnoreCase(String nickname); // 닉네임 중복 확인 (영문 대소문자는 같은 닉네임으로 본다)
 }
