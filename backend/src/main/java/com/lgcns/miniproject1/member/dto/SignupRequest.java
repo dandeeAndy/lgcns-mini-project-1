@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Size;
 import java.util.Locale;
 
 /**
- * 회원가입 요청. 검사 규칙은 기획서 8.1 입력 규칙을 따른다(값은 MemberRules 한곳에서 관리).
+ * 회원가입 요청. 검사 규칙은 MemberRules 한곳에서 관리한다.
  * 문구는 오류 응답의 data.errors.{칸 이름}으로 내려가 그 칸 아래에 표시된다.
  */
 public record SignupRequest(
@@ -27,10 +27,10 @@ public record SignupRequest(
         @Pattern(regexp = MemberRules.NO_CONTROL_REGEX, message = MemberRules.NICKNAME_CONTROL_MESSAGE)
         String nickname,
 
-        @NotBlank(message = "비밀번호를 입력하세요.")
-        @Size(min = 8, max = 64, message = "비밀번호는 8자 이상 64자 이하로 입력하세요.")
-        // 키보드의 영문·숫자·특수문자(공백 포함)는 모두 허용. 한글 등은 BCrypt 72바이트 제한을 넘을 수 있어 막는다
-        @Pattern(regexp = "^[\\x20-\\x7E]*$", message = "비밀번호는 영문, 숫자, 특수문자만 쓸 수 있어요.")
+        @NotBlank(message = MemberRules.PASSWORD_REQUIRED)
+        @Size(min = MemberRules.PASSWORD_MIN, max = MemberRules.PASSWORD_MAX, message = MemberRules.PASSWORD_SIZE_MESSAGE)
+        @Pattern(regexp = MemberRules.PASSWORD_CHARS_REGEX, message = MemberRules.PASSWORD_CHARS_MESSAGE)
+        @Pattern(regexp = MemberRules.PASSWORD_MIX_REGEX, message = MemberRules.PASSWORD_MIX_MESSAGE)
         String password,
 
         String passwordConfirm // 선택: 화면이 먼저 검사한다. 보내면 서버도 한 번 더 확인한다

@@ -13,8 +13,11 @@ public record FindIdResponse(String maskedUsername, String maskedEmail) {
         return new FindIdResponse(maskUsername(member.getUsername()), maskEmail(member.getEmail()));
     }
 
-    /** 5자 이상: 앞 2자·뒤 2자만 보이기. 4자 이하: 앞 1자·뒤 1자만 보이기 */
+    /** 5자 이상: 앞 2자·뒤 2자만 보이기. 3~4자: 앞 1자·뒤 1자만 보이기. 1~2자: 앞 1자만 보이기 */
     static String maskUsername(String username) {
+        if (username.length() <= 2) {
+            return username.charAt(0) + "*".repeat(username.length() - 1);
+        }
         int keep = username.length() >= 5 ? 2 : 1;
         return username.substring(0, keep)
                 + "*".repeat(username.length() - keep * 2)
@@ -22,7 +25,7 @@ public record FindIdResponse(String maskedUsername, String maskedEmail) {
     }
 
     /** @ 앞은 첫 글자만 보이고 나머지는 ***, 도메인은 그대로 */
-    static String maskEmail(String email) {
+    public static String maskEmail(String email) {
         int at = email.indexOf('@');
         return email.charAt(0) + "***" + email.substring(at);
     }

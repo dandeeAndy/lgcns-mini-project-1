@@ -52,14 +52,15 @@ class AuthApiIntegrationTest {
     }
 
     private static String signupJson(String username, String email, String nickname, String password, String confirm) {
+        String confirmPart = (confirm == null) ? "" : ",\"passwordConfirm\":\"%s\"".formatted(confirm); // null 이면 보내지 않음
         return """
-                {"username":"%s","email":"%s","nickname":"%s","password":"%s","passwordConfirm":"%s"}
-                """.formatted(username, email, nickname, password, confirm);
+                {"username":"%s","email":"%s","nickname":"%s","password":"%s"%s}
+                """.formatted(username, email, nickname, password, confirmPart);
     }
 
     private void signup(String username, String email) throws Exception {
         mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                        .content(signupJson(username, email, "레몬", "password123", "password123")))
+                        .content(signupJson(username, email, username, "password123", "password123"))) // 닉네임 중복 불가라 아이디를 닉네임으로
                 .andExpect(status().isCreated());
     }
 
@@ -93,15 +94,15 @@ class AuthApiIntegrationTest {
     @DisplayName("회원가입 입력 오류: 400, 칸별 오류 문구")
     void signupValidation() throws Exception {
         mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                        .content(signupJson("a!", "not-email", "레", "short", "short")))
+                        .content(signupJson("a!", "not-email", "레", "abc12", "abc12")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
                 .andExpect(jsonPath("$.message").value("입력값을 확인해주세요"))
                 .andExpect(jsonPath("$.data.errors.username").exists())
                 .andExpect(jsonPath("$.data.errors.email").value("이메일 형식이 아닙니다."))
-                .andExpect(jsonPath("$.data.errors.nickname").value("닉네임은 2자 이상 20자 이하로 입력하세요."))
-                .andExpect(jsonPath("$.data.errors.password").value("비밀번호는 8자 이상 64자 이하로 입력하세요."));
+                .andExpect(jsonPath("$.data.errors.nickname").value("닉네임은 앞뒤 공백을 빼고 2자 이상 12자 이하로 입력하세요."))
+                .andExpect(jsonPath("$.data.errors.password").value("비밀번호는 8자 이상 20자 이하로 입력하세요."));
     }
 
     @Test
@@ -150,7 +151,7 @@ class AuthApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.username").value("lemon01"))
                 .andExpect(jsonPath("$.data.email").value("lemon@test.com"))
-                .andExpect(jsonPath("$.data.nickname").value("레몬"));
+                .andExpect(jsonPath("$.data.nickname").value("lemon01"));
     }
 
     @Test
@@ -212,20 +213,25 @@ class AuthApiIntegrationTest {
     }
 
     @Test
-    @DisplayName("한글·이모지 닉네임은 앞뒤 공백만 빼고 그대로 저장, 특수문자 전부 들어간 비밀번호로 로그인")
+    @DisplayName("한글·이모지 닉네임은 앞뒤 공백만 빼고 그대로 저장, 특수문자가 들어간 비밀번호로 로그인")
     void koreanNicknameAndSpecialPassword() throws Exception {
-        String special = "A1 !\\\"#$%&'()*+,-./:;<=>?@[\\\\]^_`{|}~"; // JSON 안의 \" 와 \\ 는 각각 " 와 \
-        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"lemon01\",\"email\":\"lemon@test.com\",\"nickname\":\"  레몬🍋 테스트 \","
-                                + "\"password\":\"" + special + "\",\"passwordConfirm\":\"" + special + "\"}"))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.nickname").value("레몬🍋 테스트"));
+        // 20자 제한이라 키보드 특수문자 32개를 두 비밀번호로 나눠 확인. JSON 안의 \" 와 \\ 는 각각 " 와 \
+        String[] passwords = {"A1 !\\\"#$%&'()*+,-./", "a:;<=>?@[\\\\]^_`{|}~"};
+        String[] nicknames = {"  레몬🍋 테스트 ", "레몬🍋 둘째"};
+        for (int i = 0; i < passwords.length; i++) {
+            String username = "lemon0" + i;
+            mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"username\":\"" + username + "\",\"email\":\"" + username + "@test.com\",\"nickname\":\"" + nicknames[i] + "\","
+                                    + "\"password\":\"" + passwords[i] + "\",\"passwordConfirm\":\"" + passwords[i] + "\"}"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.data.nickname").value(nicknames[i].strip()));
 
-        String body = mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"lemon01\",\"password\":\"" + special + "\"}"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-        assertThat((String) JsonPath.read(body, "$.data.nickname")).isEqualTo("레몬🍋 테스트");
+            String body = mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"username\":\"" + username + "\",\"password\":\"" + passwords[i] + "\"}"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+            assertThat((String) JsonPath.read(body, "$.data.nickname")).isEqualTo(nicknames[i].strip());
+        }
     }
 
     @Test
@@ -248,7 +254,7 @@ class AuthApiIntegrationTest {
     @DisplayName("한글 비밀번호는 가입 400, 72바이트 넘는 비밀번호로 로그인하면 500이 아니라 401")
     void nonAsciiPassword() throws Exception {
         mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                        .content(signupJson("lemon01", "lemon@test.com", "레몬", "비밀번호한글입력", "비밀번호한글입력")))
+                        .content(signupJson("lemon01", "lemon@test.com", "레몬", "abc비밀번호123", "abc비밀번호123")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.data.errors.password").value("비밀번호는 영문, 숫자, 특수문자만 쓸 수 있어요."));
 
@@ -265,7 +271,11 @@ class AuthApiIntegrationTest {
         mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
                         .content(signupJson("lemon01", "lemon@test.com", " 가 ", "password123", "password123")))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.data.errors.nickname").value("닉네임은 2자 이상 20자 이하로 입력하세요."));
+                .andExpect(jsonPath("$.data.errors.nickname").value("닉네임은 앞뒤 공백을 빼고 2자 이상 12자 이하로 입력하세요."));
+
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                        .content(signupJson("lemon01", "lemon@test.com", "가".repeat(13), "password123", "password123")))
+                .andExpect(status().isBadRequest());
 
         mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
                         .content(signupJson("lemon01", "lemon@test.com", "줄\\n바꿈", "password123", "password123")))
@@ -295,6 +305,60 @@ class AuthApiIntegrationTest {
         mockMvc.perform(get("/api/members/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("아이디: 영문 소문자·숫자·_ 1~20자. 1자·_ 허용, 21자·하이픈은 400")
+    void usernameRules() throws Exception {
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                        .content(signupJson("a", "a@test.com", "에이", "password123", "password123")))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                        .content(signupJson("lemon_01", "b@test.com", "비", "password123", null)))
+                .andExpect(status().isBadRequest()); // 닉네임 1자
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                        .content(signupJson("lemon_01", "b@test.com", "언더바", "password123", "password123")))
+                .andExpect(status().isCreated());
+        for (String bad : new String[]{"a".repeat(21), "lemon-01", "레몬"}) {
+            mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                            .content(signupJson(bad, "c@test.com", "씨씨", "password123", "password123")))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.data.errors.username").value("아이디는 영문 소문자, 숫자, _로 1자 이상 20자 이하로 입력하세요."));
+        }
+    }
+
+    @Test
+    @DisplayName("비밀번호: 8~20자, 영문과 숫자·특수문자 섞기")
+    void passwordRules() throws Exception {
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                        .content(signupJson("lemon01", "lemon@test.com", "레몬", "abcd1234abcd1234abcd", null)))
+                .andExpect(status().isCreated()); // 정확히 20자
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                        .content(signupJson("lemon02", "lemon2@test.com", "레몬2", "abcd1234abcd1234abcd1", null)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.data.errors.password").value("비밀번호는 8자 이상 20자 이하로 입력하세요."));
+        for (String bad : new String[]{"abcdefgh", "12345678", "!@#$%^&*"}) {
+            mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                            .content(signupJson("lemon02", "lemon2@test.com", "레몬2", bad, null)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.data.errors.password").value("비밀번호는 영문과 함께 숫자나 특수문자를 1자 이상 넣어 주세요."));
+        }
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                        .content(signupJson("lemon03", "lemon3@test.com", "레몬3", "password!", null)))
+                .andExpect(status().isCreated()); // 영문 + 특수문자
+    }
+
+    @Test
+    @DisplayName("닉네임 중복(대소문자 무시)은 가입 409")
+    void duplicateNickname() throws Exception {
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                        .content(signupJson("lemon01", "lemon@test.com", "Lemon", "password123", "password123")))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                        .content(signupJson("lemon02", "lemon2@test.com", " lemon ", "password123", "password123")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DUPLICATE_NICKNAME"))
+                .andExpect(jsonPath("$.data.errors.nickname").value("이미 사용 중인 닉네임입니다"));
     }
 
     @Test

@@ -70,23 +70,24 @@ class DuplicateCheckApiIntegrationTest {
     @Test
     @DisplayName("가입 규칙에 안 맞는 값은 400, 해당 칸 오류 문구")
     void invalid() throws Exception {
-        check("username", "{\"username\":\"ab\"}").andExpect(status().isBadRequest())
+        check("username", "{\"username\":\"a-b\"}").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-                .andExpect(jsonPath("$.data.errors.username").value("아이디는 영문과 숫자로 4자 이상 20자 이하로 입력하세요."));
+                .andExpect(jsonPath("$.data.errors.username").value("아이디는 영문 소문자, 숫자, _로 1자 이상 20자 이하로 입력하세요."));
         check("username", "{\"username\":\"\"}").andExpect(status().isBadRequest());
         check("username", "{}").andExpect(status().isBadRequest());
         check("email", "{\"email\":\"not-email\"}").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.data.errors.email").value("이메일 형식이 아닙니다."));
         check("nickname", "{\"nickname\":\" 가 \"}").andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.data.errors.nickname").value("닉네임은 2자 이상 20자 이하로 입력하세요."));
-        check("nickname", "{\"nickname\":\"" + "가".repeat(21) + "\"}").andExpect(status().isBadRequest());
+                .andExpect(jsonPath("$.data.errors.nickname").value("닉네임은 앞뒤 공백을 빼고 2자 이상 12자 이하로 입력하세요."));
+        check("nickname", "{\"nickname\":\"" + "가".repeat(13) + "\"}").andExpect(status().isBadRequest());
     }
 
     @Test
-    @DisplayName("기본 설정에서는 닉네임이 겹쳐도 가입된다 (팀 결정 전)")
-    void nicknameDuplicateAllowedByDefault() throws Exception {
+    @DisplayName("기본 설정에서는 같은 닉네임으로 가입하면 409")
+    void nicknameDuplicateRejectedByDefault() throws Exception {
         mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"lemon02\",\"email\":\"lemon2@test.com\",\"nickname\":\"Lemon\",\"password\":\"password123\"}"))
-                .andExpect(status().isCreated());
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DUPLICATE_NICKNAME"));
     }
 }

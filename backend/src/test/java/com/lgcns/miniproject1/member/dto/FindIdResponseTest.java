@@ -14,6 +14,9 @@ class FindIdResponseTest {
         assertThat(FindIdResponse.maskUsername("student23")).isEqualTo("st*****23");
         assertThat(FindIdResponse.maskUsername("abcde")).isEqualTo("ab*de");
         assertThat(FindIdResponse.maskUsername("abcd")).isEqualTo("a**d");
+        assertThat(FindIdResponse.maskUsername("a")).isEqualTo("a");
+        assertThat(FindIdResponse.maskUsername("ab")).isEqualTo("a*");
+        assertThat(FindIdResponse.maskUsername("abc")).isEqualTo("a*c");
         assertThat(FindIdResponse.maskUsername("a".repeat(20))).hasSize(20).startsWith("aa").endsWith("aa");
     }
 

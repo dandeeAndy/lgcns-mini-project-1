@@ -41,10 +41,10 @@ public class AuthService {
     private final JwtTokenProvider jwtTokenProvider;
 
     /**
-     * 가입할 때 닉네임 중복을 막을지. 팀 결정 전이라 기본은 false(중복 허용).
-     * 막기로 하면 .env 에 MEMBER_NICKNAME_UNIQUE=true 만 넣으면 된다.
+     * 가입할 때 닉네임 중복을 막을지. 피그마("사용 가능해야 가입 가능")대로 기본 true.
+     * 다시 허용하려면 .env 에 MEMBER_NICKNAME_UNIQUE=false 를 넣는다.
      */
-    @Value("${app.member.nickname-unique:false}")
+    @Value("${app.member.nickname-unique:true}")
     private boolean nicknameUnique;
 
     /** 회원가입: 중복 검사 → 비밀번호 BCrypt 암호화 → 저장 */
@@ -104,7 +104,7 @@ public class AuthService {
     /** 로그인: 아이디·비밀번호 확인 → JWT 발급 */
     @Transactional(readOnly = true)
     public LoginResponse login(LoginRequest request) {
-        // BCrypt는 72바이트까지만 비교한다. 가입 규칙(영문·숫자·특수문자 64자)으로는 나올 수 없는 값이므로 바로 실패 처리
+        // BCrypt는 72바이트까지만 비교한다. 가입 규칙(영문·숫자·특수문자 20자)으로는 나올 수 없는 값이므로 바로 실패 처리
         if (request.password().getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
             log.info("[AUDIT] 로그인 실패: 비밀번호 길이 초과");
             throw new BusinessException(ErrorCode.LOGIN_FAILED);
