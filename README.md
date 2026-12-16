@@ -56,7 +56,7 @@
 
 | 화면 | 경로 | 주요 동작 |
 | --- | --- | --- |
-| 회원가입 | `/signup` | 아이디·이메일·닉네임·비밀번호 검증, 중복 아이디·이메일 안내 |
+| 회원가입 | `/signup` | 아이디·이메일·닉네임·비밀번호 검증, 중복 아이디·이메일·닉네임 안내 |
 | 로그인 | `/login` | 아이디·비밀번호로 로그인, 성공 시 `/tils` 이동, 로그아웃 시 토큰 삭제 |
 | 내 TIL | `/tils` | 최신 학습일순 10건, 과목 필터·제목 검색·페이지 유지, 색인 상태 표시 |
 | TIL 상세 | `/tils/[id]` | 마크다운 원문, 수정, 확인 후 삭제 |
@@ -74,6 +74,7 @@
 | BE1 | POST | `/api/auth/login` | 로그인 및 JWT 발급 |
 | BE1 | POST | `/api/auth/check-username` · `check-email` · `check-nickname` | 가입 화면 중복 확인 |
 | BE1 | POST | `/api/auth/find-id` | 아이디 찾기 (가려진 아이디 안내) |
+| BE1 | POST | `/api/auth/password-reset/request` · `confirm` | 비밀번호 찾기 (메일 보안키 → 재설정) |
 | BE1 | GET | `/api/members/me` | 내 정보와 로그인 상태 |
 | BE1 | GET | `/api/categories` | 과목 목록 |
 | BE1 | GET | `/api/chat/messages` | 내 대화 기록 |
@@ -84,7 +85,7 @@
 | BE2 | DELETE | `/api/tils/{id}` | 글과 색인 삭제 |
 | AI | POST | `/api/chat` | 질문에 대한 답변과 출처 |
 
-- **회원** — 로그인 아이디는 영문·숫자 4~20자이며 중복을 허용하지 않습니다. 이메일은 100자 이하이며 중복을 허용하지 않습니다. 닉네임은 2~20자, 비밀번호는 8~64자입니다.
+- **회원** — 로그인 아이디는 영문 소문자·숫자·_ 1~20자, 이메일은 100자 이하, 닉네임은 2~12자이며 셋 다 중복을 허용하지 않습니다. 비밀번호는 8~20자이고 영문과 숫자·특수문자를 섞어야 합니다.
 - **글** — 제목 1~100자, 본문 1~20,000자입니다. 과목과 오늘까지의 학습 날짜를 필수로 입력합니다. 화면의 첫 페이지는 1, API의 첫 페이지는 0입니다.
 - **튜터** — 질문은 공백만으로 구성할 수 없고 최대 500자입니다. 답변 데이터는 `{answer, sources: [{postId, title, studyDate}]}` 형식입니다. 삭제된 출처는 “삭제된 글”로 표시하고 링크를 비활성화합니다.
 - **오류** — 입력 오류는 `400`, 인증 만료는 `401`, 다른 회원의 글은 `403`, 없는 글은 `404`, 아이디·이메일 중복은 `409`입니다. `429`와 `5xx`는 재시도를 안내합니다. 공통 오류 응답에 SQL과 스택 트레이스를 포함하지 않습니다.
@@ -146,7 +147,7 @@ Java 17, Docker Compose, Node.js와 npm을 준비합니다. [환경변수 양식
 
 | 순서 | 작업 | 명령 | 확인 |
 | --- | --- | --- | --- |
-| 1 | DB 시작 | `docker compose up -d` 후 `docker compose ps` | MariaDB와 pgvector 컨테이너 상태 |
+| 1 | DB 시작 | `docker compose up -d` 후 `docker compose ps` | MariaDB와 pgvector, Mailpit(비밀번호 재설정 메일함, http://localhost:8025) 컨테이너 상태 |
 | 2 | 서버 시작 | `cd backend` 후 `./mvnw spring-boot:run` | 8080 포트, 두 DB 연결과 로그인 응답 |
 | 3 | 화면 시작 | `cd frontend` 후 처음에 `npm install`, 이어서 `npm run dev` | `http://localhost:3000/login` 접속 |
 
