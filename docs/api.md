@@ -118,8 +118,10 @@ AI 서비스는 그 글의 조각을 모두 지웁니다. 조각이 없어도 20
 | 400 | `VALIDATION_FAILED` | 필드 누락·형식 오류 | 400 `INVALID_INPUT` |
 | 400 | `QUESTION_TOO_LONG` | 질문 500자 초과 | 400 `INVALID_INPUT` (Spring이 먼저 막으므로 보통은 오지 않음) |
 | 401 | `INTERNAL_UNAUTHORIZED` | 내부 토큰 누락·불일치 | 503 `AI_UNAVAILABLE` (Spring은 설정 오류로 로그를 남김) |
+| 404 | `NOT_FOUND` | 없는 경로 | 503 `AI_UNAVAILABLE` (Spring은 호출 경로 오류로 로그를 남김) |
+| 405 | `METHOD_NOT_ALLOWED` | 경로는 있지만 허용하지 않는 메서드 | 503 `AI_UNAVAILABLE` (Spring은 호출 메서드 오류로 로그를 남김) |
 | 429 | `AI_RATE_LIMITED` | OpenAI 호출 한도 | 429 `AI_RATE_LIMITED` |
-| 503 | `AI_UNAVAILABLE` | OpenAI·DB 오류 | 503 `AI_UNAVAILABLE` |
+| 503 | `AI_UNAVAILABLE` | OpenAI·DB 오류, AI 서비스가 처리하지 못한 예외 | 503 `AI_UNAVAILABLE` |
 
 - `/api/chat`에서 AI 서비스에 연결하지 못하거나 타임아웃이 나면 Spring은 503 `AI_UNAVAILABLE`을 돌려줍니다.
 - 색인·색인 삭제 호출이 실패하면 Spring은 오류를 로그에만 남깁니다. 글 저장을 되돌리지 않고, TIL API는 원래 성공 응답을 돌려줍니다.

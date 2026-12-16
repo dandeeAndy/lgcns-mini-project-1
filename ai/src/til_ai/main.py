@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 
+from til_ai.api.exception_handlers import register_error_handlers
 from til_ai.api.routes import health
 from til_ai.config import get_settings
 
@@ -13,6 +14,7 @@ def create_app() -> FastAPI:
         redoc_url=None,
         openapi_url="/openapi.json" if is_local else None,
     )
+    register_error_handlers(app)
     app.include_router(health.router)
     return app
 
