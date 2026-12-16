@@ -46,7 +46,7 @@ public class TilService {
     // 요청의 sort·size 값은 쓰지 않고 페이지 번호만 쓴다
     public Page<TilDTO.SimpleResponse> getMyTils(Long memberId, Long categoryId, String q, Pageable pageable) {
         Pageable page = PageRequest.of(pageable.getPageNumber(), PAGE_SIZE, LATEST);
-        String keyword = (q == null || q.isBlank()) ? null : q.strip();
+        String keyword = (q == null || q.isBlank()) ? null : escapeLike(q.strip());
 
         Page<TilPost> posts;
         if (categoryId == null && keyword == null) {
@@ -138,6 +138,13 @@ public class TilService {
         return post;
     }
 
+    /**
+     * LIKE 에서 % 는 "아무 글자 여러 개", _ 는 "아무 글자 하나"라는 뜻이다.
+     * 검색어에 들어 있는 % · _ 를 글자 그대로 찾도록 앞에 ! 를 붙인다 ( Repository 쿼리가 ESCAPE '!' 를 쓴다 ).
+     */
+    static String escapeLike(String keyword) {
+        return keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+    }
 
     private Category getCategory(Long categoryId) {
         return categoryRepository.findById(categoryId)

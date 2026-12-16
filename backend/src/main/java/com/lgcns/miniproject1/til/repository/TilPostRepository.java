@@ -16,7 +16,8 @@ import com.lgcns.miniproject1.til.entity.TilPost;
 /**
  * TIL Repository.
  * 목록 카드에 과목 이름을 보여 줘야 하므로 모든 조회에서 과목을 JOIN FETCH 해서 N+1 을 없앤다.
- * WHERE 에 t.member / t.category 연관 경로가 있어 자동 생성 count 쿼리에 조인이 남으므로 countQuery 를 직접 지정한다.
+ * fetch join 은 count 쿼리에 쓸 수 없으므로 countQuery 를 직접 지정한다.
+ * 제목 검색어(:title)는 Service 가 % · _ 앞에 ! 를 붙여서 넘긴다 ( ESCAPE '!' ).
  */
 public interface TilPostRepository extends JpaRepository<TilPost, Long> {
 
@@ -46,10 +47,10 @@ public interface TilPostRepository extends JpaRepository<TilPost, Long> {
     @Query(value = "SELECT t FROM TilPost t "
             + "JOIN FETCH t.category "
             + "WHERE t.member.id = :memberId "
-            + "AND LOWER(t.title) LIKE LOWER(CONCAT('%', :title, '%'))",
+            + "AND LOWER(t.title) LIKE LOWER(CONCAT('%', :title, '%')) ESCAPE '!'",
             countQuery = "SELECT COUNT(t) FROM TilPost t "
                     + "WHERE t.member.id = :memberId "
-                    + "AND LOWER(t.title) LIKE LOWER(CONCAT('%', :title, '%'))")
+                    + "AND LOWER(t.title) LIKE LOWER(CONCAT('%', :title, '%')) ESCAPE '!'")
     Page<TilPost> findByMemberIdAndTitleContainingIgnoreCase(@Param("memberId") Long memberId,
                                                              @Param("title") String title,
                                                              Pageable pageable);
@@ -59,11 +60,11 @@ public interface TilPostRepository extends JpaRepository<TilPost, Long> {
             + "JOIN FETCH t.category "
             + "WHERE t.member.id = :memberId "
             + "AND t.category.id = :categoryId "
-            + "AND LOWER(t.title) LIKE LOWER(CONCAT('%', :title, '%'))",
+            + "AND LOWER(t.title) LIKE LOWER(CONCAT('%', :title, '%')) ESCAPE '!'",
             countQuery = "SELECT COUNT(t) FROM TilPost t "
                     + "WHERE t.member.id = :memberId "
                     + "AND t.category.id = :categoryId "
-                    + "AND LOWER(t.title) LIKE LOWER(CONCAT('%', :title, '%'))")
+                    + "AND LOWER(t.title) LIKE LOWER(CONCAT('%', :title, '%')) ESCAPE '!'")
     Page<TilPost> findByMemberIdAndCategoryIdAndTitleContainingIgnoreCase(@Param("memberId") Long memberId,
                                                                           @Param("categoryId") Long categoryId,
                                                                           @Param("title") String title,

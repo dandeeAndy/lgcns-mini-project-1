@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -295,6 +296,19 @@ class TilServiceTest {
         }
 
         @Test
+        @DisplayName("검색어의 % · _ · ! 는 와일드카드가 아니라 글자 그대로 찾는다")
+        void getMyTils_keywordWithLikeCharacters() {
+            savePost(me, db, "snake_case 와 100% 정리", LocalDate.of(2026, 12, 1));
+            flushAndClear();
+
+            assertThat(titles(tilService.getMyTils(me.getId(), null, "_", FIRST_PAGE)))
+                    .containsExactly("snake_case 와 100% 정리");
+            assertThat(titles(tilService.getMyTils(me.getId(), null, "%", FIRST_PAGE)))
+                    .containsExactly("snake_case 와 100% 정리");
+            assertThat(titles(tilService.getMyTils(me.getId(), null, "!", FIRST_PAGE))).isEmpty();
+        }
+
+        @Test
         @DisplayName("과목 + 제목 검색을 함께 건다")
         void getMyTils_categoryAndKeyword() {
             Page<TilDTO.SimpleResponse> page = tilService.getMyTils(me.getId(), spring.getId(), "JPA", FIRST_PAGE);
@@ -413,5 +427,9 @@ class TilServiceTest {
                 .orElseThrow();
     }
 
+
+    private static List<String> titles(Page<TilDTO.SimpleResponse> page) {
+        return page.getContent().stream().map(TilDTO.SimpleResponse::getTitle).toList();
+    }
 
 }
