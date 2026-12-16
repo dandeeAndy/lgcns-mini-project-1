@@ -77,7 +77,8 @@
 | BE1 | POST | `/api/auth/password-reset/request` · `confirm` | 비밀번호 찾기 (메일 보안키 → 재설정) |
 | BE1 | GET | `/api/members/me` | 내 정보와 로그인 상태 |
 | BE1 | GET | `/api/categories` | 과목 목록 |
-| BE1 | GET | `/api/chat/messages` | 내 대화 기록 |
+| BE1 | GET | `/api/chat/rooms` | 내 채팅 목록 |
+| BE1 | GET | `/api/chat/messages?roomId=` | 대화방 하나의 기록 |
 | BE2 | GET | `/api/tils?categoryId=&q=&page=0` | 내 글 필터·검색·페이징 |
 | BE2 | GET | `/api/tils/{id}` | 원문 조회 |
 | BE2 | POST | `/api/tils` | 글 작성과 색인 |
@@ -111,7 +112,7 @@ flowchart LR
 | --- | --- |
 | Frontend | Next.js App Router, `react-markdown`. `app/`에는 라우트만 두고 API는 `lib/api`에서 호출합니다. 공통 컴포넌트는 props를 받아 렌더링합니다. |
 | Backend | Java 17, Spring Boot 4.0.10, Maven, Spring Data JPA, Spring Security, JWT, BCrypt. Controller → Service → Repository 구조와 DTO, `@Valid`, `@RestControllerAdvice`를 사용합니다. |
-| 업무 DB | MariaDB를 기본 DataSource로 사용합니다. `member → til_post`, `category → til_post`, `member → chat_message`는 각각 1:N 관계입니다. |
+| 업무 DB | MariaDB를 기본 DataSource로 사용합니다. `member → til_post`, `category → til_post`, `member → chat_room → chat_message`는 각각 1:N 관계입니다. |
 | 검색 DB | 두 번째 DataSource를 `PgVectorStore` 전용으로 사용합니다. `DataSourceConfig`는 강사 가이드 2.7절을 따르고 Bean 메서드명으로 `vectorStore`를 쓰지 않습니다. |
 | AI | Spring Boot 내부의 Spring AI 2.0.3, `gpt-4o-mini`, `text-embedding-3-small`(1,536차원). 모델 옵션은 `application.properties`, 시스템 프롬프트는 `resources/prompts/system.st`에서 관리합니다. |
 

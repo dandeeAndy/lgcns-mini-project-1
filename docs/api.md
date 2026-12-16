@@ -35,7 +35,8 @@
 | A | POST `/auth/find-id` | email (로그인 불필요) | maskedUsername(예: `st*****23`), maskedEmail(예: `s***@example.com`). 없으면 404 `ACCOUNT_NOT_FOUND` |
 | A | POST `/auth/logout` | 본문 없음, 토큰 필요 | 204. 서버는 기록만 남기고, 화면이 토큰을 지우면 로그아웃이 끝남 |
 | A | GET `/members/me` | 토큰 필요 | id, username, email, nickname |
-| A | GET `/chat/messages?page=0&size=50` | 토큰 필요. size 1~100 | 내 대화만. content는 말풍선 배열 `[{id, role(USER·ASSISTANT), content, sources, toolName, createdAt}]`, page·size·totalElements·totalPages·first·last. page 0이 가장 최근이고, 한 페이지 안은 오래된 것부터 |
+| A | GET `/chat/rooms?page=0&size=20` | 토큰 필요. size 1~100 | 내 채팅 목록(사이드). content는 `[{id, title, lastMessageAt}]`, 최근에 대화한 방부터. title은 첫 질문 앞 30자 |
+| A | GET `/chat/messages?roomId=1&page=0&size=50` | 토큰 필요. roomId 필수, size 1~100 | 그 대화방의 기록. 남의 방·없는 방은 404 `CHAT_ROOM_NOT_FOUND`. content는 말풍선 배열 `[{id, role(USER·ASSISTANT), content, sources, toolName, createdAt}]`, page·size·totalElements·totalPages·first·last. page 0이 가장 최근이고, 한 페이지 안은 오래된 것부터 |
 | A | GET `/categories` | 토큰 필요 | 과목 배열 `[{id, name}]`, 정해 둔 순서(Java, Spring, DB, Frontend, AI). 페이징 없음 |
 | B | GET `/studies?page=0&size=10&sort=createdAt,desc` | 페이지는 0부터 | content, number, size, totalPages, totalElements |
 | B | POST `/studies` | title | 201 · id, title |
@@ -58,14 +59,16 @@
 화면은 `POST /chat`(전체 경로 `/api/chat`)으로 질문합니다. Spring이 JWT로 회원을 확인한 뒤 아래 내부 API로 AI 서비스를 부르고, 받은 답을 공통 응답 형식에 담아 돌려줍니다. 아래는 실제 호출 전 화면 개발에 사용할 예시입니다.
 
 ```json
-{"question":"내가 N+1 해결법을 뭐라고 정리했지?"}
+{"question":"내가 N+1 해결법을 뭐라고 정리했지?","roomId":null}
 ```
 
 ```json
-{"success":true,"data":{"answer":"12/03 TIL에 ...","sources":[{"postId":42,"title":"JPA 연관관계와 N+1","studyDate":"2026-12-03"}]}}
+{"success":true,"data":{"roomId":1,"answer":"12/03 TIL에 ...","sources":[{"postId":42,"title":"JPA 연관관계와 N+1","studyDate":"2026-12-03"}],"toolName":null}}
 ```
 
-`data`에는 `toolName`도 있습니다. 답에 Tool을 썼으면 화면 태그 이름(`내 TIL 목록 조회`, `과목별 TIL 개수`), 안 썼으면 `null`입니다. Spring은 AI 답을 받은 뒤 질문과 답을 `chat_message`에 저장하고, AI 호출이 실패하면 아무것도 저장하지 않습니다.
+`roomId`를 비우면(새 채팅) 질문이 성공할 때 대화방을 새로 만들고 그 번호를 돌려줍니다. 같은 대화방에 이어서 물을 때는 받은 `roomId`를 보냅니다. 남의 방·없는 방이면 AI를 부르지 않고 404 `CHAT_ROOM_NOT_FOUND`입니다. AI 서비스에는 지금처럼 질문 한 개만 보냅니다(앞 대화 내용은 보내지 않음).
+
+`data`에는 `toolName`도 있습니다. 답에 Tool을 썼으면 화면 태그 이름(`내 TIL 목록 조회`, `과목별 TIL 개수`), 안 썼으면 `null`입니다. Spring은 AI 답을 받은 뒤 질문과 답을 그 대화방(`chat_room`)의 `chat_message`에 저장하고, AI 호출이 실패하면 아무것도 저장하지 않습니다(새 채팅이면 대화방도 만들지 않음).
 
 공백 또는 500자 초과는 Spring이 AI 서비스를 부르기 전에 400 `INVALID_INPUT`으로 처리합니다. Tool로만 답한 경우 `sources`가 빈 배열이어도 정상입니다. 브라우저는 회원 번호를 보내지 않습니다. OpenAI 호출은 AI 서비스만 수행합니다. [질문별 기대 동작](ai.md)을 함께 확인하세요.
 
