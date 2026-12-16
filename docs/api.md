@@ -65,7 +65,7 @@
 
 | 메서드 | 경로 | 요청 | 성공 | Spring이 부르는 때 | 타임아웃 |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/internal/chat` | memberId, question | 200 answer, sources, route | `/api/chat` 요청마다 | 30초 |
+| POST | `/internal/chat` | memberId, question | 200 answer, sources | `/api/chat` 요청마다 | 30초 |
 | POST | `/internal/index` | postId, memberId, title, category, studyDate, content | 204 | TIL 작성·수정 커밋 뒤 | 10초 |
 | DELETE | `/internal/index/{postId}` | 없음 | 204 (없는 글도 204) | TIL 삭제 커밋 뒤 | 10초 |
 | GET | `/health` | 없음, 토큰 불필요 | 200 `{"status":"ok"}` | 기동 확인 | 2초 |
@@ -79,13 +79,11 @@
 ```json
 {
   "answer": "12/03 TIL에 ...",
-  "sources": [{ "postId": 42, "title": "JPA 연관관계와 N+1", "studyDate": "2026-12-03" }],
-  "route": ["rag"]
+  "sources": [{ "postId": 42, "title": "JPA 연관관계와 N+1", "studyDate": "2026-12-03" }]
 }
 ```
 
 - `sources`는 답의 근거가 된 글 목록이고, 같은 postId는 한 번만 들어갑니다. Tool로만 답했으면 빈 배열입니다.
-- `route`는 이 질문에 쓰인 경로(`rag`, `tool:my_recent_tils` 등)입니다. Spring은 `route`를 로그에만 남기고 `/api/chat` 응답에는 넣지 않습니다.
 
 ### POST /internal/index
 
