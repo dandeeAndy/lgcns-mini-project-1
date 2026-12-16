@@ -1,7 +1,12 @@
+import re
+
+import pytest
 from fastapi import APIRouter, Depends
+from fastapi.routing import APIRoute, iter_route_contexts
 
 from til_ai.api.dependencies import verify_internal_token
 from til_ai.config import Settings
+from til_ai.main import create_app
 
 UNAUTHORIZED = {"code": "INTERNAL_UNAUTHORIZED", "message": "내부 호출 토큰이 맞지 않습니다."}
 
@@ -47,3 +52,27 @@ def test_accepts_right_token(build_client, internal_token):
         "/internal/ping", headers={"X-Internal-Token": internal_token}
     )
     assert res.status_code == 200
+
+
+PUBLIC_ROUTES = {("GET", "/health")}
+
+PROTECTED_ROUTES = [
+    (method, route.path)
+    for route in iter_route_contexts(create_app().routes)
+    if isinstance(route.route, APIRoute)
+    for method in sorted(route.methods)
+    if (method, route.path) not in PUBLIC_ROUTES
+]
+
+
+def test_protected_routes_include_chat():
+    # PROTECTED_ROUTES가 비면 아래 parametrize 테스트는 실패하지 않고 건너뛴다.
+    assert ("POST", "/internal/chat") in PROTECTED_ROUTES
+
+
+@pytest.mark.parametrize(("method", "path"), PROTECTED_ROUTES)
+def test_every_route_except_health_requires_token(client, method, path):
+    res = client.request(method, re.sub(r"\{[^}]+\}", "1", path))
+
+    assert res.status_code == 401
+    assert res.json() == UNAUTHORIZED

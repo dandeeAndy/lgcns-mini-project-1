@@ -53,10 +53,15 @@ def test_stops_reading_and_closes_agent_stream_after_done():
         finally:
             closed.append(True)
 
-    sent = collect(agent_stream())
+    async def read_all() -> tuple[list[str], list[bool]]:
+        sent = [sse.event async for sse in server_sent_events(agent_stream())]
+        # asyncio.run은 끝날 때 남은 비동기 생성기를 대신 닫으므로, 다 읽은 바로 뒤에 본다.
+        return sent, list(closed)
 
-    assert [event for event, _ in sent] == ["done"]
-    assert closed == [True]
+    sent, closed_after_reading = asyncio.run(read_all())
+
+    assert sent == ["done"]
+    assert closed_after_reading == [True]
 
 
 def test_turns_service_error_into_error_event_after_sent_events():
