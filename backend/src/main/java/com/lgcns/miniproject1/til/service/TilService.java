@@ -2,10 +2,10 @@ package com.lgcns.miniproject1.til.service;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Set;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -38,24 +38,26 @@ public class TilService {
     private final CategoryRepository categoryRepository;
     private final ApplicationEventPublisher eventPublisher;
 
-    //정렬을 허용하는 필드. @Query 에 붙는 정렬은 미리 검사되지 않아, 없는 필드면 실행 중 500 이 나므로 막는다
-    private static final Set<String> SORTABLE_FIELDS = Set.of("studyDate", "id", "title", "createdAt");
+    //목록은 기획서대로 "학습 날짜 최신순, 한 페이지 10개"로 고정한다. 날짜가 같으면 나중에 쓴 글이 먼저다
+    private static final int PAGE_SIZE = 10;
+    private static final Sort LATEST = Sort.by(Sort.Direction.DESC, "studyDate", "id");
 
     // 페이징 처리된 내 TIL 목록 ( 과목 필터, 제목 검색은 값이 있을 때만 건다 )
+    // 요청의 sort·size 값은 쓰지 않고 페이지 번호만 쓴다
     public Page<TilDTO.SimpleResponse> getMyTils(Long memberId, Long categoryId, String q, Pageable pageable) {
-        validateSort(pageable.getSort());
+        Pageable page = PageRequest.of(pageable.getPageNumber(), PAGE_SIZE, LATEST);
         String keyword = (q == null || q.isBlank()) ? null : q.strip();
 
         Page<TilPost> posts;
         if (categoryId == null && keyword == null) {
-            posts = tilPostRepository.findByMemberId(memberId, pageable);
+            posts = tilPostRepository.findByMemberId(memberId, page);
         } else if (keyword == null) {
-            posts = tilPostRepository.findByMemberIdAndCategoryId(memberId, categoryId, pageable);
+            posts = tilPostRepository.findByMemberIdAndCategoryId(memberId, categoryId, page);
         } else if (categoryId == null) {
-            posts = tilPostRepository.findByMemberIdAndTitleContainingIgnoreCase(memberId, keyword, pageable);
+            posts = tilPostRepository.findByMemberIdAndTitleContainingIgnoreCase(memberId, keyword, page);
         } else {
             posts = tilPostRepository.findByMemberIdAndCategoryIdAndTitleContainingIgnoreCase(
-                    memberId, categoryId, keyword, pageable);
+                    memberId, categoryId, keyword, page);
         }
         return posts.map(TilDTO.SimpleResponse::fromEntity);
     }
@@ -136,13 +138,6 @@ public class TilService {
         return post;
     }
 
-    private void validateSort(Sort sort) {
-        for (Sort.Order order : sort) {
-            if (!SORTABLE_FIELDS.contains(order.getProperty())) {
-                throw new BusinessException(ErrorCode.TIL_INVALID_SORT, order.getProperty());
-            }
-        }
-    }
 
     private Category getCategory(Long categoryId) {
         return categoryRepository.findById(categoryId)
