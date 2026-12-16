@@ -131,7 +131,7 @@ Java 17, Docker Compose, Node.js와 npm을 준비합니다. [환경변수 양식
 
 | 환경변수 | 사용처 |
 | --- | --- |
-| `DB_USERNAME`, `DB_PASSWORD` | MariaDB 연결 |
+| `TIL_DB_HOST`, `TIL_DB_PORT`, `TIL_DB_NAME`, `TIL_DB_USERNAME`, `TIL_DB_PASSWORD` | MariaDB 연결 (`backend/.env`에 넣어도 됨, 양식은 `backend/.env.example`) |
 | `VECTOR_DB_USERNAME`, `VECTOR_DB_PASSWORD` | PostgreSQL과 pgvector 연결 |
 | `JWT_SECRET` | JWT 서명 |
 | `OPENAI_API_KEY` | 백엔드의 채팅과 임베딩 요청 |
