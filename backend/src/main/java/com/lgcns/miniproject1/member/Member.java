@@ -26,8 +26,11 @@ public class Member {
     @Column(name = "member_id")
     private Long id;
 
+    @Column(name = "username", nullable = false, unique = true, length = 20)
+    private String username; // 로그인 아이디. 영문·숫자 4~20자, 중복 불가
+
     @Column(name = "email", nullable = false, unique = true, length = 100)
-    private String email; // 로그인 아이디. 기획서: 100자 이하, 중복 불가
+    private String email; // 기획서: 100자 이하, 중복 불가
 
     @Column(name = "password", nullable = false, length = 100)
     private String password; // BCrypt 해시값(60자). 원래 비밀번호(8~64자)는 저장하지 않는다
@@ -44,7 +47,8 @@ public class Member {
     private LocalDateTime createdAt;
 
     @Builder
-    public Member(String email, String password, String nickname, Role role) {
+    public Member(String username, String email, String password, String nickname, Role role) {
+        this.username = username;
         this.email = email;
         this.password = password;
         this.nickname = nickname;
