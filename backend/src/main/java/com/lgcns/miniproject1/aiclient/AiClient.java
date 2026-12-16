@@ -3,6 +3,7 @@ package com.lgcns.miniproject1.aiclient;
 import com.lgcns.miniproject1.exception.BusinessException;
 import com.lgcns.miniproject1.exception.ErrorCode;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -38,15 +39,21 @@ public class AiClient {
     private final RestClient indexClient;
     private final RestClient healthClient;
 
+    @Autowired
     public AiClient(@Value("${ai.service-url}") String baseUrl,
                     @Value("${ai.internal-token}") String internalToken) {
+        this(baseUrl, internalToken, Duration.ofSeconds(30), Duration.ofSeconds(10), Duration.ofSeconds(2));
+    }
+
+    /** 테스트에서 타임아웃을 짧게 바꿔 쓰기 위한 생성자 */
+    AiClient(String baseUrl, String internalToken, Duration chatTimeout, Duration indexTimeout, Duration healthTimeout) {
         if (internalToken == null || internalToken.isBlank()) {
             // 서버는 켜지되, 질문하면 AI 서비스가 401을 돌려줘 503으로 안내된다
             log.warn("AI_INTERNAL_TOKEN이 비어 있습니다. 루트 .env에 AI 서비스와 같은 값을 넣어 주세요.");
         }
-        this.chatClient = build(baseUrl, internalToken, Duration.ofSeconds(30));
-        this.indexClient = build(baseUrl, internalToken, Duration.ofSeconds(10));
-        this.healthClient = build(baseUrl, internalToken, Duration.ofSeconds(2));
+        this.chatClient = build(baseUrl, internalToken, chatTimeout);
+        this.indexClient = build(baseUrl, internalToken, indexTimeout);
+        this.healthClient = build(baseUrl, internalToken, healthTimeout);
     }
 
     private static RestClient build(String baseUrl, String token, Duration readTimeout) {
