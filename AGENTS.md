@@ -106,7 +106,7 @@ This block is written and re-added by `next dev` (see `node_modules/next/dist/se
 
 - `.env`, `.env.local`, API 키, DB 비밀번호, JWT secret은 커밋하지 않는다. 저장소에는 값을 비운 `.env.example`만 둔다.
 - OpenAI 키(`OPENAI_API_KEY`)는 AI 서비스만 읽는다. Spring과 화면 코드에서 쓰지 않는다. `NEXT_PUBLIC_`으로 시작하는 변수에는 비밀 값을 넣지 않는다.
-- `AI_INTERNAL_TOKEN`은 Spring과 AI 서비스에 같은 값을 넣는다. Spring은 IDE 실행 설정이나 프로세스 환경변수로, AI 서비스는 저장소 루트의 `.env`로 받는다. 값은 저장소 밖(팀 메신저 등)으로 전달한다.
+- `AI_INTERNAL_TOKEN`은 Spring과 AI 서비스가 같은 값을 쓴다. 두 서버가 모두 저장소 루트의 `.env`를 읽으므로(Spring은 `spring.config.import`로 읽는다) 이 파일에 한 번만 넣는다. 값은 저장소 밖(팀 메신저 등)으로 전달한다.
 - 키를 로그, 캡처, 발표 자료에 노출하지 않는다.
 
 ## 5. Git 브랜치 전략 (develop 통합, main 배포)

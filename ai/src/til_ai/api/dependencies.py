@@ -1,0 +1,20 @@
+import secrets
+from typing import Annotated
+
+from fastapi import Depends, Header
+
+from til_ai.config import Settings, get_settings
+from til_ai.errors import ErrorCode, ServiceError
+
+
+def verify_internal_token(
+    settings: Annotated[Settings, Depends(get_settings)],
+    x_internal_token: Annotated[str | None, Header()] = None,
+) -> None:
+    expected = settings.ai_internal_token.get_secret_value()
+    if (
+        not expected
+        or not x_internal_token
+        or not secrets.compare_digest(x_internal_token.encode(), expected.encode())
+    ):
+        raise ServiceError(ErrorCode.INTERNAL_UNAUTHORIZED, "내부 호출 토큰이 맞지 않습니다.")

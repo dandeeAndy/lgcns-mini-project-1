@@ -28,6 +28,13 @@ application-local.properties
 application-local.yml
 application-local.yaml
 
+# Python (ai/)
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
 # Frontend
 node_modules/
 .next/
