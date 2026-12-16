@@ -4,7 +4,7 @@
 
 ## 공통 계약
 
-기준 주소는 `http://localhost:8080/api`입니다. 요청과 응답은 JSON이며 가입·로그인 외에는 `Authorization: Bearer {accessToken}`을 사용합니다. 토큰 수명은 첫날 합의합니다. 아래 경로는 기준 주소 뒤에 붙입니다.
+기준 주소는 `http://localhost:8080/api`입니다. 요청과 응답은 JSON이며(`/api/chat`의 응답만 SSE), 가입·로그인 외에는 `Authorization: Bearer {accessToken}`을 사용합니다. 토큰 수명은 첫날 합의합니다. 아래 경로는 기준 주소 뒤에 붙입니다.
 
 ```json
 {"success":true,"data":{"id":7,"title":"스프링 읽기"}}
@@ -45,27 +45,55 @@
 
 ## 챗봇
 
-화면은 `POST /chat`(전체 경로 `/api/chat`)으로 질문합니다. Spring이 JWT로 회원을 확인한 뒤 아래 내부 API로 AI 서비스를 부르고, 받은 답을 공통 응답 형식에 담아 돌려줍니다. 아래는 실제 호출 전 화면 개발에 사용할 예시입니다.
+화면은 `POST /chat`(전체 경로 `/api/chat`)으로 질문합니다. Spring이 JWT로 회원을 확인한 뒤 아래 내부 API로 AI 서비스를 부르고, AI 서비스가 보내는 이벤트를 SSE(`text/event-stream`)로 화면에 그대로 넘깁니다. 답이 오래 걸려도 화면은 진행 상황과 답의 앞부분을 먼저 받습니다. 아래는 실제 호출 전 화면 개발에 사용할 예시입니다.
 
 ```json
 {"question":"내가 N+1 해결법을 뭐라고 정리했지?"}
 ```
 
-```json
-{"success":true,"data":{"answer":"12/03 TIL에 ...","sources":[{"postId":42,"title":"JPA 연관관계와 N+1","studyDate":"2026-12-03"}]}}
+```text
+event: progress
+data: {"step":"generating","message":"답을 만드는 중…"}
+
+event: delta
+data: {"text":"12/03 TIL에 "}
+
+event: delta
+data: {"text":"정리한 해결법은 ..."}
+
+event: done
+data: {"answer":"12/03 TIL에 정리한 해결법은 ...","sources":[{"postId":42,"title":"JPA 연관관계와 N+1","studyDate":"2026-12-03"}]}
 ```
 
-공백 또는 500자 초과는 Spring이 AI 서비스를 부르기 전에 400 `INVALID_INPUT`으로 처리합니다. Tool로만 답한 경우 `sources`가 빈 배열이어도 정상입니다. 브라우저는 회원 번호를 보내지 않습니다. OpenAI 호출은 AI 서비스만 수행합니다. [질문별 기대 동작](ai.md)을 함께 확인하세요.
+- 이벤트의 종류와 순서는 아래 [POST /internal/chat](#post-internalchat)과 같습니다. `progress`는 `delta` 사이에도 올 수 있으므로, 화면은 `progress`를 받아도 이미 받은 글을 지우지 않습니다.
+- 스트림을 열기 전의 오류(입력 오류, 로그인 오류, AI 서비스 연결 실패)는 위 공통 응답 형식과 HTTP 상태로 돌려줍니다. 공백 또는 500자 초과는 Spring이 AI 서비스를 부르기 전에 400 `INVALID_INPUT`으로 처리합니다.
+- 스트림을 연 뒤의 오류는 `error` 이벤트(`{"code":"AI_UNAVAILABLE","message":"..."}`)로 오고, 그 뒤 스트림이 닫힙니다. `code`는 `AI_RATE_LIMITED`(잠시 뒤 다시 시도 안내)와 `AI_UNAVAILABLE` 둘뿐입니다. `error` 앞에 온 `delta`는 답의 일부일 수 있습니다.
+- `progress`와 `error`의 `message`는 화면에 그대로 보여 줄 문구입니다.
+
+Spring이 지킬 것:
+
+- `done`을 받으면 질문과 `done`의 `answer`·`sources`를 대화 기록에 저장한 뒤 `done`을 화면에 넘깁니다. 저장에 실패하면 `done` 대신 `error`(`AI_UNAVAILABLE`)를 보냅니다. `progress`는 저장하지 않고, 계약에 도구 이름이 없으므로 대화 기록의 `tool_name`은 비워 둡니다.
+- 브라우저가 `done` 전에 연결을 끊으면 Spring도 AI 서비스와의 연결을 끊고 대화 기록을 저장하지 않습니다. AI 서비스는 연결이 끊기면 OpenAI 호출을 바로 멈춥니다.
+- AI 서비스가 30초 동안 아무것도 보내지 않거나, `done`·`error` 없이 스트림이 끝나면 화면에 `error`(`AI_UNAVAILABLE`)를 보냅니다.
+- `/api/chat`의 전체 시간에는 제한을 두지 않습니다. 서버가 비동기 요청에 기본으로 거는 시간 제한도 이 경로에서는 끕니다.
+
+화면이 지킬 것:
+
+- POST 요청에 JWT를 붙여야 하므로 `EventSource` 대신 fetch로 받은 스트림을 읽습니다.
+- SSE 규격대로 읽습니다. 빈 줄로 이벤트를 나누고, `event:`·`data:` 뒤의 공백 하나는 있을 수도 없을 수도 있으며, `:`로 시작하는 줄은 무시합니다. 이벤트 하나가 여러 번에 나뉘어 도착할 수 있습니다.
+
+Tool로만 답한 경우 `sources`가 빈 배열이어도 정상입니다. 브라우저는 회원 번호를 보내지 않습니다. OpenAI 호출은 AI 서비스만 수행합니다. [질문별 기대 동작](ai.md)을 함께 확인하세요.
 
 ## 내부 API (Spring → AI 서비스)
 
 - 기준 주소는 `AI_SERVICE_URL`(비우면 `http://localhost:8000`)입니다. 이 주소는 외부에 공개하지 않습니다.
 - Spring은 모든 `/internal/**` 요청에 `X-Internal-Token: {AI_INTERNAL_TOKEN}` 헤더를 붙입니다. 헤더가 없거나 값이 틀리면 AI 서비스는 401 `INTERNAL_UNAUTHORIZED`를 돌려줍니다. AI 서비스에 `AI_INTERNAL_TOKEN`이 비어 있으면 AI 서비스는 모든 내부 요청을 거절합니다.
+- 요청 본문이 있으면 `Content-Type: application/json` 헤더를 붙입니다. 헤더가 없거나 다른 형식이면 AI 서비스는 본문을 읽지 않고 400 `VALIDATION_FAILED`를 돌려줍니다.
 - JSON 필드 이름은 camelCase입니다. 오류 응답은 `{"code": "...", "message": "..."}`입니다. AI 서비스는 FastAPI 기본 검증 오류(422)를 400 `VALIDATION_FAILED`로 바꿔서 돌려줍니다.
 
 | 메서드 | 경로 | 요청 | 성공 | Spring이 부르는 때 | 타임아웃 |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/internal/chat` | memberId, question | 200 answer, sources | `/api/chat` 요청마다 | 30초 |
+| POST | `/internal/chat` | memberId, question | 200 SSE 스트림 (progress, delta, done) | `/api/chat` 요청마다 | 이벤트 사이 30초 |
 | POST | `/internal/index` | postId, memberId, title, category, studyDate, content | 204 | TIL 작성·수정 커밋 뒤 | 10초 |
 | DELETE | `/internal/index/{postId}` | 없음 | 204 (없는 글도 204) | TIL 삭제 커밋 뒤 | 10초 |
 | GET | `/health` | 없음, 토큰 불필요 | 200 `{"status":"ok"}` | 기동 확인 | 2초 |
@@ -76,14 +104,31 @@
 { "memberId": 7, "question": "내가 N+1 해결법을 뭐라고 정리했지?" }
 ```
 
-```json
-{
-  "answer": "12/03 TIL에 ...",
-  "sources": [{ "postId": 42, "title": "JPA 연관관계와 N+1", "studyDate": "2026-12-03" }]
-}
+요청이 검증을 통과하면 AI 서비스는 200과 `Content-Type: text/event-stream`으로 응답하고, 아래 이벤트를 차례로 보냅니다. 이벤트의 `data`는 한 줄짜리 JSON입니다.
+
+| event | data | 언제 |
+| --- | --- | --- |
+| `progress` | `{"step": "...", "message": "..."}` | 처리 단계가 바뀔 때. `message`는 화면에 그대로 보여 줄 문구입니다 |
+| `delta` | `{"text": "..."}` | 답의 글자 조각. 받은 순서대로 이어 붙이면 답이 됩니다 |
+| `done` | `{"answer": "...", "sources": [...]}` | 마지막 이벤트. `answer`는 `delta`를 모두 이어 붙인 답입니다 |
+| `error` | `{"code": "...", "message": "..."}` | 스트림을 연 뒤 실패했을 때. `code`는 `AI_RATE_LIMITED`나 `AI_UNAVAILABLE`이고, 이 이벤트 뒤에 스트림이 닫힙니다 |
+
+```text
+event: progress
+data: {"step":"generating","message":"답을 만드는 중…"}
+
+event: delta
+data: {"text":"12/03 TIL에 "}
+
+event: done
+data: {"answer":"12/03 TIL에 ...","sources":[{"postId":42,"title":"JPA 연관관계와 N+1","studyDate":"2026-12-03"}]}
 ```
 
+- 스트림은 `progress`와 `delta`가 0번 이상 오고, `done`이나 `error` 가운데 하나로 끝납니다. `progress`는 `delta` 사이에도 올 수 있습니다. `done`이나 `error` 없이 끝난 스트림은 실패로 봅니다.
+- `step`은 영문 코드이고, Spring은 모르는 `step`도 그대로 넘깁니다. 지금은 답을 만들기 전에 `generating`을 한 번 보냅니다. TIL 검색과 Tool 호출이 들어가면 `step`이 더해집니다.
+- 보낼 이벤트가 15초 동안 없으면 AI 서비스는 `: ping` 주석 줄을 보냅니다. Spring은 이 줄을 무시합니다.
 - `sources`는 답의 근거가 된 글 목록이고, 같은 postId는 한 번만 들어갑니다. Tool로만 답했으면 빈 배열입니다.
+- Spring은 이벤트(`: ping` 포함) 사이를 30초까지 기다립니다. 요청 전체 시간에는 제한을 두지 않습니다. 대신 AI 서비스가 OpenAI 호출, DB 조회, Tool 호출마다 시간 제한을 따로 둡니다.
 
 ### POST /internal/index
 
@@ -109,7 +154,7 @@ AI 서비스는 그 글의 조각을 모두 지웁니다. 조각이 없어도 20
 
 ### 오류 코드
 
-아래 표의 "화면이 받는 응답" 열은 `/internal/chat`에만 적용합니다.
+아래 표의 "화면이 받는 응답" 열은 `/internal/chat`에만 적용합니다. `/internal/chat`에서 스트림을 열기 전의 오류는 HTTP 상태와 `{code, message}` 본문으로 오고, 스트림을 연 뒤의 오류는 200 스트림 안의 `error` 이벤트로 옵니다.
 
 | 상태 | code | 언제 | 화면이 받는 응답 |
 | --- | --- | --- | --- |
@@ -118,10 +163,10 @@ AI 서비스는 그 글의 조각을 모두 지웁니다. 조각이 없어도 20
 | 401 | `INTERNAL_UNAUTHORIZED` | 내부 토큰 누락·불일치 | 503 `AI_UNAVAILABLE` (Spring은 설정 오류로 로그를 남김) |
 | 404 | `NOT_FOUND` | 없는 경로 | 503 `AI_UNAVAILABLE` (Spring은 호출 경로 오류로 로그를 남김) |
 | 405 | `METHOD_NOT_ALLOWED` | 경로는 있지만 허용하지 않는 메서드 | 503 `AI_UNAVAILABLE` (Spring은 호출 메서드 오류로 로그를 남김) |
-| 429 | `AI_RATE_LIMITED` | OpenAI 호출 한도 | 429 `AI_RATE_LIMITED` |
-| 503 | `AI_UNAVAILABLE` | OpenAI·DB 오류, AI 서비스가 처리하지 못한 예외 | 503 `AI_UNAVAILABLE` |
+| 429, `/internal/chat`은 `error` 이벤트 | `AI_RATE_LIMITED` | OpenAI 호출 한도 | `error` 이벤트 `AI_RATE_LIMITED` |
+| 503, `/internal/chat`은 주로 `error` 이벤트 | `AI_UNAVAILABLE` | OpenAI·DB 오류, 시간 제한 초과, 빈 답, AI 서비스가 처리하지 못한 예외 | 스트림을 열기 전이면 503 `AI_UNAVAILABLE`, 연 뒤면 `error` 이벤트 `AI_UNAVAILABLE` |
 
-- `/api/chat`에서 AI 서비스에 연결하지 못하거나 타임아웃이 나면 Spring은 503 `AI_UNAVAILABLE`을 돌려줍니다.
+- `/api/chat`에서 AI 서비스에 연결하지 못하면 Spring은 503 `AI_UNAVAILABLE`을 돌려줍니다. 스트림을 연 뒤 30초 동안 아무것도 받지 못하거나, `done`·`error` 없이 스트림이 끝나면 Spring은 화면에 `error` 이벤트(`AI_UNAVAILABLE`)를 보내고 스트림을 닫습니다.
 - 색인·색인 삭제 호출이 실패하면 Spring은 오류를 로그에만 남깁니다. 글 저장을 되돌리지 않고, TIL API는 원래 성공 응답을 돌려줍니다.
 
 ### 색인 상태 (`indexed_at`)

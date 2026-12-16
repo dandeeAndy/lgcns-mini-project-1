@@ -56,7 +56,7 @@ This block is written and re-added by `next dev` (see `node_modules/next/dist/se
 | 1일차 끝 | BE2 → FE2 | Postman으로 확인한 TIL 작성·수정·삭제·상세 API |
 | 2일차 오전 초 | BE1·BE2 → AI | Tool이 읽을 `til_post`·`category` 테이블·컬럼 이름 확정 |
 | 2일차 오전 초 | BE1 → AI | MariaDB 읽기 전용(SELECT) 계정. 계정 정보는 팀 메신저로 보내고, 받은 사람이 자기 `.env`에 넣는다 |
-| 2일차 오전 | AI·BE1 → FE1 | 챗 응답 형식 `{answer, sources:[{postId, title, studyDate}]}`와 오류 형식 |
+| 2일차 오전 | AI·BE1 → FE1 | 챗 SSE 이벤트(`progress`, `delta`, `done`의 `{answer, sources:[{postId, title, studyDate}]}`, `error`)와 오류 형식 |
 
 ## 4. 지켜야 할 규칙
 
@@ -76,7 +76,7 @@ This block is written and re-added by `next dev` (see `node_modules/next/dist/se
 - 입력은 `@Valid`로 검증한다. 빈 질문과 길이 초과는 LLM을 부르지 않고 400을 돌려준다.
 - 예외는 `@RestControllerAdvice` 한 곳에서 공통 오류 형식으로 바꾼다. 스택 트레이스·SQL을 응답에 넣지 않는다.
 - Spring은 AI 서비스를 AI 클라이언트 클래스 한 곳에서만 부른다. 주소는 `AI_SERVICE_URL`, 헤더는 `X-Internal-Token: {AI_INTERNAL_TOKEN}`이다. 요청·응답과 타임아웃은 `docs/api.md`의 내부 API 절을 따른다.
-- `/api/chat`에서 AI 서비스 연결이 실패하거나 타임아웃이 나면 Spring은 503 `AI_UNAVAILABLE`을 돌려준다. 색인·색인 삭제 호출의 오류는 로그에만 남기고 TIL API 응답을 바꾸지 않는다.
+- `/api/chat`은 AI 서비스의 SSE 이벤트를 화면에 그대로 넘기고, `done`을 받은 뒤 대화 기록을 저장한다. AI 서비스 연결이 실패하면 503 `AI_UNAVAILABLE`을 돌려주고, 스트림을 연 뒤 30초 동안 아무것도 받지 못하거나, `done`·`error` 없이 스트림이 끝나면 화면에 `error` 이벤트(`AI_UNAVAILABLE`)를 보낸다. 색인·색인 삭제 호출의 오류는 로그에만 남기고 TIL API 응답을 바꾸지 않는다.
 - 테스트에서는 AI 서비스를 부르지 않는다. AI 클라이언트는 `@MockitoBean`으로 대체한다.
 - 엔티티는 4개(member, category, til_post, chat_message)이고 1:N 관계는 3개다. 새 엔티티를 더하지 않는다.
 

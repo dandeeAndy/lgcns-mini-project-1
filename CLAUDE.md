@@ -52,13 +52,13 @@ Claude Code가 이 저장소에서 작업할 때 읽는 파일이다. 팀 규칙
 | 1일차 끝 | BE2 → FE2 | Postman으로 확인한 TIL 작성·수정·삭제·상세 API |
 | 2일차 오전 초 | BE1·BE2 → AI | Tool이 읽을 `til_post`·`category` 테이블·컬럼 이름 확정 |
 | 2일차 오전 초 | BE1 → AI | MariaDB 읽기 전용(SELECT) 계정. 계정 정보는 팀 메신저로 보내고, 받은 사람이 자기 `.env`에 넣는다 |
-| 2일차 오전 | AI·BE1 → FE1 | 챗 응답 형식 `{answer, sources:[{postId, title, studyDate}]}`와 오류 형식 |
+| 2일차 오전 | AI·BE1 → FE1 | 챗 SSE 이벤트(`progress`, `delta`, `done`의 `{answer, sources:[{postId, title, studyDate}]}`, `error`)와 오류 형식 |
 
 ## 4. 작업 시작 전에
 
 1. 요청한 사람의 담당(BE1, BE2, AI, FE1, FE2)을 확인한다. 모르면 먼저 묻는다. 담당 밖 파일은 고치지 않고, 바꿀 내용만 정리해서 알려준다.
 2. 현재 브랜치를 확인한다(`git branch --show-current`). `main`이나 `develop`이면 작업하지 않고 `feature/<담당>-<설명>` 브랜치를 만들자고 제안한다.
-3. 기능이 작업 지도와 이 파일에 있는지 확인한다. 없는 기능(새 엔티티, 웹 검색, 스트리밍, Refresh Token 등)은 만들지 않고 먼저 묻는다.
+3. 기능이 작업 지도와 이 파일에 있는지 확인한다. 없는 기능(새 엔티티, 웹 검색, Refresh Token 등)은 만들지 않고 먼저 묻는다.
 4. 설계 근거는 `docs/` 산출물에서 찾는다. 코드와 문서가 다르면 임의로 고르지 말고 알려준다.
 
 | 문서 | 볼 때 |
@@ -117,7 +117,7 @@ npm run lint && npm run build
 - Spring Boot **4.0.10** 기준이다. 3.x 예제를 그대로 쓰지 않는다. 예를 들어 `DataSourceProperties`는 `org.springframework.boot.jdbc.autoconfigure` 패키지에 있다.
 - Spring Boot는 MariaDB DataSource 하나만 쓴다. PGvector 연결, `PgVectorStore`, Spring AI 의존성은 Spring에 두지 않는다(AI 서비스가 맡는다).
 - Spring은 AI 서비스를 AI 클라이언트 클래스 한 곳에서만 부른다. 주소는 `AI_SERVICE_URL`, 헤더는 `X-Internal-Token: {AI_INTERNAL_TOKEN}`이다. 요청·응답과 타임아웃은 `docs/api.md`의 내부 API 절을 따른다.
-- `/api/chat`에서 AI 서비스 연결이 실패하거나 타임아웃이 나면 Spring은 503 `AI_UNAVAILABLE`을 돌려준다. 색인·색인 삭제 호출의 오류는 로그에만 남기고 TIL API 응답을 바꾸지 않는다.
+- `/api/chat`은 AI 서비스의 SSE 이벤트를 화면에 그대로 넘기고, `done`을 받은 뒤 대화 기록을 저장한다. AI 서비스 연결이 실패하면 503 `AI_UNAVAILABLE`을 돌려주고, 스트림을 연 뒤 30초 동안 아무것도 받지 못하거나, `done`·`error` 없이 스트림이 끝나면 화면에 `error` 이벤트(`AI_UNAVAILABLE`)를 보낸다. 색인·색인 삭제 호출의 오류는 로그에만 남기고 TIL API 응답을 바꾸지 않는다.
 - `controller → service → repository` 3계층을 지킨다. 엔티티를 응답으로 내보내지 않고 DTO로 바꾼다.
 - 엔티티 연관관계는 모두 `FetchType.LAZY`로 둔다. 목록은 `Page`와 `PageResponse`로 돌려준다.
 - 입력은 `@Valid`로 검증한다. 빈 질문과 길이 초과는 LLM을 부르지 않고 400을 돌려준다.
