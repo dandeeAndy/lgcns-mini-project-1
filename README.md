@@ -72,6 +72,7 @@
 | --- | --- | --- | --- |
 | BE1 | POST | `/api/auth/signup` | 회원가입 |
 | BE1 | POST | `/api/auth/login` | 로그인 및 JWT 발급 |
+| BE1 | POST | `/api/auth/check-username` · `check-email` · `check-nickname` | 가입 화면 중복 확인 |
 | BE1 | POST | `/api/auth/find-id` | 아이디 찾기 (가려진 아이디 안내) |
 | BE1 | GET | `/api/members/me` | 내 정보와 로그인 상태 |
 | BE1 | GET | `/api/categories` | 과목 목록 |
