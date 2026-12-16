@@ -61,6 +61,9 @@ class ChatApiIntegrationTest {
     ChatMessageRepository chatMessageRepository;
 
     @Autowired
+    ChatRoomRepository chatRoomRepository;
+
+    @Autowired
     JwtTokenProvider jwtTokenProvider;
 
     @MockitoBean
@@ -72,6 +75,7 @@ class ChatApiIntegrationTest {
     @BeforeEach
     void setUp() {
         chatMessageRepository.deleteAll();
+        chatRoomRepository.deleteAll();
         memberRepository.deleteAll();
         me = memberRepository.save(Member.builder().username("lemon01").email("lemon@test.com")
                 .password("$2a$10$hash").nickname("레몬").build());
@@ -83,11 +87,15 @@ class ChatApiIntegrationTest {
         return "Bearer " + jwtTokenProvider.createToken(member.getId(), member.getUsername(), Role.ROLE_USER);
     }
 
-    private void ask(Member member, String question) throws Exception {
-        mockMvc.perform(post("/api/chat").header(HttpHeaders.AUTHORIZATION, bearer(member))
+    /** 질문하고 대화방 번호를 돌려받는다. roomId 가 null 이면 새 채팅 */
+    private long ask(Member member, String question, Long roomId) throws Exception {
+        String room = (roomId == null) ? "" : ",\"roomId\":" + roomId;
+        String body = mockMvc.perform(post("/api/chat").header(HttpHeaders.AUTHORIZATION, bearer(member))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"question\":\"" + question + "\"}"))
-                .andExpect(status().isOk());
+                        .content("{\"question\":\"" + question + "\"" + room + "}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return ((Number) com.jayway.jsonpath.JsonPath.read(body, "$.data.roomId")).longValue();
     }
 
     @Test
@@ -103,6 +111,7 @@ class ChatApiIntegrationTest {
                         .content("{\"question\":\"  내가 N+1 해결법을 뭐라고 정리했지?  \"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.roomId").isNumber())
                 .andExpect(jsonPath("$.data.answer").value("12/03 TIL에 정리했어요"))
                 .andExpect(jsonPath("$.data.sources[0].postId").value(42))
                 .andExpect(jsonPath("$.data.sources[0].title").value("JPA 연관관계와 N+1"))
@@ -112,6 +121,8 @@ class ChatApiIntegrationTest {
 
         verify(aiClient).chat(me.getId(), "내가 N+1 해결법을 뭐라고 정리했지?"); // 앞뒤 공백 제거
         assertThat(chatMessageRepository.count()).isEqualTo(2);
+        assertThat(chatRoomRepository.findAll()).singleElement()
+                .satisfies(room -> assertThat(room.getTitle()).isEqualTo("내가 N+1 해결법을 뭐라고 정리했지?"));
     }
 
     @Test
@@ -133,7 +144,8 @@ class ChatApiIntegrationTest {
     @DisplayName("500자 정확히는 통과")
     void exactly500() throws Exception {
         given(aiClient.chat(anyLong(), anyString())).willReturn(new AiChatResponse("답", List.of(), List.of("rag")));
-        ask(me, "가".repeat(500));
+        ask(me, "가".repeat(500), null);
+        assertThat(chatRoomRepository.findAll().get(0).getTitle()).isEqualTo("가".repeat(30) + "…");
     }
 
     @Test
@@ -155,6 +167,7 @@ class ChatApiIntegrationTest {
                 .andExpect(jsonPath("$.message").value("질문이 몰려 잠시 후 다시 시도해 주세요."));
 
         assertThat(chatMessageRepository.count()).isZero();
+        assertThat(chatRoomRepository.count()).isZero(); // 첫 질문이 실패하면 대화방도 안 생김
     }
 
     @Test
@@ -164,11 +177,11 @@ class ChatApiIntegrationTest {
                 .willReturn(new AiChatResponse("답1", List.of(new AiChatResponse.Source(42L, "글", "2026-12-03")), List.of("rag")))
                 .willReturn(new AiChatResponse("답2", List.of(), List.of("tool:my_til_count_by_category")))
                 .willReturn(new AiChatResponse("남의 답", List.of(), List.of("rag")));
-        ask(me, "질문1");
-        ask(me, "질문2");
-        ask(other, "남의 질문");
+        long room = ask(me, "질문1", null);
+        assertThat(ask(me, "질문2", room)).isEqualTo(room); // 같은 방에 이어서
+        ask(other, "남의 질문", null);
 
-        mockMvc.perform(get("/api/chat/messages").header(HttpHeaders.AUTHORIZATION, bearer(me)))
+        mockMvc.perform(get("/api/chat/messages?roomId=" + room).header(HttpHeaders.AUTHORIZATION, bearer(me)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").value(4))
                 .andExpect(jsonPath("$.data.page").value(0))
@@ -184,33 +197,77 @@ class ChatApiIntegrationTest {
     @DisplayName("지난 대화 페이징: page 0이 최근 것, page 1이 그 이전")
     void messagesPaging() throws Exception {
         given(aiClient.chat(anyLong(), anyString())).willReturn(new AiChatResponse("답", List.of(), List.of()));
-        ask(me, "질문1");
-        ask(me, "질문2");
+        long room = ask(me, "질문1", null);
+        ask(me, "질문2", room);
 
-        mockMvc.perform(get("/api/chat/messages?page=0&size=2").header(HttpHeaders.AUTHORIZATION, bearer(me)))
+        mockMvc.perform(get("/api/chat/messages?roomId=" + room + "&page=0&size=2").header(HttpHeaders.AUTHORIZATION, bearer(me)))
                 .andExpect(jsonPath("$.data.content[*].content", contains("질문2", "답")))
                 .andExpect(jsonPath("$.data.totalPages").value(2))
                 .andExpect(jsonPath("$.data.last").value(false));
-        mockMvc.perform(get("/api/chat/messages?page=1&size=2").header(HttpHeaders.AUTHORIZATION, bearer(me)))
+        mockMvc.perform(get("/api/chat/messages?roomId=" + room + "&page=1&size=2").header(HttpHeaders.AUTHORIZATION, bearer(me)))
                 .andExpect(jsonPath("$.data.content[*].content", contains("질문1", "답")))
                 .andExpect(jsonPath("$.data.last").value(true));
     }
 
     @Test
-    @DisplayName("대화가 없으면 빈 목록, 잘못된 page·size는 400, 토큰 없으면 401")
-    void messagesEdgeCases() throws Exception {
-        mockMvc.perform(get("/api/chat/messages").header(HttpHeaders.AUTHORIZATION, bearer(me)))
+    @DisplayName("채팅 목록: 내 방만, 최근에 대화한 방이 위로, 제목은 첫 질문")
+    void rooms() throws Exception {
+        given(aiClient.chat(anyLong(), anyString())).willReturn(new AiChatResponse("답", List.of(), List.of()));
+        long first = ask(me, "첫 번째 방 질문", null);
+        long second = ask(me, "두 번째 방 질문", null);
+        ask(other, "남의 방", null);
+        Thread.sleep(5);
+        ask(me, "첫 번째 방에 이어서", first); // 첫 번째 방이 다시 맨 위로
+
+        mockMvc.perform(get("/api/chat/rooms").header(HttpHeaders.AUTHORIZATION, bearer(me)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(2))
+                .andExpect(jsonPath("$.data.content[*].id", contains((int) first, (int) second)))
+                .andExpect(jsonPath("$.data.content[0].title").value("첫 번째 방 질문"))
+                .andExpect(jsonPath("$.data.content[0].lastMessageAt").exists());
+    }
+
+    @Test
+    @DisplayName("남의 방·없는 방으로 질문하면 AI를 부르지 않고 404, 남의 방 기록도 404")
+    void otherRoom() throws Exception {
+        given(aiClient.chat(anyLong(), anyString())).willReturn(new AiChatResponse("답", List.of(), List.of()));
+        long othersRoom = ask(other, "남의 질문", null);
+        org.mockito.Mockito.clearInvocations(aiClient);
+
+        for (long roomId : new long[]{othersRoom, 999_999L}) {
+            mockMvc.perform(post("/api/chat").header(HttpHeaders.AUTHORIZATION, bearer(me))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"question\":\"끼어들기\",\"roomId\":" + roomId + "}"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("CHAT_ROOM_NOT_FOUND"));
+            mockMvc.perform(get("/api/chat/messages?roomId=" + roomId).header(HttpHeaders.AUTHORIZATION, bearer(me)))
+                    .andExpect(status().isNotFound());
+        }
+        verifyNoInteractions(aiClient);
+        assertThat(chatMessageRepository.count()).isEqualTo(2); // 남의 방에 아무것도 안 붙음
+    }
+
+    @Test
+    @DisplayName("대화방이 없으면 빈 목록, roomId 빠짐·잘못된 page·size는 400, 토큰 없으면 401")
+    void edgeCases() throws Exception {
+        mockMvc.perform(get("/api/chat/rooms").header(HttpHeaders.AUTHORIZATION, bearer(me)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content").isEmpty())
                 .andExpect(jsonPath("$.data.totalElements").value(0));
 
-        for (String q : List.of("page=-1", "size=0", "size=101", "page=abc")) {
-            mockMvc.perform(get("/api/chat/messages?" + q).header(HttpHeaders.AUTHORIZATION, bearer(me)))
+        for (String q : List.of("/api/chat/messages", "/api/chat/messages?roomId=abc",
+                "/api/chat/rooms?page=-1", "/api/chat/rooms?size=0", "/api/chat/rooms?size=101",
+                "/api/chat/messages?roomId=1&size=101")) {
+            mockMvc.perform(get(q).header(HttpHeaders.AUTHORIZATION, bearer(me)))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
         }
+        mockMvc.perform(post("/api/chat").header(HttpHeaders.AUTHORIZATION, bearer(me))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"question\":\"q\",\"roomId\":\"abc\"}"))
+                .andExpect(status().isBadRequest());
 
-        mockMvc.perform(get("/api/chat/messages")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/chat/rooms")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/chat/messages?roomId=1")).andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/chat").contentType(MediaType.APPLICATION_JSON).content("{\"question\":\"q\"}"))
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(aiClient);

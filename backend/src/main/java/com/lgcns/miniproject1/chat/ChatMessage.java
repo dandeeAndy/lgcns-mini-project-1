@@ -12,13 +12,13 @@ import java.time.LocalDateTime;
 
 /**
  * 대화기록 테이블(chat_message). 학습 튜터와 주고받은 말풍선 하나 = 한 행.
- * 회원 1 : 메시지 N. 화면을 다시 열 때 GET /api/chat/messages로 이 기록을 보여 준다.
+ * 회원 1 : 메시지 N, 대화방(chat_room) 1 : 메시지 N. 채팅 목록에서 대화방을 고르면 GET /api/chat/messages?roomId= 로 보여 준다.
  * 저장은 Spring의 POST /api/chat이 AI 서비스 답을 받은 뒤 질문·답 두 줄을 한 트랜잭션으로 넣는다.
  * (AI의 ChatMemory = "LLM이 앞 대화를 기억하는 기능"과는 별개. 이건 화면에 다시 보여 줄 기록이다.)
  */
 @Entity
 @Table(name = "chat_message",
-        indexes = @Index(name = "idx_chat_message_member_created", columnList = "member_id, created_at"))
+        indexes = @Index(name = "idx_chat_message_room_created", columnList = "chat_room_id, created_at"))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ChatMessage {
@@ -32,6 +32,10 @@ public class ChatMessage {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "member_id", nullable = false)
     private Member member;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "chat_room_id", nullable = false)
+    private ChatRoom room;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false, length = 20)
@@ -54,8 +58,9 @@ public class ChatMessage {
     private LocalDateTime createdAt;
 
     @Builder
-    public ChatMessage(Member member, ChatRole role, String content, String sources, String toolName) {
+    public ChatMessage(Member member, ChatRoom room, ChatRole role, String content, String sources, String toolName) {
         this.member = member;
+        this.room = room;
         this.role = role;
         this.content = content;
         this.sources = sources;
