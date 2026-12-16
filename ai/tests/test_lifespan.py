@@ -1,19 +1,16 @@
-from typing import Annotated
-
 import pytest
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from fastapi.testclient import TestClient
-from langchain_core.language_models import BaseChatModel
 
 from til_ai import main
-from til_ai.api.dependencies import get_chat_model
+from til_ai.api.dependencies import ChatModelDep
 from til_ai.config import Settings
 
 model_router = APIRouter()
 
 
 @model_router.get("/model-type")
-def model_type(model: Annotated[BaseChatModel, Depends(get_chat_model)]) -> dict[str, str]:
+def model_type(model: ChatModelDep) -> dict[str, str]:
     return {"type": type(model).__name__}
 
 

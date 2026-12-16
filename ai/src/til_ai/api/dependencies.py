@@ -7,9 +7,11 @@ from langchain_core.language_models import BaseChatModel
 from til_ai.config import Settings, get_settings
 from til_ai.errors import ErrorCode, ServiceError
 
+AppSettingsDep = Annotated[Settings, Depends(get_settings)]
+
 
 def verify_internal_token(
-    settings: Annotated[Settings, Depends(get_settings)],
+    settings: AppSettingsDep,
     x_internal_token: Annotated[str | None, Header()] = None,
 ) -> None:
     expected = settings.ai_internal_token.get_secret_value()
@@ -23,3 +25,6 @@ def verify_internal_token(
 
 def get_chat_model(request: Request) -> BaseChatModel:
     return request.app.state.chat_model
+
+
+ChatModelDep = Annotated[BaseChatModel, Depends(get_chat_model)]
