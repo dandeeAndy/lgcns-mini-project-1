@@ -1,0 +1,29 @@
+# 로컬 개발용 DB. 저장소 루트에서 `docker compose up -d`로 띄운다.
+# 값은 저장소 루트의 .env에서 읽는다(.env.example을 복사해 채운다).
+# PGvector 서비스는 AI 담당이 이 파일에 추가한다.
+services:
+  mariadb:
+    image: mariadb:11.4
+    container_name: til-mariadb
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?MARIADB_ROOT_PASSWORD를 .env에 넣어 주세요}
+      MARIADB_DATABASE: ${TIL_DB_NAME:-til_db}
+      MARIADB_USER: ${TIL_DB_USERNAME:?TIL_DB_USERNAME을 .env에 넣어 주세요}
+      MARIADB_PASSWORD: ${TIL_DB_PASSWORD:?TIL_DB_PASSWORD를 .env에 넣어 주세요}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    ports:
+      # 내 PC의 3306을 다른 DB가 쓰고 있으면 .env의 TIL_DB_PORT만 바꾼다(예: 3308).
+      - "${TIL_DB_PORT:-3306}:3306"
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mariadb-data:

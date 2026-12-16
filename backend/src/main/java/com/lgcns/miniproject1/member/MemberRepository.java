@@ -1,0 +1,12 @@
+package com.lgcns.miniproject1.member;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.Optional;
+
+public interface MemberRepository extends JpaRepository<Member, Long> {
+
+    // 쿼리 메서드: 이름만 보고 Spring Data JPA가 SQL을 만들어 준다
+    Optional<Member> findByEmail(String email);   // 로그인
+    boolean existsByEmail(String email);          // 회원가입 때 중복 이메일 검사(409)
+}
