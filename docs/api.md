@@ -29,6 +29,7 @@
 | --- | --- | --- | --- |
 | A | POST `/auth/signup` | username, email, nickname, password, passwordConfirm(선택) | 201 · id, username, nickname. 중복은 409 `DUPLICATE_USERNAME`·`DUPLICATE_EMAIL` |
 | A | POST `/auth/login` | username, password | accessToken, tokenType(`Bearer`), expiresIn(초), nickname. 실패는 401 `LOGIN_FAILED` |
+| A | POST `/auth/find-id` | email (로그인 불필요) | maskedUsername(예: `st*****23`), maskedEmail(예: `s***@example.com`). 없으면 404 `ACCOUNT_NOT_FOUND` |
 | A | POST `/auth/logout` | 본문 없음, 토큰 필요 | 204. 서버는 기록만 남기고, 화면이 토큰을 지우면 로그아웃이 끝남 |
 | A | GET `/members/me` | 토큰 필요 | id, username, email, nickname |
 | B | GET `/studies?page=0&size=10&sort=createdAt,desc` | 페이지는 0부터 | content, number, size, totalPages, totalElements |
