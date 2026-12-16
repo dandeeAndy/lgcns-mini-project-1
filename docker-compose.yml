@@ -1,4 +1,4 @@
-# 로컬 개발용 DB. 저장소 루트에서 `docker compose up -d`로 띄운다.
+# 로컬 개발용 DB와 AI 서비스. 저장소 루트에서 `docker compose up -d --build`로 띄운다.
 # 값은 저장소 루트의 .env에서 읽는다(.env.example을 복사해 채운다).
 # PGvector 서비스는 AI 담당이 이 파일에 추가한다.
 services:
@@ -24,6 +24,24 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  ai:
+    build: ./ai
+    container_name: til-ai
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      # AI 서비스는 Spring만 부르므로 이 PC 밖으로 열지 않는다.
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
   mariadb-data:

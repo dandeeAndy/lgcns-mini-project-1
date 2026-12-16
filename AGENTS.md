@@ -26,7 +26,7 @@ This block is written and re-added by `next dev` (see `node_modules/next/dist/se
 | LLM · 임베딩 | OpenAI `gpt-4o-mini`, `text-embedding-3-small` (1536차원) |
 | DB | MariaDB :3306 (Spring JPA가 쓰고, AI 서비스는 읽기 전용 계정으로 조회), PGvector :5432 (AI 서비스만 씀) |
 | Frontend | Next.js (App Router), `react-markdown` |
-| 실행 | Docker Compose (MariaDB · PGvector) |
+| 실행 | Docker Compose (MariaDB · PGvector · AI 서비스) |
 
 - 웹 검색 등 외부 실시간 데이터는 쓰지 않는다.
 - Spring Boot는 MariaDB DataSource 하나만 쓴다. PGvector 연결과 Spring AI 의존성은 Spring에 두지 않는다(AI 서비스가 맡는다).
@@ -147,4 +147,4 @@ This block is written and re-added by `next dev` (see `node_modules/next/dist/se
 - [ ] 빈 질문·길이 초과가 400을 돌려주고 LLM을 부르지 않는다
 - [ ] 저장소에 키·비밀번호가 없고 `.env.example`이 있다
 - [ ] AI 서비스를 내부 토큰 없이 부르면 401이 된다
-- [ ] 다른 PC에서 `docker compose up -d` → `ai/`에서 `uv run uvicorn til_ai.main:app --port 8000` → `./mvnw spring-boot:run` → `npm run dev` 순서로 실행된다
+- [ ] 다른 PC에서 `docker compose up -d --build`(DB와 AI 서비스) → `./mvnw spring-boot:run` → `npm run dev` 순서로 실행된다

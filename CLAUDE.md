@@ -22,7 +22,7 @@ Claude Code가 이 저장소에서 작업할 때 읽는 파일이다. 팀 규칙
 | LLM · 임베딩 | OpenAI `gpt-4o-mini`, `text-embedding-3-small` (1536차원) |
 | DB | MariaDB :3306 (Spring JPA가 쓰고, AI 서비스는 읽기 전용 계정으로 조회), PGvector :5432 (AI 서비스만 씀) |
 | Frontend | Next.js (App Router), `react-markdown` |
-| 실행 | Docker Compose (MariaDB, PGvector) |
+| 실행 | Docker Compose (MariaDB, PGvector, AI 서비스) |
 
 - 웹 검색 등 외부 실시간 데이터는 쓰지 않는다.
 - 엔티티는 4개(member, category, til_post, chat_message)이고 1:N 관계는 3개다. 새 엔티티를 더하지 않는다.
@@ -74,9 +74,10 @@ Claude Code가 이 저장소에서 작업할 때 읽는 파일이다. 팀 규칙
 ## 5. 자주 쓰는 명령
 
 ```bash
-# DB (MariaDB :3306, PGvector :5432)
-docker compose up -d
+# DB와 AI 서비스 (MariaDB :3306, PGvector :5432, AI 서비스 :8000)
+docker compose up -d --build                # ai/ 코드가 바뀌었으면 이미지를 다시 만든다
 docker compose ps
+docker compose logs -f ai                   # ai가 Restarting이면 원인(예: OPENAI_API_KEY 비어 있음)을 본다
 
 # Backend
 cd backend
@@ -84,7 +85,9 @@ cd backend
 ./mvnw test
 ./mvnw test -Dtest=TilServiceTest          # 한 클래스만
 
-# AI 서비스 (FastAPI :8000)
+# AI 서비스 (FastAPI :8000)를 --reload로 개발할 때
+docker compose up -d mariadb                # DB만 띄운다(ai 이미지 빌드가 실패할 때도 이 명령을 쓴다)
+docker compose stop ai                      # compose의 AI 서비스가 떠 있으면 끈다(8000 포트)
 cd ai
 uv sync                                     # 처음 한 번, 의존성 설치
 uv run uvicorn til_ai.main:app --reload --port 8000
@@ -98,6 +101,7 @@ npm run lint && npm run build
 ```
 
 - 실패한 테스트를 고칠 때는 실패한 것만 다시 돌린다. PR 직전에 전체를 한 번 돌린다.
+- 루트 `.env`를 고친 뒤에는 `docker compose up -d`로 컨테이너를 다시 만든다. `docker compose restart`는 바뀐 `.env`를 읽지 않는다.
 - `.env`가 없어서 기동이 안 되면 `.env.example`을 복사하라고 안내한다. 값을 대신 만들어 넣지 않는다.
 
 ## 6. 코드 규칙
@@ -206,4 +210,4 @@ npm run lint && npm run build
 - [ ] 빈 질문·길이 초과가 400을 돌려주고 LLM을 부르지 않는다
 - [ ] 저장소에 키·비밀번호가 없고 `.env.example`이 있다
 - [ ] AI 서비스를 내부 토큰 없이 부르면 401이 된다
-- [ ] 다른 PC에서 `docker compose up -d` → `ai/`에서 `uv run uvicorn til_ai.main:app --port 8000` → `./mvnw spring-boot:run` → `npm run dev` 순서로 실행된다
+- [ ] 다른 PC에서 `docker compose up -d --build`(DB와 AI 서비스) → `./mvnw spring-boot:run` → `npm run dev` 순서로 실행된다
