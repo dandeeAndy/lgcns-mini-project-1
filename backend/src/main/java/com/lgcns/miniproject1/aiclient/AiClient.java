@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.BufferingClientHttpRequestFactory;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
@@ -62,7 +63,8 @@ public class AiClient {
         factory.setReadTimeout(readTimeout);
         return RestClient.builder()
                 .baseUrl(baseUrl)
-                .requestFactory(factory)
+                // 본문을 다 모아서 Content-Length와 함께 보낸다(나눠 보내기 chunked 대신). 받는 서버가 본문 길이를 바로 안다
+                .requestFactory(new BufferingClientHttpRequestFactory(factory))
                 .defaultHeader(TOKEN_HEADER, token == null ? "" : token)
                 .build();
     }

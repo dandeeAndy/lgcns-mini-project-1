@@ -36,6 +36,7 @@ class AiClientTest {
     private final AtomicReference<String> lastMethod = new AtomicReference<>();
     private final AtomicReference<String> lastToken = new AtomicReference<>();
     private final AtomicReference<String> lastBody = new AtomicReference<>();
+    private final AtomicReference<String> lastContentLength = new AtomicReference<>();
 
     // 가짜 서버가 돌려줄 응답
     private volatile int status = 200;
@@ -60,6 +61,7 @@ class AiClientTest {
         lastPath.set(ex.getRequestURI().getPath());
         lastMethod.set(ex.getRequestMethod());
         lastToken.set(ex.getRequestHeaders().getFirst("X-Internal-Token"));
+        lastContentLength.set(ex.getRequestHeaders().getFirst("Content-Length"));
         lastBody.set(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
         if (delayMillis > 0) {
             try {
@@ -95,6 +97,8 @@ class AiClientTest {
         assertThat(lastPath.get()).isEqualTo("/internal/chat");
         assertThat(lastToken.get()).isEqualTo(TOKEN);
         assertThat(lastBody.get()).contains("\"memberId\":7").contains("\"question\":\"N+1 해결법?\"");
+        // 본문을 나눠 보내지(chunked) 않고 길이를 알려 준다
+        assertThat(lastContentLength.get()).isEqualTo(String.valueOf(lastBody.get().getBytes(StandardCharsets.UTF_8).length));
         assertThat(res.answer()).isEqualTo("12/03 TIL에 정리했어요");
         assertThat(res.sources()).containsExactly(new AiChatResponse.Source(42L, "JPA 연관관계와 N+1", "2026-12-03"));
         assertThat(AiClient.toolsOf(res)).containsExactly("my_recent_tils");
