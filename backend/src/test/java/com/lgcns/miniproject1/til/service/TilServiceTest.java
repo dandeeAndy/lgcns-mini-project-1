@@ -274,24 +274,24 @@ class TilServiceTest {
         }
 
         @Test
-        @DisplayName("정렬할 수 없는 필드면 400 - 정렬할 수 없는 항목입니다")
-        void getMyTils_invalidSort() {
-            Pageable bySecret = PageRequest.of(0, 10, Sort.by("member.password"));
+        @DisplayName("요청의 정렬·크기 값은 무시하고 학습 날짜 최신순 10개로 조회한다")
+        void getMyTils_ignoresSortAndSize() {
+            Pageable requested = PageRequest.of(0, 2000, Sort.by("member.password"));
 
-            assertThatThrownBy(() -> tilService.getMyTils(me.getId(), null, null, bySecret))
-                    .isInstanceOf(BusinessException.class)
-                    .hasMessage("정렬할 수 없는 항목입니다: member.password")
-                    .extracting("httpStatus").isEqualTo(HttpStatus.BAD_REQUEST);
+            Page<TilDTO.SimpleResponse> page = tilService.getMyTils(me.getId(), null, null, requested);
+
+            assertThat(page.getSize()).isEqualTo(10);
+            assertThat(page.getContent()).extracting(TilDTO.SimpleResponse::getTitle)
+                    .containsExactly("Security 필터 체인", "인덱스 정리", "JPA 연관관계와 N+1");
         }
 
         @Test
-        @DisplayName("제목순 정렬도 할 수 있다")
-        void getMyTils_sortByTitle() {
-            Page<TilDTO.SimpleResponse> page = tilService.getMyTils(me.getId(), null, null,
-                    PageRequest.of(0, 10, Sort.by("title")));
+        @DisplayName("페이지 번호는 그대로 쓴다 ( 범위를 넘으면 빈 목록 )")
+        void getMyTils_pageOutOfRange() {
+            Page<TilDTO.SimpleResponse> page = tilService.getMyTils(me.getId(), null, null, PageRequest.of(5, 10));
 
-            assertThat(page.getContent()).extracting(TilDTO.SimpleResponse::getTitle)
-                    .containsExactly("JPA 연관관계와 N+1", "Security 필터 체인", "인덱스 정리");
+            assertThat(page.getContent()).isEmpty();
+            assertThat(page.getTotalElements()).isEqualTo(3);
         }
 
         @Test
@@ -412,5 +412,6 @@ class TilServiceTest {
                 .findFirst()
                 .orElseThrow();
     }
+
 
 }
