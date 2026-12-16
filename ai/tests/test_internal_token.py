@@ -1,34 +1,49 @@
-from typing import Annotated
+from fastapi import APIRouter, Depends
 
-import pytest
-from fastapi import Depends, FastAPI
-from fastapi.testclient import TestClient
+from til_ai.api.dependencies import verify_internal_token
+from til_ai.config import Settings
 
-from til_ai.api.deps import verify_internal_token
-from til_ai.config import Settings, get_settings
+UNAUTHORIZED = {"code": "INTERNAL_UNAUTHORIZED", "message": "내부 호출 토큰이 맞지 않습니다."}
 
-
-@pytest.fixture
-def guarded_client(settings: Settings) -> TestClient:
-    app = FastAPI()
-
-    @app.get("/internal/ping")
-    def ping(_: Annotated[None, Depends(verify_internal_token)]) -> dict[str, str]:
-        return {"pong": "ok"}
-
-    app.dependency_overrides[get_settings] = lambda: settings
-    return TestClient(app)
+internal_router = APIRouter(prefix="/internal", dependencies=[Depends(verify_internal_token)])
 
 
-def test_rejects_missing_token(guarded_client):
-    assert guarded_client.get("/internal/ping").status_code == 401
+@internal_router.get("/ping")
+def ping() -> dict[str, str]:
+    return {"pong": "ok"}
 
 
-def test_rejects_wrong_token(guarded_client):
-    res = guarded_client.get("/internal/ping", headers={"X-Internal-Token": "wrong"})
+def test_rejects_missing_token(build_client):
+    res = build_client(internal_router).get("/internal/ping")
     assert res.status_code == 401
+    assert res.json() == UNAUTHORIZED
 
 
-def test_accepts_right_token(guarded_client, internal_token):
-    res = guarded_client.get("/internal/ping", headers={"X-Internal-Token": internal_token})
+def test_rejects_wrong_token(build_client):
+    res = build_client(internal_router).get("/internal/ping", headers={"X-Internal-Token": "wrong"})
+    assert res.status_code == 401
+    assert res.json() == UNAUTHORIZED
+
+
+def test_rejects_non_ascii_token(build_client):
+    res = build_client(internal_router).get(
+        "/internal/ping", headers={"X-Internal-Token": "토큰".encode()}
+    )
+    assert res.status_code == 401
+    assert res.json() == UNAUTHORIZED
+
+
+def test_rejects_all_when_server_token_is_empty(build_client):
+    client = build_client(
+        internal_router, app_settings=Settings(_env_file=None, ai_internal_token="")
+    )
+    res = client.get("/internal/ping", headers={"X-Internal-Token": "anything"})
+    assert res.status_code == 401
+    assert res.json() == UNAUTHORIZED
+
+
+def test_accepts_right_token(build_client, internal_token):
+    res = build_client(internal_router).get(
+        "/internal/ping", headers={"X-Internal-Token": internal_token}
+    )
     assert res.status_code == 200
