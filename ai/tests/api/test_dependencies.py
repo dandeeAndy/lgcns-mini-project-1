@@ -65,9 +65,13 @@ PROTECTED_ROUTES = [
 ]
 
 
-def test_protected_routes_include_chat():
+def test_protected_routes_include_internal_api():
     # PROTECTED_ROUTES가 비면 아래 parametrize 테스트는 실패하지 않고 건너뛴다.
-    assert ("POST", "/internal/chat") in PROTECTED_ROUTES
+    assert {
+        ("POST", "/internal/chat"),
+        ("POST", "/internal/index"),
+        ("DELETE", "/internal/index/{post_id}"),
+    } <= set(PROTECTED_ROUTES)
 
 
 @pytest.mark.parametrize(("method", "path"), PROTECTED_ROUTES)

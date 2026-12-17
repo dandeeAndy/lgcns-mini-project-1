@@ -3,7 +3,8 @@
 from fastapi import APIRouter, Depends
 
 from til_ai.api.dependencies import verify_internal_token
-from til_ai.api.routes import chat
+from til_ai.api.routes import chat, index
 
 router = APIRouter(prefix="/internal", dependencies=[Depends(verify_internal_token)])
 router.include_router(chat.router)
+router.include_router(index.router)
