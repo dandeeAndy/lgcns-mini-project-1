@@ -1,0 +1,80 @@
+import pytest
+from pydantic import ValidationError
+
+from til_ai.config import Settings
+
+
+@pytest.fixture(autouse=True)
+def clear_settings_env(monkeypatch):
+    for name in ("CHUNK_SIZE", "VECTOR_DB_PORT", "TUTOR__MAX_MODEL_CALLS", "TUTOR"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_rag_defaults():
+    settings = Settings(_env_file=None)
+
+    assert (settings.chunk_size, settings.chunk_overlap) == (600, 80)
+    assert (settings.retrieval_k, settings.retrieval_score_threshold) == (4, 0.3)
+    assert (settings.embedding_timeout_seconds, settings.embedding_max_retries) == (5.0, 1)
+    assert (settings.vector_db_timeout_seconds, settings.vector_table_name) == (3.0, "til_chunk")
+    assert (settings.tutor.max_question_length, settings.tutor.max_model_calls) == (500, 4)
+    assert settings.tutor.max_history_chars == 60_000
+    assert settings.vector_db_username == "til_vector"
+
+
+def test_env_overrides_default(monkeypatch):
+    monkeypatch.setenv("CHUNK_SIZE", "800")
+
+    assert Settings(_env_file=None).chunk_size == 800
+
+
+def test_empty_env_value_keeps_default(tmp_path):
+    env_file = tmp_path / ".env"
+    env_file.write_text("VECTOR_DB_PORT=\nCHUNK_SIZE=\n", encoding="utf-8")
+
+    settings = Settings(_env_file=env_file)
+
+    assert (settings.vector_db_port, settings.chunk_size) == (5432, 600)
+
+
+def test_agent_value_is_set_with_double_underscore_and_keeps_other_defaults(tmp_path):
+    env_file = tmp_path / ".env"
+    env_file.write_text("TUTOR__MAX_MODEL_CALLS=6\n", encoding="utf-8")
+
+    tutor = Settings(_env_file=env_file).tutor
+
+    assert (tutor.max_model_calls, tutor.max_question_length) == (6, 500)
+
+
+def test_misspelled_agent_value_stops_startup(tmp_path):
+    env_file = tmp_path / ".env"
+    env_file.write_text("TUTOR__MAX_MODEL_CALL=6\n", encoding="utf-8")
+
+    with pytest.raises(ValidationError, match="max_model_call"):
+        Settings(_env_file=env_file)
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"chunk_size": 100, "chunk_overlap": 100},
+        {"chunk_size": 0},
+        {"chunk_overlap": -1},
+        {"retrieval_k": 0},
+        {"retrieval_score_threshold": 1.5},
+        {"embedding_timeout_seconds": 0},
+        {"tutor": {"max_model_calls": 0}},
+    ],
+    ids=[
+        "overlap-not-smaller",
+        "zero-chunk",
+        "negative-overlap",
+        "zero-k",
+        "score-over-one",
+        "zero-timeout",
+        "zero-model-calls",
+    ],
+)
+def test_rejects_values_that_cannot_work(values):
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, **values)

@@ -49,7 +49,25 @@ def test_streams_progress_then_deltas_then_done(post_chat, spy_model):
         ("delta", {"text": "문제입니다."}),
         ("done", {"answer": "N+1은 문제입니다.", "sources": []}),
     ]
-    assert spy_model.received == [agent.build_messages(QUESTION)]
+    assert spy_model.received == [agent.build_messages(QUESTION, [])]
+
+
+def test_puts_history_before_question(post_chat, spy_model):
+    history = [
+        {"role": "user", "content": "내가 N+1 해결법을 뭐라고 정리했지?"},
+        {"role": "assistant", "content": "Fetch Join을 정리했어요."},
+    ]
+
+    res = post_chat({"memberId": 7, "question": QUESTION, "history": history})
+
+    assert res.status_code == 200
+    sent = spy_model.received[0]
+    assert [message.type for message in sent] == ["system", "human", "ai", "human"]
+    assert [message.content for message in sent[1:]] == [
+        "내가 N+1 해결법을 뭐라고 정리했지?",
+        "Fetch Join을 정리했어요.",
+        QUESTION,
+    ]
 
 
 def test_sends_ping_while_model_is_silent(post_chat, spy_model, monkeypatch):
@@ -63,14 +81,21 @@ def test_sends_ping_while_model_is_silent(post_chat, spy_model, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("question", "expected"),
-    [("   ", INVALID), ("가" * 501, TOO_LONG)],
-    ids=["blank", "too-long"],
+    ("body", "expected"),
+    [
+        ({"memberId": 7, "question": "   "}, INVALID),
+        ({"memberId": 7, "question": "가" * 501}, TOO_LONG),
+        ({"memberId": 0, "question": QUESTION}, INVALID),
+        ({"memberId": 2**63, "question": QUESTION}, INVALID),
+        (
+            {"memberId": 7, "question": QUESTION, "history": [{"role": "system", "content": "x"}]},
+            INVALID,
+        ),
+    ],
+    ids=["blank", "too-long", "zero-member-id", "member-id-over-bigint", "unknown-history-role"],
 )
-def test_rejects_bad_question_with_json_before_calling_model(
-    post_chat, spy_model, question, expected
-):
-    res = post_chat({"memberId": 7, "question": question})
+def test_rejects_bad_request_with_json_before_calling_model(post_chat, spy_model, body, expected):
+    res = post_chat(body)
 
     assert res.status_code == 400
     assert res.headers["content-type"] == "application/json"

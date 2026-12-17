@@ -1,14 +1,39 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Self
 
-from pydantic import SecretStr
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    NonNegativeInt,
+    PositiveFloat,
+    PositiveInt,
+    SecretStr,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
+class TutorSettings(BaseModel):
+    """학습 튜터 에이전트만 쓰는 값. `.env`에서는 `TUTOR__MAX_MODEL_CALLS`처럼 쓴다."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    max_question_length: PositiveInt = 500
+    max_model_calls: PositiveInt = 4
+    max_history_chars: NonNegativeInt = 60_000
+
+
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=REPO_ROOT / ".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=REPO_ROOT / ".env",
+        extra="ignore",
+        env_ignore_empty=True,
+        env_nested_delimiter="__",
+    )
 
     app_env: str = "prod"
     ai_internal_token: SecretStr = SecretStr("")
@@ -22,19 +47,35 @@ class Settings(BaseSettings):
     chat_stream_chunk_timeout_seconds: float = 30.0
     embedding_model: str = "text-embedding-3-small"
     embedding_dimensions: int = 1536
-    max_question_length: int = 500
+    embedding_timeout_seconds: PositiveFloat = 5.0
+    embedding_max_retries: NonNegativeInt = 1
+
+    chunk_size: PositiveInt = 600
+    chunk_overlap: NonNegativeInt = 80
+    retrieval_k: PositiveInt = 4
+    retrieval_score_threshold: float = Field(default=0.3, ge=0.0, le=1.0)
 
     vector_db_host: str = "localhost"
     vector_db_port: int = 5432
     vector_db_name: str = "vectordb"
-    vector_db_username: str = ""
+    vector_db_username: str = "til_vector"
     vector_db_password: SecretStr = SecretStr("")
+    vector_db_timeout_seconds: PositiveFloat = 3.0
+    vector_table_name: str = "til_chunk"
 
     til_db_host: str = "localhost"
     til_db_port: int = 3306
     til_db_name: str = "til_db"
     til_db_readonly_username: str = ""
     til_db_readonly_password: SecretStr = SecretStr("")
+
+    tutor: TutorSettings = TutorSettings()
+
+    @model_validator(mode="after")
+    def _overlap_is_smaller_than_chunk(self) -> Self:
+        if self.chunk_overlap >= self.chunk_size:
+            raise ValueError("CHUNK_OVERLAP은 CHUNK_SIZE보다 작아야 합니다.")
+        return self
 
 
 @lru_cache

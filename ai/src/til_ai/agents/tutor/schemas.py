@@ -1,19 +1,22 @@
 from datetime import date
-from typing import Annotated, ClassVar
+from typing import Annotated, ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, StrictInt, StringConstraints
-from pydantic.alias_generators import to_camel
+from pydantic import Field, StrictStr, StringConstraints
+
+from til_ai.schemas import CamelModel, EntityId
 
 
-class CamelModel(BaseModel):
-    model_config = ConfigDict(
-        alias_generator=to_camel, validate_by_name=True, serialize_by_alias=True
-    )
+class ChatTurn(CamelModel):
+    """같은 채팅방의 지난 질문(`user`)이나 튜터 답(`assistant`) 하나."""
+
+    role: Literal["user", "assistant"]
+    content: StrictStr
 
 
 class ChatRequest(CamelModel):
-    member_id: StrictInt
+    member_id: EntityId
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    history: list[ChatTurn] = Field(default_factory=list)
 
 
 class Source(CamelModel):
