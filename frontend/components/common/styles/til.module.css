@@ -1,3 +1,114 @@
+/* 확인 대화상자 */
+.dialog {
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  margin: auto;
+  padding: 20px;
+  border: 0;
+  border-radius: 14px;
+  color: #18203a;
+  background: white;
+  font-family: Inter,'Noto Sans KR',sans-serif;
+}
+
+.dialog::backdrop {
+  background: rgb(24 32 58 / 40%);
+}
+
+.dialog h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.dialogBody {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #566080;
+}
+
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+/* 게시글 카드와 튜터 반영 상태 */
+.card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 72px;
+  padding: 1px 16px;
+  border: 1px solid #e3e6f0;
+  border-radius: 12px;
+  color: #18203a;
+  text-decoration: none;
+}
+
+.card:hover {
+  border-color: #2f3f86;
+}
+
+.cardContent {
+  min-width: 0;
+  flex: 1;
+}
+
+.cardMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 15px;
+}
+
+.card time {
+  font-size: 11px;
+  line-height: 15px;
+  color: #667092;
+}
+
+.card h2 {
+  margin: 3px 0 1px;
+  font-family: Outfit,'Noto Sans KR',sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card p {
+  margin: 2px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #667092;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.index {
+  font-size: 12px;
+  font-weight: 600;
+  color: #b07400;
+  white-space: nowrap;
+}
+
+.index[data-indexed='true'] {
+  color: #22703d;
+}
+
+/* 기본 카드는 80px, 기존 목록은 compact 유지 */
+.card[data-compact='false'] {
+  min-height: 80px;
+  box-sizing: border-box;
+}
+
+.card[data-compact='false'] time { font-size: 12.5px; }
+.card[data-compact='false'] h2 { font-size: 16px; }
+.card[data-compact='false'] p { font-size: 13px; }
+
 /* TIL 목록과 제목 영역 */
 .listPage {
   display: flex;
@@ -35,18 +146,8 @@
   flex-wrap: wrap;
 }
 
-.filters input {
-  width: 230px;
-  height: 32px;
-  padding: 0 12px;
-  border: 1px solid #d9dde9;
-  border-radius: 9px;
-  color: #18203a;
-  font: inherit;
-}
-
-.filters input::placeholder {
-  color: #9aa1ba;
+.search {
+  max-width: 230px;
 }
 
 /* 목록과 빈 화면 */
@@ -137,13 +238,6 @@
   color: #667092;
 }
 
-.detailMeta a,
-.detailMeta button {
-  min-height: 30px;
-  padding: 0 12px;
-  font-size: 13px;
-}
-
 /* 공통 버튼 배치 */
 .actions {
   display: flex;
@@ -184,67 +278,6 @@
   min-width: 0;
 }
 
-.editor textarea::placeholder {
-  color: #9aa1ba;
-  opacity: 1;
-}
-
-/* 과목 선택 */
-.selectControl {
-  position: relative;
-}
-
-.selectControl select {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  height: 38px;
-  padding: 0 12px;
-  border: 1px solid #d9dde9;
-  border-radius: 9px;
-  background: white;
-  color: #18203a;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 400;
-  box-sizing: border-box;
-  appearance: none;
-  padding-right: 36px;
-}
-
-.selectControl select[data-placeholder='true'] {
-  color: #9aa1ba;
-}
-
-.selectControl option {
-  color: #18203a;
-}
-
-.selectControl > span {
-  position: absolute;
-  right: 13px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 18px;
-  line-height: 24px;
-  pointer-events: none;
-}
-
-.metaFields select:focus,
-.editor textarea:focus {
-  border-color: #2f3f86;
-  outline: 0;
-}
-
-.metaFields [aria-invalid='true'],
-.editor textarea[aria-invalid='true'] {
-  border-color: #e5483f;
-}
-
-.metaFields select[aria-invalid='true']:focus {
-  border-color: #e5483f;
-}
-
 /* 작성 영역과 좌우 분할 */
 .editor {
   display: grid;
@@ -259,61 +292,13 @@
 }
 
 .paneLabel {
-  display: block;
-  width: fit-content;
-  margin: 0 0 5px 13px;
-  color: #2f3f86;
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 700;
+  color: var(--primary);
 }
 
-.writeBox {
+.writeBox,
+.preview {
   position: relative;
   height: 237px;
-}
-
-.editor textarea {
-  box-sizing: border-box;
-  display: block;
-  width: 100%;
-  height: 100%;
-  resize: none;
-  padding: 12px 14px;
-  border: 1px solid #d9dde9;
-  border-radius: 9px;
-  color: #2b3557;
-  font: 12.5px/1.65 'Roboto Mono','Noto Sans KR',Consolas,monospace;
-}
-
-/* 마크다운 미리보기 */
-.preview {
-  height: 237px;
-  overflow: auto;
-  padding: 12px 14px;
-  border: 1px solid #d9dde9;
-  border-radius: 9px;
-}
-
-.preview > div {
-  color: #2b3557;
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-.preview :is(h1, h2, h3, h4) {
-  font-size: 14px;
-  line-height: 1.6;
-  margin: 8px 0;
-}
-
-.preview > div > :first-child {
-  margin-top: 0;
-}
-
-.preview :is(ul, ol) {
-  margin: 8px 0;
-  padding-left: 14px;
 }
 
 /* 본문 입력 오류 */
@@ -322,8 +307,6 @@
   left: 15px;
   top: 13px;
   right: 15px;
-  color: #b3332c;
-  font-size: 12px;
   pointer-events: none;
 }
 
@@ -347,13 +330,6 @@
   color: #667092;
 }
 
-/* 필드 오류 문구 */
-.fieldError {
-  color: #b3332c;
-  font-size: 12px;
-  font-weight: 400;
-}
-
 /* 동작 줄이기 설정 */
 @media (prefers-reduced-motion: reduce) {
   .skeleton {
@@ -363,13 +339,22 @@
 
 /* 모바일 레이아웃 */
 @media (max-width: 640px) {
+  .card {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+
+  .index {
+    font-size: 11px;
+  }
+
   .filters,
   .footer {
     flex-wrap: wrap;
   }
 
-  .filters input {
-    width: 100%;
+  .search {
+    max-width: none;
   }
 
   .metaFields {
@@ -400,5 +385,4 @@
   .footer p {
     flex-basis: 100%;
   }
-
 }

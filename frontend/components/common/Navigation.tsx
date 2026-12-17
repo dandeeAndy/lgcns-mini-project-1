@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import styles from './ui.module.css';
+import styles from './styles/navigation.module.css';
 
 export function Logo({ href = '/' }: { href?: string }) {
   return <Link href={href} className={styles.logo}>

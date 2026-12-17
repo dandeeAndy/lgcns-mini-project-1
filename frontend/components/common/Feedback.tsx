@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import s from './shared.module.css';
+import s from './styles/info.module.css';
 
 export function AlertBanner({ children }: { children: ReactNode }) {
   return <div className={s.alert} role="alert">{children}</div>;

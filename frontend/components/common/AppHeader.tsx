@@ -1,7 +1,7 @@
 'use client';
 
 import { Logo, NavItem } from './Navigation';
-import styles from './ui.module.css';
+import styles from './styles/navigation.module.css';
 
 export interface AppHeaderProps {
   active: 'tils' | 'write' | 'chat';

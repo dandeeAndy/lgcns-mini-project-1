@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { ConfirmDialog } from '../../common/ConfirmDialog';
 import { FormField, Input } from '../../common/Controls';
 import { Button } from '../../common/Button';
-import styles from '../til.module.css';
+import styles from '../../common/styles/til.module.css';
+import input from '../../common/styles/input.module.css';
 import { MarkdownView } from '../../common/MarkdownView';
 import { useTilIntegration } from '../TilProvider';
 import { errorMessage, type Category, type TilInput } from '../types';
@@ -66,22 +67,22 @@ export function TilForm({ id }: { id?: number }) {
   if(loadError)return <div role="alert" className={styles.state}><p>{loadError}</p><Button onClick={()=>{setLoading(true);setLoadError('');setRetry(v=>v+1);}}>다시 시도</Button></div>;
   return <form ref={formRef} className={styles.form} onSubmit={submit} noValidate aria-busy={pending}>
     <h1>{id===undefined?'새 TIL 쓰기':'TIL 수정'}</h1>
-    {error&&<p role="alert" className={styles.fieldError}>{error}</p>}
+    {error&&<p role="alert" className={input.fieldError}>{error}</p>}
     <fieldset disabled={pending} className={styles.formFields}>
       <div className={styles.metaFields}>
         <FormField className={styles.titleField} htmlFor="til-title" label="제목" errorId="title-error" error={errors.title}>
           <Input id="til-title" value={value.title} placeholder="제목을 입력하세요" maxLength={100} required aria-invalid={!!errors.title} aria-describedby="title-error" onChange={e=>change('title',e.target.value)}/>
         </FormField>
         <FormField htmlFor="til-category" label="과목" errorId="category-error" error={errors.categoryId}>
-          <div className={styles.selectControl}><select id="til-category" value={value.categoryId} required data-placeholder={!value.categoryId} aria-invalid={!!errors.categoryId} aria-describedby="category-error" onChange={e=>change('categoryId',Number(e.target.value))}><option value={0} disabled>과목 선택</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><span aria-hidden="true">▾</span></div>
+          <div className={input.selectControl}><select className={input.input} id="til-category" value={value.categoryId} required data-placeholder={!value.categoryId} aria-invalid={!!errors.categoryId} aria-describedby="category-error" onChange={e=>change('categoryId',Number(e.target.value))}><option value={0} disabled>과목 선택</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><span aria-hidden="true">▾</span></div>
         </FormField>
         <FormField htmlFor="til-date" label="학습 날짜" errorId="date-error" error={errors.studyDate}>
           <Input id="til-date" type="date" value={value.studyDate} max={localToday()} placeholder="YYYY-MM-DD" required aria-invalid={!!errors.studyDate} aria-describedby="date-error" onChange={e=>change('studyDate',e.target.value)}/>
         </FormField>
       </div>
       <div className={styles.editor}>
-        <div className={styles.editorPane}><label className={styles.paneLabel} htmlFor="til-content">작성</label><div className={styles.writeBox}><textarea id="til-content" required aria-invalid={!!errors.content} aria-describedby={errors.content?'content-error':'content-count'} maxLength={20000} value={value.content} placeholder={errors.content?'':'오늘의 TIL을 적어보세요'} onChange={e=>change('content',e.target.value)}/>{errors.content&&<span id="content-error" role="alert" className={styles.contentError}>{errors.content}</span>}</div></div>
-        <section className={styles.editorPane} aria-labelledby="preview-label"><h2 id="preview-label" className={styles.paneLabel}>미리보기</h2><div className={styles.preview}><MarkdownView content={value.content}/></div></section>
+        <div className={styles.editorPane}><label className={input.paneLabel + ' ' + styles.paneLabel} htmlFor="til-content">작성</label><div className={styles.writeBox}><textarea className={input.textArea} id="til-content" required aria-invalid={!!errors.content} aria-describedby={errors.content?'content-error':'content-count'} maxLength={20000} value={value.content} placeholder={errors.content?'':'오늘의 TIL을 적어보세요'} onChange={e=>change('content',e.target.value)}/>{errors.content&&<span id="content-error" role="alert" className={input.fieldError + ' ' + styles.contentError}>{errors.content}</span>}</div></div>
+        <section className={styles.editorPane} aria-labelledby="preview-label"><h2 id="preview-label" className={input.paneLabel + ' ' + styles.paneLabel}>미리보기</h2><div className={styles.preview}><MarkdownView preview content={value.content}/></div></section>
       </div>
       <div className={styles.footer}><p id="content-count">{value.content.length.toLocaleString('ko-KR')} / 20,000자 · 저장한 TIL은 학습 튜터가 찾아볼 수 있어요.</p><div className={styles.actions}><Button onClick={()=>dirty?setLeave(true):cancel()}>취소</Button><Button type="submit" variant="primary">{pending?'저장 중…':'저장'}</Button></div></div>
     </fieldset>

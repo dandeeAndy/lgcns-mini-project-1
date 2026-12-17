@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
 import { Button } from './Button';
-import s from './shared.module.css';
+import s from './styles/tutor.module.css';
 
 type Content = { children: ReactNode };
 type Action = ComponentProps<'button'>;

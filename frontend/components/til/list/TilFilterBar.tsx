@@ -1,9 +1,10 @@
 'use client';
 
-import { FilterChip } from '../../common/Controls';
+import input from '../../common/styles/input.module.css';
+import { FilterChip, Input } from '../../common/Controls';
 
 import type { Category } from '../types';
-import styles from '../til.module.css';
+import styles from '../../common/styles/til.module.css';
 
 export interface TilFilterBarProps {
   categories: Category[];
@@ -20,6 +21,6 @@ export function TilFilterBar({ categories, category, search, onCategoryChange, o
       {categories.map(cat => <FilterChip key={cat.id}
         aria-pressed={category === String(cat.id)} onClick={() => onCategoryChange(String(cat.id))}>{cat.name}</FilterChip>)}
     </div>
-    <input aria-label="제목으로 검색" placeholder="제목으로 검색" value={search} onChange={event => onSearchChange(event.target.value)} />
+    <Input className={input.compactInput + ' ' + styles.search} aria-label="제목으로 검색" placeholder="제목으로 검색" value={search} onChange={event => onSearchChange(event.target.value)} />
   </div>;
 }

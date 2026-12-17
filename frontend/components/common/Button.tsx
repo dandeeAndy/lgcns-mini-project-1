@@ -1,7 +1,7 @@
 'use client';
 
 import type { ButtonHTMLAttributes } from 'react';
-import styles from './ui.module.css';
+import styles from './styles/basic.module.css';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'secondary' | 'primary' | 'danger' | 'dangerOutline';

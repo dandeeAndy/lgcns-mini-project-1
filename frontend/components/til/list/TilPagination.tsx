@@ -2,7 +2,7 @@
 
 import { PageButton } from '../../common/Controls';
 
-import styles from '../til.module.css';
+import styles from '../../common/styles/til.module.css';
 
 export interface TilPaginationProps {
   page: number;
