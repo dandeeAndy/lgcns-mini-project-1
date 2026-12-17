@@ -4,28 +4,30 @@
 
 ## 구성도
 
+AI 기능(Chat·RAG·Tool)은 Python(FastAPI) 서비스 `ai/`가 맡습니다. 화면은 Spring Boot만 부르고, Spring Boot가 내부 API로 AI 서비스를 부릅니다.
+
 ```mermaid
 flowchart LR
-    UI["Next.js · 3000"] -->|REST + JWT| API
-    subgraph BE["Spring Boot · 8080"]
-        API["Security / Controller"] --> S["업무 Service"]
-        API --> AI["Spring AI ChatClient"]
-        AI --> T["출석 조회 Tool"]
-        T --> S
-        AI --> R["검색 Advisor"]
-        I["운영 규칙 적재"] --> V["PgVectorStore"]
-        R --> V
-    end
-    S -->|JPA| M[("MariaDB · 3306")]
-    V --> P[("PGvector · 5432")]
-    AI -->|채팅| O["OpenAI"]
-    V -->|임베딩| O
+    FE["Next.js · 3000"] -->|"/api/**, JWT"| BE["Spring Boot · 8080"]
+    BE -->|"/internal/**, X-Internal-Token"| AI["AI 서비스 FastAPI · 8000"]
+    BE -->|JPA| M[("MariaDB · 3306")]
+    AI -->|읽기 전용 계정| M
+    AI --> P[("PGvector · 5432")]
+    AI -->|채팅·임베딩| O["OpenAI"]
 ```
+
+| 서버 | 맡는 일 | 맡지 않는 일 |
+| --- | --- | --- |
+| Spring Boot | 인증(JWT), 회원·과목·TIL CRUD, 대화 기록 저장, AI 서비스 호출 | LLM 호출, 벡터 검색 |
+| AI 서비스 | 질문 처리(Chat·RAG·Tool), TIL 색인·색인 삭제 | 사용자 인증(JWT), MariaDB 쓰기 |
+| MariaDB | 회원·과목·TIL·대화 기록 | - |
+| PGvector | TIL 조각과 임베딩 | - |
 
 ## 선택한 구성과 이유
 
 - **화면**은 Next.js App Router를 제안합니다. 인증 상태와 API 호출을 공유하고, 브라우저는 Spring Boot에만 업무 요청을 보냅니다.
-- **서버**는 Java 17, Spring Boot 4.0.x, Security 7.x, JPA, Validation, jjwt 0.12.7 기반입니다. Spring AI 2.0.3은 같은 서버의 `ai/`에 두어 로그인 정보와 업무 서비스를 재사용합니다.
+- **서버**는 Java 17, Spring Boot 4.0.x, Security 7.x, JPA, Validation, jjwt 0.12.7 기반입니다. Spring Boot는 MariaDB만 연결하고, AI 기능이 필요하면 JWT로 확인한 회원 ID를 붙여 AI 서비스의 [내부 API](api.md)를 부릅니다.
+- **AI 서비스**는 Python 3.12, FastAPI, LangChain(`langchain-openai`, `langchain-postgres`, `langchain-text-splitters`)으로 만듭니다. PGvector와 OpenAI는 AI 서비스만 다룹니다. Tool이 MariaDB를 조회할 때는 SELECT 권한만 있는 계정을 씁니다.
 - **저장소**는 변경이 잦은 회원·출석 데이터와 검색용 규칙 문서를 분리합니다. 출석을 다시 입력해도 문서를 재적재할 필요가 없습니다.
 
 ## 요청별 데이터 흐름
@@ -33,10 +35,19 @@ flowchart LR
 | 상황 | 처리 순서 | 경계와 확인 방법 |
 | --- | --- | --- |
 | 출석 등록 | 상세 화면 → JWT 확인 → 참여 관계 조회 → 출석 저장 → 화면 갱신 | 회원 ID는 서버에서 결정, 같은 회차는 한 번만 기록 |
-| 문서 적재 | 팀 작성 규칙 → Reader → Splitter → 임베딩 → PGvector | 로컬 초기화 작업으로 실행, 출처·컬렉션·버전 기록 |
-| 규칙 질문 | 챗봇 → 검색 필터 → 관련 문단 → ChatClient → 답변과 출처 | 검색 근거가 없으면 모른다고 응답 |
-| 내 기록 질문 | 챗봇 → ChatClient → @Tool → 출석 Service → MariaDB → 답변 | Tool이 로그인 사용자를 다시 확인, 본인 기록만 요약 |
+| TIL 색인 (저장·수정) | TIL 저장·수정 커밋 → Spring → AI `POST /internal/index` → 같은 postId의 예전 조각 삭제 → 분할 → 임베딩 → PGvector → 204를 받으면 Spring이 `indexed_at` 기록 | 색인이 실패해도 글 저장은 되돌리지 않고 `indexed_at`을 비워 둠. Spring이 기동할 때 다시 색인 |
+| 색인 삭제 | TIL 삭제 커밋 → Spring → AI `DELETE /internal/index/{postId}` → PGvector에서 그 글의 조각 삭제 | 조각이 없어도 204라서 다시 불러도 결과가 같음 |
+| 내용 질문 (RAG) | 챗봇 → Spring `POST /api/chat`(JWT 확인) → AI `POST /internal/chat`(memberId, question) → `member_id` 필터 검색 → ChatOpenAI → 답변과 출처 → Spring이 대화 기록 저장 | 검색 근거가 없으면 기록이 없다고 응답 |
+| 기록 질문 (Tool) | 챗봇 → Spring `POST /api/chat` → AI `POST /internal/chat` → `@tool` → MariaDB 읽기 전용 조회 → 답변 → Spring이 대화 기록 저장 | AI 서비스는 요청마다 memberId를 묶은 Tool을 만들고, LLM이 채우는 Tool 인자에는 memberId를 넣지 않음 |
 
 ## 접근 정책
 
-가입·로그인 외 업무 API는 인증을 요구합니다. CORS 허용 Origin은 로컬 화면 `http://localhost:3000`으로 한정합니다. 브라우저에 모델 키나 DB 접속 정보를 전달하지 않습니다. 공개 운영 규칙만 벡터화하고, 조회 도구는 필요한 집계값만 모델에 전달합니다. 오류에는 내부 예외나 토큰을 포함하지 않습니다.
+가입·로그인 외 업무 API는 인증을 요구합니다. CORS 허용 Origin은 로컬 화면 `http://localhost:3000`으로 한정합니다. 브라우저에 모델 키나 DB 접속 정보를 전달하지 않습니다. 벡터 검색과 조회 도구는 로그인한 회원의 데이터만 다루고, 모델에는 답에 필요한 값만 전달합니다. 오류에는 내부 예외나 토큰을 포함하지 않습니다.
+
+AI 서비스에는 아래 규칙을 추가로 적용합니다.
+
+1. AI 서비스 포트(8000)는 외부에 열지 않습니다. 화면은 AI 서비스를 직접 부르지 않습니다.
+2. AI 서비스는 `X-Internal-Token`이 맞는 `/internal/**` 요청만 처리합니다.
+3. Spring은 JWT로 확인한 memberId만 AI 서비스에 보냅니다. AI 서비스는 memberId를 내부 API 요청에서만 읽습니다.
+4. AI 서비스의 MariaDB 계정은 SELECT 권한만 가집니다.
+5. `OPENAI_API_KEY`는 AI 서비스 환경변수에만 둡니다.
