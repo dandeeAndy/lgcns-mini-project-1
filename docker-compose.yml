@@ -25,5 +25,14 @@ services:
       timeout: 5s
       retries: 10
 
+  # 비밀번호 재설정 메일을 받는 가짜 메일함(실제로 발송되지 않음). 받은 메일은 http://localhost:8025 에서 본다
+  mailpit:
+    image: axllent/mailpit:v1.29
+    container_name: til-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
 volumes:
   mariadb-data:
