@@ -68,6 +68,7 @@ class Settings(BaseSettings):
     til_db_name: str = "til_db"
     til_db_readonly_username: str = ""
     til_db_readonly_password: SecretStr = SecretStr("")
+    til_db_timeout_seconds: PositiveFloat = 3.0
 
     tutor: TutorSettings = TutorSettings()
 
