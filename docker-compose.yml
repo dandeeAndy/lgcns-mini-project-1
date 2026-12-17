@@ -1,6 +1,6 @@
-# 로컬 개발용 DB, 가짜 메일함(Mailpit), AI 서비스. 저장소 루트에서 `docker compose up -d --build`로 띄운다.
+# 로컬 개발용 DB, 가짜 메일함(Mailpit), 벡터 저장소(PGvector), AI 서비스. 저장소 루트에서 `docker compose up -d --build`로 띄운다.
 # 값은 저장소 루트의 .env에서 읽는다(.env.example을 복사해 채운다).
-# PGvector 서비스는 AI 담당이 이 파일에 추가한다.
+# PGvector는 AI 서비스만 쓴다(AI 담당).
 services:
   mariadb:
     image: mariadb:11.4
@@ -38,11 +38,40 @@ services:
       - "1025:1025"
       - "8025:8025"
 
+  # TIL 조각과 임베딩을 두는 벡터 저장소. AI 서비스만 쓴다
+  pgvector:
+    image: pgvector/pgvector:0.8.7-pg17
+    container_name: til-pgvector
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${VECTOR_DB_NAME:-vectordb}
+      POSTGRES_USER: ${VECTOR_DB_USERNAME:-til_vector}
+      POSTGRES_PASSWORD: ${VECTOR_DB_PASSWORD:?VECTOR_DB_PASSWORD를 .env에 넣어 주세요}
+    ports:
+      # 이 PC에서만 연다. 5432를 다른 PostgreSQL이 쓰고 있으면 .env의 VECTOR_DB_PORT만 바꾼다(예: 5433).
+      - "127.0.0.1:${VECTOR_DB_PORT:-5432}:5432"
+    volumes:
+      - pgvector-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   ai:
     build: ./ai
     container_name: til-ai
     restart: unless-stopped
     env_file: .env
+    environment:
+      # 컨테이너 안에서는 DB를 서비스 이름과 컨테이너 포트로 부른다. .env의 주소는 이 PC에서 쓰는 값이다.
+      VECTOR_DB_HOST: pgvector
+      VECTOR_DB_PORT: "5432"
+      TIL_DB_HOST: mariadb
+      TIL_DB_PORT: "3306"
+    depends_on:
+      pgvector:
+        condition: service_healthy
     ports:
       # AI 서비스는 Spring만 부르므로 이 PC 밖으로 열지 않는다.
       - "127.0.0.1:8000:8000"
@@ -58,3 +87,4 @@ services:
 
 volumes:
   mariadb-data:
+  pgvector-data:
