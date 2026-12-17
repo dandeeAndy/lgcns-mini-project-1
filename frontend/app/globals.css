@@ -1,0 +1,28 @@
+:root {
+  color-scheme: light;
+  --primary: #2f3f86;
+  --primary-hover: #26345f;
+  --text: #18203a;
+  --muted: #566080;
+  --background: #f6f7fb;
+  --surface: #fff;
+  --active: #eef0fa;
+  --line: #e3e6f0;
+  --input-line: #cbd2e4;
+  --danger: #a92e28;
+  --danger-bg: #fdedeb;
+  font-family: "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  color: var(--text);
+  background: var(--background);
+  line-height: 1.5;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { min-width: 0; margin: 0; }
+h1, h2, p { margin: 0; }
+button, input, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+a { color: var(--primary); }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+
