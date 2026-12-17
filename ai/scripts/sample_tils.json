@@ -1,0 +1,66 @@
+[
+  {
+    "postId": 900101,
+    "memberId": 900001,
+    "title": "JPA 연관관계와 N+1",
+    "category": "DB",
+    "studyDate": "2026-12-03",
+    "content": "## 문제\n회원 목록을 조회한 뒤 반복문에서 `member.getTeam().getName()`을 부르니 회원 수만큼 팀 조회 쿼리가 더 나갔다. 회원 100명이면 쿼리가 101번이다. `@ManyToOne`의 기본 로딩이 즉시 로딩(EAGER)이라 `LAZY`로 바꿨는데도, 지연 로딩한 프록시를 반복문에서 하나씩 초기화하니 똑같이 N번이 나갔다.\n\n## 원인\nJPQL `select m from Member m`은 회원 표만 읽는다. 연관된 팀은 프록시로 두었다가 처음 접근할 때 따로 조회한다. 그래서 목록을 한 번 읽고(1), 각 회원의 팀을 하나씩 읽는다(N).\n\n## 해결 1: Fetch Join\n목록 화면처럼 회원과 팀을 꼭 함께 쓰는 곳은 Fetch Join으로 한 번에 가져온다.\n\n```java\n@Query(\"select m from Member m join fetch m.team\")\nList<Member> findAllWithTeam();\n```\n\n쿼리가 1번으로 줄었다. 다만 컬렉션(`@OneToMany`)을 Fetch Join하면 페이징을 메모리에서 하므로 목록 페이징과 같이 쓰지 않는다.\n\n## 해결 2: default_batch_fetch_size\n컬렉션은 `spring.jpa.properties.hibernate.default_batch_fetch_size=100`으로 묶어서 조회한다. 프록시를 초기화할 때 IN 절로 100개씩 가져와서, N번이 N/100번으로 줄어든다.\n\n## 정리\n- 연관관계는 모두 LAZY로 둔다.\n- 꼭 함께 쓰는 단일 연관은 Fetch Join.\n- 컬렉션은 배치 크기로 묶는다.\n- 쿼리 수는 `spring.jpa.show-sql`보다 p6spy로 보는 편이 편했다."
+  },
+  {
+    "postId": 900102,
+    "memberId": 900001,
+    "title": "Spring 트랜잭션 전파와 readOnly",
+    "category": "Spring",
+    "studyDate": "2026-12-08",
+    "content": "## 배운 것\n`@Transactional`의 기본 전파는 `REQUIRED`다. 이미 트랜잭션이 있으면 그 안에 참여하고, 없으면 새로 만든다. 안쪽 메서드에서 런타임 예외가 나면 바깥 트랜잭션까지 롤백 표시가 된다.\n\n`REQUIRES_NEW`는 바깥 트랜잭션을 잠시 멈추고 새 트랜잭션을 연다. 로그 저장처럼 바깥이 실패해도 남겨야 하는 작업에 쓴다. 대신 커넥션을 하나 더 쓴다.\n\n## readOnly\n조회 서비스에는 `@Transactional(readOnly = true)`를 붙였다. JPA는 변경 감지를 위한 스냅샷을 만들지 않고 flush도 하지 않아서 조금 가볍다.\n\n## 주의\n같은 클래스 안에서 `this.save()`처럼 부르면 프록시를 거치지 않아 `@Transactional`이 적용되지 않는다."
+  },
+  {
+    "postId": 900103,
+    "memberId": 900001,
+    "title": "React useEffect 의존성 배열",
+    "category": "Frontend",
+    "studyDate": "2026-12-10",
+    "content": "## 의존성 배열\n- 배열을 생략하면 렌더링할 때마다 실행된다.\n- 빈 배열 `[]`이면 처음 마운트할 때 한 번만 실행된다.\n- `[userId]`처럼 값을 넣으면 그 값이 바뀔 때마다 실행된다.\n\n## 정리 함수\n이펙트가 함수를 돌려주면 다음 이펙트 전과 언마운트할 때 실행된다. 타이머와 구독은 여기서 해제한다.\n\n## 오늘 겪은 문제\n검색어로 목록을 불러오는 이펙트에서 응답이 늦게 온 예전 요청이 새 결과를 덮어썼다. 정리 함수에서 `ignore = true`를 세우고, 응답을 받았을 때 `ignore`면 상태를 바꾸지 않게 했다."
+  },
+  {
+    "postId": 900104,
+    "memberId": 900001,
+    "title": "프롬프트를 파일로 분리하기",
+    "category": "AI",
+    "studyDate": "2026-12-14",
+    "content": "## 왜\n시스템 프롬프트를 코드 안의 긴 문자열로 두니 문장 하나 고칠 때도 코드 리뷰가 필요했고, 바뀐 부분이 diff에서 잘 보이지 않았다.\n\n## 어떻게\n프롬프트를 `prompt.md` 파일로 빼고, 서버가 켜질 때 한 번 읽어 템플릿으로 만들었다. 템플릿의 빈칸은 `{question}`처럼 중괄호로 쓴다. 그래서 프롬프트 안에 JSON 예시를 그대로 쓰면 빈칸으로 읽혀 오류가 난다.\n\n## 규칙\n- 역할, 답하는 범위, 출처 표시 규칙을 맨 앞에 둔다.\n- 근거가 없으면 지어내지 말고 기록이 없다고 말하게 한다.\n- 프롬프트를 바꾸면 평가 질문을 다시 돌려 결과를 비교한다."
+  },
+  {
+    "postId": 900105,
+    "memberId": 900001,
+    "title": "Java record와 불변 객체",
+    "category": "Java",
+    "studyDate": "2026-12-15",
+    "content": "## record\n`record Point(int x, int y) {}`라고 쓰면 생성자, 접근자 `x()`, `equals`, `hashCode`, `toString`이 만들어진다. 필드는 모두 `private final`이다.\n\n## DTO에 쓰기\n요청·응답 DTO를 record로 바꾸니 코드가 절반으로 줄었다. Jackson도 record를 읽고 쓸 수 있다.\n\n## 주의\n필드가 `final`이어도 `List` 같은 가변 객체를 담으면 안의 내용은 바뀔 수 있다. 생성자에서 `List.copyOf`로 복사해 둔다."
+  },
+  {
+    "postId": 900106,
+    "memberId": 900002,
+    "title": "N+1 문제를 EntityGraph로 풀기",
+    "category": "DB",
+    "studyDate": "2026-12-04",
+    "content": "## 상황\n게시글 목록에서 작성자 이름을 보여 주는데, 게시글 20개를 읽으면 작성자 조회가 20번 더 나갔다.\n\n## 해결\nRepository 메서드에 `@EntityGraph(attributePaths = {\"writer\"})`를 붙였다. JPQL을 직접 쓰지 않아도 작성자를 같이 가져온다. 내부적으로는 left outer join이다.\n\n## 비교\nFetch Join은 JPQL에 직접 쓰고 inner join이다. EntityGraph는 메서드 이름 쿼리에도 붙일 수 있어서 간단한 목록에는 이쪽이 편했다."
+  },
+  {
+    "postId": 900107,
+    "memberId": 900002,
+    "title": "스트림 groupingBy로 개수 세기",
+    "category": "Java",
+    "studyDate": "2026-12-09",
+    "content": "## 코드\n과목별 글 개수를 세려고 `posts.stream().collect(Collectors.groupingBy(Post::getCategory, Collectors.counting()))`를 썼다. 결과는 `Map<String, Long>`이다.\n\n## 순서\n기본 Map은 `HashMap`이라 순서가 없다. 과목 이름 순으로 보여 주려면 `groupingBy(Post::getCategory, TreeMap::new, Collectors.counting())`처럼 맵 공급자를 넘긴다."
+  },
+  {
+    "postId": 900108,
+    "memberId": 900002,
+    "title": "임베딩과 코사인 유사도",
+    "category": "AI",
+    "studyDate": "2026-12-12",
+    "content": "## 임베딩\n문장을 숫자 벡터로 바꾼 것이다. 뜻이 비슷한 문장은 벡터의 방향도 비슷하다.\n\n## 코사인 유사도\n두 벡터 사이 각도의 코사인이다. 1에 가까울수록 비슷하다. 벡터 DB는 보통 거리(1 − 유사도)로 정렬한다.\n\n## 실습\n문서를 600자 조각으로 나눠 임베딩하고, 질문도 임베딩해 가장 가까운 조각 4개를 찾았다. 조각이 너무 크면 관련 없는 문장이 섞이고, 너무 작으면 앞뒤 맥락이 잘렸다."
+  }
+]
