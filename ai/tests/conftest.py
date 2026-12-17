@@ -1,7 +1,7 @@
 import asyncio
 import uuid
 from collections.abc import AsyncIterator, Callable, Iterator, Sequence
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from fastapi import APIRouter
@@ -11,6 +11,7 @@ from langchain_core.embeddings import DeterministicFakeEmbedding, Embeddings
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
+from langchain_postgres import PGVectorStore
 from pydantic import Field
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
@@ -19,7 +20,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from til_ai.api.dependencies import get_chat_model, get_chunk_table
 from til_ai.config import Settings, get_settings
 from til_ai.main import create_app
-from til_ai.retrieval.vector_store import vector_db_url
+from til_ai.retrieval.chunking import TilPost, build_splitter, split_post
+from til_ai.retrieval.vector_store import ChunkTable, vector_db_url
 
 TEST_TOKEN = "test-internal-token"
 
@@ -58,35 +60,68 @@ class SpyChatModel(BaseChatModel):
             raise self.error
 
 
-class FakeChunkTable:
-    """ChunkTable의 바꾸기·지우기를 흉내 내는 가짜 조각 표.
+class FakeVectorStore:
+    """ChunkTable이 부르는 PGVectorStore 메서드만 흉내 내는 가짜 저장소.
 
-    부른 순서를 `calls`에 남기고, `error`가 있으면 바꾸기·지우기에서 던진다.
+    조각은 `rows`에 (본문, 벡터, 메타데이터)로 쌓고, 부른 메서드는 `calls`에, 검색의
+    (필터, k)는 `searches`에 남긴다. `error`가 있으면 DB 메서드에서 던진다.
+    검색은 질의 벡터를 보지 않는다. 거리는 글 번호별로 `distances`에 정하고(없으면 0),
+    `found_per_search`에 dict를 넣어 두면 검색 한 번마다 하나씩 꺼내 그 글들만 그 거리로 찾는다.
     """
 
     def __init__(self) -> None:
         self.embeddings: Embeddings = DeterministicFakeEmbedding(size=4)
         self.rows: list[tuple[str, list[float], dict[str, Any]]] = []
         self.calls: list[str] = []
+        self.searches: list[tuple[dict[str, Any], int]] = []
         self.error: Exception | None = None
+        self.distances: dict[int, float] = {}
+        self.found_per_search: list[dict[int, float]] = []
 
-    async def replace_post(
-        self, post_id: int, chunks: Sequence[Document], vectors: Sequence[list[float]]
+    def add_post(self, post: TilPost) -> None:
+        """색인과 같은 규칙으로 글을 조각내어 넣는다."""
+        for chunk in split_post(post, build_splitter(Settings(_env_file=None))):
+            self.rows.append((chunk.page_content, [0.0] * 4, chunk.metadata))
+
+    async def adelete(self, *, filter: dict[str, Any]) -> None:
+        self._call("delete")
+        self.rows = [row for row in self.rows if not _matches(row[2], filter)]
+
+    async def aadd_embeddings(
+        self,
+        texts: Sequence[str],
+        embeddings: Sequence[list[float]],
+        *,
+        metadatas: Sequence[dict[str, Any]],
     ) -> None:
-        self.calls.append("replace")
-        self._fail()
-        kept = [row for row in self.rows if row[2]["post_id"] != post_id]
-        new = [(c.page_content, v, c.metadata) for c, v in zip(chunks, vectors, strict=True)]
-        self.rows = kept + new
+        self._call("add")
+        self.rows.extend(zip(texts, embeddings, metadatas, strict=True))
 
-    async def delete_post(self, post_id: int) -> None:
-        self.calls.append("delete")
-        self._fail()
-        self.rows = [row for row in self.rows if row[2]["post_id"] != post_id]
+    async def asimilarity_search_with_score_by_vector(
+        self, embedding: list[float], *, k: int, filter: dict[str, Any]
+    ) -> list[tuple[Document, float]]:
+        self._call("search")
+        self.searches.append((filter, k))
+        distances = self.found_per_search.pop(0) if self.found_per_search else None
+        found = [
+            (
+                Document(page_content=text, metadata=dict(metadata)),
+                (distances or self.distances).get(metadata["post_id"], 0.0),
+            )
+            for text, _, metadata in self.rows
+            if _matches(metadata, filter)
+            and (distances is None or metadata["post_id"] in distances)
+        ]
+        return sorted(found, key=lambda pair: pair[1])[:k]
 
-    def _fail(self) -> None:
+    def _call(self, name: str) -> None:
+        self.calls.append(name)
         if self.error is not None:
             raise self.error
+
+
+def _matches(metadata: dict[str, Any], filter: dict[str, Any]) -> bool:
+    return all(metadata[key] == condition["$eq"] for key, condition in filter.items())
 
 
 @pytest.fixture
@@ -105,13 +140,18 @@ def spy_model() -> SpyChatModel:
 
 
 @pytest.fixture
-def fake_table() -> FakeChunkTable:
-    return FakeChunkTable()
+def fake_store() -> FakeVectorStore:
+    return FakeVectorStore()
+
+
+@pytest.fixture
+def fake_table(fake_store: FakeVectorStore) -> ChunkTable:
+    return ChunkTable(vector_store=cast(PGVectorStore, fake_store), timeout_seconds=1.0)
 
 
 @pytest.fixture
 def build_client(
-    settings: Settings, spy_model: SpyChatModel, fake_table: FakeChunkTable
+    settings: Settings, spy_model: SpyChatModel, fake_table: ChunkTable
 ) -> ClientBuilder:
     def build(*routers: APIRouter, app_settings: Settings | None = None) -> TestClient:
         app = create_app()

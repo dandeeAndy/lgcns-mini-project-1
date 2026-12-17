@@ -13,6 +13,7 @@ from til_ai.errors import ErrorCode, ServiceError
 from til_ai.retrieval.vector_store import (
     FILTER_COLUMNS,
     ChunkMetadata,
+    member_filter,
     open_chunk_table,
     post_filter,
     vector_db_call,
@@ -52,6 +53,28 @@ def test_filter_columns_are_metadata_keys():
 def test_post_filter_uses_column_key():
     assert post_filter(42) == {"post_id": {"$eq": 42}}
     assert set(post_filter(42)) <= set(FILTER_COLUMNS)
+
+
+def test_member_filter_uses_column_key():
+    assert member_filter(7) == {"member_id": {"$eq": 7}}
+    assert set(member_filter(7)) <= set(FILTER_COLUMNS)
+
+
+def test_search_turns_distance_into_score_and_filters_by_member(fake_table, fake_store):
+    fake_store.rows = [
+        ("가까운 조각", [0.0] * 4, {"member_id": 7, "post_id": 1}),
+        ("먼 조각", [0.0] * 4, {"member_id": 7, "post_id": 2}),
+        ("남의 조각", [0.0] * 4, {"member_id": 8, "post_id": 3}),
+    ]
+    fake_store.distances = {1: 0.25, 2: 1.5}
+
+    found = asyncio.run(fake_table.search([1.0] * 4, member_id=7, k=3))
+
+    assert [(chunk.page_content, score) for chunk, score in found] == [
+        ("가까운 조각", 0.75),
+        ("먼 조각", -0.5),
+    ]
+    assert fake_store.searches == [({"member_id": {"$eq": 7}}, 3)]
 
 
 def test_open_fails_with_guide_when_pgvector_is_down():
@@ -174,3 +197,22 @@ def test_replace_then_read_back_with_metadata(pgvector_settings):
         "study_date": "2026-12-03",
         "category": "DB",
     }
+
+
+@pytest.mark.pgvector
+def test_search_scores_same_vector_as_one(pgvector_settings):
+    embeddings = DeterministicFakeEmbedding(size=8)
+
+    async def add_and_search() -> list[tuple[Document, float]]:
+        async with open_chunk_table(pgvector_settings, embeddings) as table:
+            vectors = embeddings.embed_documents(["같은 글", "다른 글"])
+            await table.replace_post(1, [chunk(1, 7, "같은 글")], vectors[:1])
+            await table.replace_post(2, [chunk(2, 7, "다른 글")], vectors[1:])
+            await table.replace_post(3, [chunk(3, 8, "남의 글")], vectors[:1])
+            return await table.search(vectors[0], member_id=7, k=10)
+
+    found = asyncio.run(add_and_search())
+
+    assert [chunk.metadata["post_id"] for chunk, _ in found] == [1, 2]
+    assert found[0][1] == pytest.approx(1.0)
+    assert found[1][1] < found[0][1]

@@ -10,6 +10,7 @@ from typing import Any, TypedDict
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 from langchain_postgres import Column, PGEngine, PGVectorStore
+from langchain_postgres.v2.indexes import DistanceStrategy
 from sqlalchemy import URL, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
@@ -35,9 +36,16 @@ FILTER_COLUMNS = ("member_id", "post_id")
 
 EMBEDDING_COLUMN = "embedding"
 
+DISTANCE_STRATEGY = DistanceStrategy.COSINE_DISTANCE
+"""검색이 돌려주는 거리의 종류. `ChunkTable.search`의 점수(1 − 거리)는 코사인 거리에서만 맞다."""
+
 
 def post_filter(post_id: int) -> dict[str, Any]:
     return {"post_id": {"$eq": post_id}}
+
+
+def member_filter(member_id: int) -> dict[str, Any]:
+    return {"member_id": {"$eq": member_id}}
 
 
 @dataclass(frozen=True)
@@ -73,6 +81,19 @@ class ChunkTable:
         async with vector_db_call(self.timeout_seconds, post_id=post_id):
             await self.vector_store.adelete(filter=post_filter(post_id))
 
+    async def search(
+        self, vector: Sequence[float], *, member_id: int, k: int
+    ) -> list[tuple[Document, float]]:
+        """회원 한 명의 조각 가운데 `vector`와 가까운 k개를 (조각, 관련도 점수)로 돌려준다.
+
+        점수는 1 − 거리(`DISTANCE_STRATEGY`)라서 1에 가까울수록 관련이 크다.
+        """
+        async with vector_db_call(self.timeout_seconds, member_id=member_id):
+            found = await self.vector_store.asimilarity_search_with_score_by_vector(
+                list(vector), k=k, filter=member_filter(member_id)
+            )
+        return [(chunk, 1.0 - distance) for chunk, distance in found]
+
 
 def vector_db_url(settings: Settings) -> URL:
     return URL.create(
@@ -100,6 +121,7 @@ async def open_chunk_table(settings: Settings, embeddings: Embeddings) -> AsyncI
                     table_name=settings.vector_table_name,
                     embedding_column=EMBEDDING_COLUMN,
                     metadata_columns=list(FILTER_COLUMNS),
+                    distance_strategy=DISTANCE_STRATEGY,
                 )
         except (SQLAlchemyError, OSError) as exc:
             raise RuntimeError(

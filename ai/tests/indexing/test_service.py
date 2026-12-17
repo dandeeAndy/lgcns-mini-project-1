@@ -59,11 +59,10 @@ def settings() -> Settings:
     return Settings(_env_file=None, chunk_size=600, chunk_overlap=80)
 
 
-def test_index_replaces_chunks_with_head_and_metadata(fake_table, settings):
+def test_index_replaces_chunks_with_head_and_metadata(fake_table, fake_store, settings):
     asyncio.run(service.index_post(post(), table=fake_table, settings=settings))
 
-    assert fake_table.calls == ["replace"]
-    [(content, vector, metadata)] = fake_table.rows
+    [(content, vector, metadata)] = fake_store.rows
     assert content == "[JPA 연관관계와 N+1 / 2026-12-03]\n" + DEFAULT_CONTENT
     assert len(vector) == 4
     assert metadata == {
@@ -75,10 +74,10 @@ def test_index_replaces_chunks_with_head_and_metadata(fake_table, settings):
     }
 
 
-def test_embedding_failure_keeps_old_chunks(fake_table, settings):
+def test_embedding_failure_keeps_old_chunks(fake_table, fake_store, settings):
     asyncio.run(service.index_post(post(), table=fake_table, settings=settings))
-    fake_table.embeddings = FailingEmbeddings()
-    fake_table.calls.clear()
+    fake_store.embeddings = FailingEmbeddings()
+    fake_store.calls.clear()
 
     with pytest.raises(ServiceError) as caught:
         asyncio.run(
@@ -86,12 +85,12 @@ def test_embedding_failure_keeps_old_chunks(fake_table, settings):
         )
 
     assert caught.value.code is ErrorCode.AI_UNAVAILABLE
-    assert fake_table.calls == []
-    assert bodies(fake_table.rows) == [DEFAULT_CONTENT]
+    assert fake_store.calls == []
+    assert bodies(fake_store.rows) == [DEFAULT_CONTENT]
 
 
-def test_same_post_requests_finish_in_arrival_order(fake_table, settings):
-    fake_table.embeddings = SlowEmbeddings()
+def test_same_post_requests_finish_in_arrival_order(fake_table, fake_store, settings):
+    fake_store.embeddings = SlowEmbeddings()
 
     async def old_edit_then_new_edit() -> None:
         old = asyncio.create_task(
@@ -103,11 +102,11 @@ def test_same_post_requests_finish_in_arrival_order(fake_table, settings):
 
     asyncio.run(old_edit_then_new_edit())
 
-    assert bodies(fake_table.rows) == ["새 수정"]
+    assert bodies(fake_store.rows) == ["새 수정"]
 
 
-def test_delete_waits_for_running_index_of_same_post(fake_table, settings):
-    fake_table.embeddings = SlowEmbeddings()
+def test_delete_waits_for_running_index_of_same_post(fake_table, fake_store, settings):
+    fake_store.embeddings = SlowEmbeddings()
 
     async def index_then_delete() -> None:
         indexing = asyncio.create_task(
@@ -119,7 +118,7 @@ def test_delete_waits_for_running_index_of_same_post(fake_table, settings):
 
     asyncio.run(index_then_delete())
 
-    assert fake_table.rows == []
+    assert fake_store.rows == []
 
 
 def test_keyed_locks_forget_key_after_last_user():

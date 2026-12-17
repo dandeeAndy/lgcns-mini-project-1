@@ -34,12 +34,16 @@ async def embed_texts(embeddings: Embeddings, texts: Sequence[str]) -> list[list
         return await embeddings.aembed_documents(list(texts))
 
 
+async def embed_query(embeddings: Embeddings, text: str) -> list[float]:
+    with embedding_errors():
+        return await embeddings.aembed_query(text)
+
+
 @contextmanager
 def embedding_errors() -> Iterator[None]:
     """감싼 코드에서 나온 openai 예외를 ServiceError로 바꾼다.
 
     OpenAIEmbeddings는 채팅 모델과 달리 openai 예외를 감싸지 않고 그대로 던진다.
-    검색처럼 임베딩을 안에서 부르는 호출도 이것으로 감싼다.
     """
     try:
         yield
