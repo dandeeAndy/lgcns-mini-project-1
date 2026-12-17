@@ -66,7 +66,7 @@
 {"success":true,"data":{"roomId":1,"answer":"12/03 TIL에 ...","sources":[{"postId":42,"title":"JPA 연관관계와 N+1","studyDate":"2026-12-03"}],"toolName":null}}
 ```
 
-`roomId`를 비우면(새 채팅) 질문이 성공할 때 대화방을 새로 만들고 그 번호를 돌려줍니다. 같은 대화방에 이어서 물을 때는 받은 `roomId`를 보냅니다. 남의 방·없는 방이면 AI를 부르지 않고 404 `CHAT_ROOM_NOT_FOUND`입니다. AI 서비스에는 지금처럼 질문 한 개만 보냅니다(앞 대화 내용은 보내지 않음).
+`roomId`를 비우면(새 채팅) 질문이 성공할 때 대화방을 새로 만들고 그 번호를 돌려줍니다. 같은 대화방에 이어서 물을 때는 받은 `roomId`를 보냅니다. 남의 방·없는 방이면 AI를 부르지 않고 404 `CHAT_ROOM_NOT_FOUND`입니다. 이어서 물을 때 Spring은 그 방의 지난 질문·답을 `history`로 함께 보내 AI가 앞 대화를 기억하고 답합니다(아래 내부 API 참고).
 
 `data`에는 `toolName`도 있습니다. 답에 Tool을 썼으면 화면 태그 이름(`내 TIL 목록 조회`, `과목별 TIL 개수`), 안 썼으면 `null`입니다. Spring은 AI 답을 받은 뒤 질문과 답을 그 대화방(`chat_room`)의 `chat_message`에 저장하고, AI 호출이 실패하면 아무것도 저장하지 않습니다(새 채팅이면 대화방도 만들지 않음).
 
@@ -80,7 +80,7 @@
 
 | 메서드 | 경로 | 요청 | 성공 | Spring이 부르는 때 | 타임아웃 |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/internal/chat` | memberId, question | 200 answer, sources, route | `/api/chat` 요청마다 | 30초 |
+| POST | `/internal/chat` | memberId, question, history | 200 answer, sources, route | `/api/chat` 요청마다 | 30초 |
 | POST | `/internal/index` | postId, memberId, title, category, studyDate, content | 204 | TIL 작성·수정 커밋 뒤 | 10초 |
 | DELETE | `/internal/index/{postId}` | 없음 | 204 (없는 글도 204) | TIL 삭제 커밋 뒤 | 10초 |
 | GET | `/health` | 없음, 토큰 불필요 | 200 `{"status":"ok"}` | 기동 확인 | 2초 |
@@ -88,8 +88,19 @@
 ### POST /internal/chat
 
 ```json
-{ "memberId": 7, "question": "내가 N+1 해결법을 뭐라고 정리했지?" }
+{
+  "memberId": 7,
+  "question": "그럼 fetch join이랑 batch size 중 뭐가 나아?",
+  "history": [
+    { "role": "user", "content": "내가 N+1 해결법을 뭐라고 정리했지?" },
+    { "role": "assistant", "content": "12/03 TIL에 Fetch Join과 default_batch_fetch_size를 정리했어요." }
+  ]
+}
 ```
+
+- `history`는 같은 채팅방의 지난 질문·답입니다(오래된 것부터). `role`은 `user`(질문)·`assistant`(튜터 답)이고, 항상 `user`로 시작합니다. 새 채팅이면 빈 배열입니다.
+- Spring은 최근 20줄(질문·답 10번)까지만 보내고, 내용이 모두 합쳐 6,000자를 넘으면 오래된 질문·답부터 뺍니다. 이번 질문(`question`)은 `history`에 넣지 않습니다.
+- AI 서비스는 `history`를 앞 대화로 넣어 답합니다. 앞 대화는 답의 흐름을 잇는 데만 쓰고, 출처(`sources`)는 이번 검색 결과로만 만듭니다.
 
 ```json
 {
