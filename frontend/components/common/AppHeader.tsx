@@ -1,7 +1,7 @@
 'use client';
 
-import Link from 'next/link';
-import styles from './ui.module.css';
+import { Logo, NavItem } from './Navigation';
+import styles from './styles/navigation.module.css';
 
 export interface AppHeaderProps {
   active: 'tils' | 'write' | 'chat';
@@ -18,13 +18,9 @@ const navigation = [
 export function AppHeader({ active, nickname, onLogout }: AppHeaderProps) {
   return <header className={styles.header}>
     <div className={styles.left}>
-      <Link href="/tils" className={styles.logo}>
-        <span className={styles.mark} aria-hidden />TIL 학습 도우미
-      </Link>
+      <Logo href="/tils" />
       <nav aria-label="주 메뉴" className={styles.nav}>
-        {navigation.map(item => <Link key={item.key} href={item.href}
-          className={active === item.key ? styles.active : ''}
-          aria-current={active === item.key ? 'page' : undefined}>{item.label}</Link>)}
+        {navigation.map(item => <NavItem key={item.key} href={item.href} active={active === item.key}>{item.label}</NavItem>)}
       </nav>
     </div>
     {onLogout ? (
