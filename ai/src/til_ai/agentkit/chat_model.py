@@ -7,11 +7,9 @@ from langchain_core.messages import BaseMessage
 from langchain_openai import ChatOpenAI
 
 from til_ai.config import Settings
-from til_ai.errors import ErrorCode, ServiceError
+from til_ai.errors import RATE_LIMITED_MESSAGE, UNAVAILABLE_MESSAGE, ErrorCode, ServiceError
 
 logger = logging.getLogger(__name__)
-
-UNAVAILABLE_MESSAGE = "AI 서비스가 지금 응답할 수 없습니다."
 
 
 def build_chat_model(settings: Settings) -> ChatOpenAI:
@@ -52,9 +50,7 @@ async def stream_answer(
             _log_model_error("OpenAI 크레딧 소진", exc)
             raise ServiceError(ErrorCode.AI_UNAVAILABLE, UNAVAILABLE_MESSAGE) from exc
         _log_model_error("OpenAI 호출 한도 초과", exc)
-        raise ServiceError(
-            ErrorCode.AI_RATE_LIMITED, "OpenAI 호출 한도를 넘었습니다. 잠시 뒤 다시 시도해 주세요."
-        ) from exc
+        raise ServiceError(ErrorCode.AI_RATE_LIMITED, RATE_LIMITED_MESSAGE) from exc
     except ModelError as exc:
         _log_model_error("OpenAI 호출 실패", exc)
         raise ServiceError(ErrorCode.AI_UNAVAILABLE, UNAVAILABLE_MESSAGE) from exc

@@ -6,8 +6,8 @@ from typing import ClassVar, Protocol
 
 from fastapi.sse import ServerSentEvent
 
-from til_ai.api.exception_handlers import UNEXPECTED_ERROR_MESSAGE, ErrorBody
-from til_ai.errors import ErrorCode, ServiceError
+from til_ai.api.exception_handlers import ErrorBody
+from til_ai.errors import UNAVAILABLE_MESSAGE, ErrorCode, ServiceError
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +51,7 @@ def _service_error_event(exc: ServiceError) -> ServerSentEvent:
 
 
 def _unavailable_event() -> ServerSentEvent:
-    return _error_event(ErrorCode.AI_UNAVAILABLE, UNEXPECTED_ERROR_MESSAGE)
+    return _error_event(ErrorCode.AI_UNAVAILABLE, UNAVAILABLE_MESSAGE)
 
 
 def _error_event(code: ErrorCode, message: str) -> ServerSentEvent:
