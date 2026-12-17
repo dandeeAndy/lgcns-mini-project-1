@@ -118,7 +118,7 @@ data: {"roomId":1,"answer":"12/03 TIL에 정리한 해결법은 ...","sources":[
 
 Spring이 지킬 것:
 
-- `done`을 받으면 질문과 `done`의 `answer`·`sources`를 그 대화방의 대화 기록에 저장한 뒤(새 채팅이면 대화방도 이때 만듦) `roomId`를 더한 `done`을 화면에 넘깁니다. 저장에 실패하면 `done` 대신 `error`(`AI_UNAVAILABLE`)를 보냅니다. `progress`는 저장하지 않습니다. AI의 `done`에 `route`(예: `["tool:my_recent_tils"]`)가 있으면 `tool_name`에 화면 태그 이름을 저장하고, 없으면 비워 둡니다.
+- `done`을 받으면 질문과 `done`의 `answer`·`sources`를 그 대화방의 대화 기록에 저장한 뒤(새 채팅이면 대화방도 이때 만듦) `roomId`를 더한 `done`을 화면에 넘깁니다. 저장에 실패하면 `done` 대신 `error`(`AI_UNAVAILABLE`)를 보냅니다. `progress`는 저장하지 않습니다.
 - 브라우저가 `done` 전에 연결을 끊으면 Spring도 AI 서비스와의 연결을 끊고 대화 기록을 저장하지 않습니다. AI 서비스는 연결이 끊기면 OpenAI 호출을 바로 멈춥니다.
 - AI 서비스가 30초 동안 아무것도 보내지 않거나, `done`·`error` 없이 스트림이 끝나면 화면에 `error`(`AI_UNAVAILABLE`)를 보냅니다.
 - `/api/chat`의 전체 시간에는 제한을 두지 않습니다. 서버가 비동기 요청에 기본으로 거는 시간 제한도 이 경로에서는 끕니다.
@@ -169,7 +169,7 @@ Spring이 지킬 것:
 | --- | --- | --- |
 | `progress` | `{"step": "...", "message": "..."}` | 처리 단계가 바뀔 때. `message`는 화면에 그대로 보여 줄 문구입니다 |
 | `delta` | `{"text": "..."}` | 답의 글자 조각. 받은 순서대로 이어 붙이면 답이 됩니다 |
-| `done` | `{"answer": "...", "sources": [...]}` (Tool을 썼으면 `"route": ["tool:..."]`를 더할 수 있음) | 마지막 이벤트. `answer`는 `delta`를 모두 이어 붙인 답입니다 |
+| `done` | `{"answer": "...", "sources": [...]}` | 마지막 이벤트. `answer`는 `delta`를 모두 이어 붙인 답입니다 |
 | `error` | `{"code": "...", "message": "..."}` | 스트림을 연 뒤 실패했을 때. `code`는 `AI_RATE_LIMITED`나 `AI_UNAVAILABLE`이고, 이 이벤트 뒤에 스트림이 닫힙니다 |
 
 ```text
