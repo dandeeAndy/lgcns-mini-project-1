@@ -1,12 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { Logo, NavItem } from "./Navigation";
 import styles from "./appHeader.module.css";
 
 export type AppHeaderProps = {
   nickname: string;
-  active: "tils" | "write" | "chat";
+  /** 'mypage'는 메뉴 탭이 없어서 아무 탭도 강조하지 않는다 */
+  active: "tils" | "write" | "chat" | "mypage";
+  /** @deprecated 로그아웃은 마이페이지로 옮겨서 헤더에서 쓰지 않는다. 부르는 쪽 정리 후 지운다 */
   onLogout?: () => void;
+  /** @deprecated onLogout과 함께 지운다 */
   loggingOut?: boolean;
   error?: string;
   onNewChat?: () => void;
@@ -19,7 +23,9 @@ const navigation = [
   { key: "chat", href: "/chat", label: "학습 튜터" },
 ] as const;
 
-export function AppHeader({ nickname, active, onLogout, loggingOut, error, onNewChat, newChatDisabled }: AppHeaderProps) {
+export function AppHeader({ nickname, active, error, onNewChat, newChatDisabled }: AppHeaderProps) {
+  const label = nickname + " 님";
+  const mypage = active === "mypage";
   return <>
     <header className={styles.header}>
       <Logo href="/tils" />
@@ -35,7 +41,7 @@ export function AppHeader({ nickname, active, onLogout, loggingOut, error, onNew
           } : undefined}
         >{item.label}</NavItem>)}
       </nav>
-      {onLogout || onNewChat ? <details className={styles.account} onBlur={event => {
+      {onNewChat ? <details className={styles.account} onBlur={event => {
         if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
       }} onKeyDown={event => {
         if (event.key === "Escape") {
@@ -43,18 +49,16 @@ export function AppHeader({ nickname, active, onLogout, loggingOut, error, onNew
           event.currentTarget.querySelector("summary")?.focus();
         }
       }}>
-        <summary aria-label={nickname + " 계정 메뉴"}>{nickname}</summary>
+        <summary aria-label={label + " 계정 메뉴"}>{label}</summary>
         <div className={styles.accountMenu}>
-          {onNewChat && <button type="button" disabled={newChatDisabled} onClick={event => {
+          <button type="button" disabled={newChatDisabled} onClick={event => {
             event.currentTarget.closest("details")?.removeAttribute("open");
             onNewChat();
-          }}>새 대화</button>}
-          {onLogout && <button type="button" disabled={loggingOut} onClick={event => {
-            event.currentTarget.closest("details")?.removeAttribute("open");
-            onLogout();
-          }}>로그아웃</button>}
+          }}>새 대화</button>
+          <Link href="/mypage">마이페이지</Link>
         </div>
-      </details> : <span className={styles.account}>{nickname}</span>}
+      </details> : <Link href="/mypage" className={styles.account} aria-current={mypage ? "page" : undefined}
+        title="마이페이지">{label}</Link>}
     </header>
     {error && <p className={styles.alert} role="alert">{error}</p>}
   </>;

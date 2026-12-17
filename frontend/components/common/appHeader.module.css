@@ -21,6 +21,11 @@
 .accountMenu { position: absolute; top: 100%; right: 0; z-index: 2; display: grid; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .accountMenu button { padding: 6px 12px; border: 0; border-radius: 4px; background: var(--surface); color: var(--primary); white-space: nowrap; }
 .accountMenu button:hover { background: var(--active); }
+/* 닉네임 → 마이페이지 링크 */
+a.account { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+a.account:hover, a.account[aria-current] { color: var(--primary); }
+.accountMenu a { padding: 6px 12px; border-radius: 4px; color: var(--primary); font-size: 13px; text-decoration: none; white-space: nowrap; }
+.accountMenu a:hover { background: var(--active); }
 .alert { background: var(--danger-bg); color: var(--danger); padding: 7px 10px; font-size: 13px; }
 
 @media (max-width: 700px) {
