@@ -35,7 +35,7 @@ Claude Code가 이 저장소에서 작업할 때 읽는 파일이다. 팀 규칙
 | --- | --- | --- |
 | BE1 (공통 기반) | 프로젝트 생성, `DataSourceConfig`, 회원가입·로그인 JWT, CORS, 공통 오류 응답, Category, ChatMessage, `/api/members/me`, `/api/categories`, `/api/chat/messages`, `POST /api/chat`(AI 서비스로 중계), AI 클라이언트(질문·색인·색인 삭제 호출) | `config/`, `security/`, `exception/`, `member/`, `category/`, `chat/`, `aiclient/`, `pom.xml`, `application.properties`, `docker-compose.yml` |
 | BE2 (TIL 글) | TilPost 엔티티, 작성·수정·삭제·상세·목록 API, 소유자 검증, 저장·수정·삭제 뒤 AI 클라이언트로 색인 요청, `indexed_at` 관리와 기동 시 재색인 | `til/` (엔티티, Repository, Service, Controller, DTO) |
-| AI | Python AI 서비스: 내부 API(질문, 색인, 색인 삭제), RAG, `@tool` 3개(`search_my_tils(query)`: 내 TIL 내용 검색, `my_recent_tils(days)`: 최근 N일 글 목록, `my_til_count_by_category()`: 과목별 글 개수), 시스템 프롬프트, 평가 질문 | `ai/` 전체(`src/til_ai/`, `tests/`) |
+| AI | Python AI 서비스: 내부 API(질문, 색인, 색인 삭제), RAG, `@tool` 3개(`search_my_tils(query, days)`: 내 TIL 내용 검색(`days`는 선택), `my_recent_tils(days)`: 최근 N일 글 목록, `my_til_count_by_category()`: 과목별 글 개수), 시스템 프롬프트, 평가 질문 | `ai/` 전체(`src/til_ai/`, `tests/`) |
 | FE1 | 로그인·회원가입·챗봇 화면, API 클라이언트, 인증 처리 | `app/login`, `app/signup`, `app/chat`, `components/auth`, `components/chat`, `lib/api` |
 | FE2 | TIL 목록·상세·작성·수정 화면, 공통 컴포넌트 | `app/tils/**`, `components/til`, `components/common` |
 
@@ -133,10 +133,11 @@ npm run lint && npm run build
 - Python 3.12, 의존성은 `uv`로 관리한다. 패키지는 `uv add`로만 추가하고 `pyproject.toml`과 `uv.lock`을 함께 커밋한다.
 - 패키지 의존 방향은 `api → agents·indexing`, `agents → agentkit·retrieval·db`, `indexing → retrieval`이다. `agentkit`·`retrieval`·`db`는 `agents`·`indexing`·`api`를 import하지 않는다. `retrieval`은 PGvector를 쓰고 til_db(`db/`)는 쓰지 않는다. `fastapi`는 `api/`와 앱을 만드는 `main.py`에서만 import한다.
 - 모델 이름과 옵션(temperature, k, 점수 기준)은 `config.py`의 `Settings`와 `.env`로만 바꾼다. `config.py` 밖의 코드에 모델 옵션 값을 직접 쓰지 않는다.
-- 프롬프트는 에이전트 폴더의 `prompt.md`(학습 튜터는 `ai/src/til_ai/agents/tutor/prompt.md`)에만 둔다. 코드에 프롬프트 문자열을 넣지 않는다.
+- 최상위 모듈(`config`, `errors`, `schemas`, `db_calls`)은 하위 패키지(`api`, `agents`, `agentkit`, `indexing`, `retrieval`, `db`)를 import하지 않는다. 하위 패키지는 이 모듈들을 import할 수 있다.
+- 프롬프트는 에이전트 폴더의 `prompt.md`(학습 튜터는 `ai/src/til_ai/agents/tutor/prompt.md`)에만 둔다. 코드에 프롬프트 문자열을 넣지 않는다. 다만 Tool 설명(독스트링)과 Tool이 모델에게 돌려주는 결과 문구는 Tool 스키마의 일부라 그 Tool 모듈에 두고, 여러 Tool이 함께 쓰는 인자 오류 답은 `agentkit/tool_calls.py`에 둔다. 언제 어느 Tool을 부를지는 `prompt.md`에 쓴다.
 - 역할은 "학습 튜터"로 고정한다. 내 TIL에 있는 내용만 근거로 답하고, 근거 글의 제목과 날짜를 밝힌다. 없으면 "TIL에 기록이 없다"고 답한다.
 - AI 서비스는 memberId를 Spring이 보낸 내부 API 요청에서만 읽는다. AI 서비스는 요청마다 memberId를 묶은 Tool 함수를 새로 만들고, LLM이 채우는 Tool 인자에는 memberId를 넣지 않는다.
-- Tool은 `search_my_tils(query)`(내 TIL에서 질문과 관련된 조각 검색), `my_recent_tils(days)`(최근 N일 글의 제목·과목·날짜), `my_til_count_by_category()`(과목별 글 개수) 세 개다. 어느 Tool을 부를지, 검색어를 바꿔 몇 번 다시 찾을지는 모델이 정하고, 반복 상한은 `Settings`에 둔다. `search_my_tils`는 PGvector를 읽고, 나머지 두 Tool은 MariaDB를 SELECT 권한만 있는 계정으로 읽는다.
+- Tool은 `search_my_tils(query, days)`(내 TIL에서 질문과 관련된 조각 검색. `days`를 주면 최근 N일에 공부한 글에서만 찾는다), `my_recent_tils(days)`(최근 N일 글의 제목·과목·날짜), `my_til_count_by_category()`(과목별 글 개수) 세 개다. 어느 Tool을 부를지, 검색어를 바꿔 몇 번 다시 찾을지는 모델이 정하고, 반복 상한은 `Settings`에 둔다. `search_my_tils`는 PGvector를 읽고, 나머지 두 Tool은 MariaDB를 SELECT 권한만 있는 계정으로 읽는다.
 - 벡터 저장소의 `member_id`·`post_id`는 `metadata_columns`로 만든 컬럼에 둔다. 검색은 항상 `member_id`로 거르고, 색인 삭제는 `post_id`로 거른다. 필터 없는 검색 코드는 쓰지 않는다.
 - 응답의 `sources`는 검색된 조각의 `post_id`·`title`·`study_date`로 만든다.
 - 청크 크기·k·점수 기준을 바꾸면 평가 질문으로 Before/After를 적는다.
