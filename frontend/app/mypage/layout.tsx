@@ -1,6 +1,9 @@
-import type { ReactNode } from 'react';
-import { MypageShell } from '../../components/mypage/MypageShell';
+import type { ReactNode } from "react";
+import { redirect } from "next/navigation";
+import { AuthenticatedMypage } from "@/components/mypage/AuthenticatedMypage";
+import { hasActiveSession } from "@/lib/api/server";
 
-export default function Layout({ children }: { children: ReactNode }) {
-  return <MypageShell>{children}</MypageShell>;
+export default async function MypageLayout({ children }: { children: ReactNode }) {
+  if (!(await hasActiveSession())) redirect("/login");
+  return <AuthenticatedMypage>{children}</AuthenticatedMypage>;
 }

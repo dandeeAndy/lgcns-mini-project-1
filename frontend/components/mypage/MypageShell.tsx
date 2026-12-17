@@ -2,7 +2,6 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { AppLayout } from '../common/AppLayout';
-import type { AppHeaderProps } from '../common/AppHeader';
 import { Button } from '../common/Button';
 import { useMypageIntegration } from './MypageProvider';
 import { MypagePreview } from './preview/MypagePreview';
@@ -16,10 +15,6 @@ interface MemberState {
 }
 const MemberContext = createContext<MemberState | null>(null);
 export function useMypageMember() { return useContext(MemberContext); }
-
-// 헤더 메뉴에는 마이페이지 탭이 없어서 어느 탭도 강조하지 않습니다.
-// FE2가 AppHeader의 active에 'mypage'(또는 선택값)를 더하면 이 값을 바꿔 주세요.
-const NO_ACTIVE_TAB = 'mypage' as unknown as AppHeaderProps['active'];
 
 export function MypageShell({ children }: { children: ReactNode }) {
   const integration = useMypageIntegration();
@@ -62,7 +57,7 @@ function MypageLoader({ children }: { children: ReactNode }) {
     </MemberContext.Provider>;
   }
 
-  return <AppLayout active={NO_ACTIVE_TAB} nickname={member ? member.nickname + ' 님' : '연결 대기'}>
+  return <AppLayout active="mypage" nickname={member ? member.nickname : '연결 대기'}>
     {body}
   </AppLayout>;
 }

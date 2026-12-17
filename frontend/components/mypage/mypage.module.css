@@ -21,28 +21,21 @@
   font-weight: 700;
 }
 
-/* 계정 정보 */
+/* 계정 정보: 공용 InfoRow를 라벨·값이 붙어 보이게 정렬 */
 .account {
   display: grid;
-  gap: 12px;
-  margin: 0 0 28px;
+  gap: 4px;
+  margin: 0 0 24px;
 }
 
-.account div {
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
-  align-items: baseline;
+.account > dl {
+  justify-content: flex-start;
 }
 
 .account dt {
-  color: var(--mute);
+  flex: 0 0 60px;
   font-size: 13px;
   font-weight: 600;
-}
-
-.account dd {
-  margin: 0;
-  overflow-wrap: anywhere;
 }
 
 /* 닉네임 */
@@ -52,59 +45,21 @@
   gap: 8px;
 }
 
-.field {
+.nicknameField {
   flex: 1;
   min-width: 0;
 }
 
-.field label {
-  display: block;
-  margin-bottom: 8px;
-  font-weight: 700;
-}
-
-.field input {
-  display: block;
-  width: 100%;
-  height: 38px;
-  padding: 0 12px;
-  border: 1px solid #d9dde9;
-  border-radius: 9px;
-  background: white;
-  color: #18203a;
-  font: inherit;
-}
-
-.field input:focus {
-  border-color: var(--primary);
-  outline: 0;
-}
-
-.field input[aria-invalid='true'] {
-  border-color: #e5483f;
-}
-
-.hint,
-.error {
-  min-height: 18px;
-  margin: 6px 0 0;
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.hint {
+/* 오류가 없을 때 FormField의 문구 자리를 안내 문구(회색)로 쓴다 */
+.hintOnly > span {
   color: var(--mute);
-}
-
-.error {
-  color: #b3332c;
 }
 
 /* 라벨 높이만큼 내려서 입력칸과 나란히 */
 .save {
   min-width: 56px;
   height: 38px;
-  margin-top: 27px;
+  margin-top: 25px;
 }
 
 .actions {
@@ -141,17 +96,6 @@
   transform: translateX(-50%);
   z-index: 10;
   pointer-events: none;
-}
-
-.toast {
-  margin: 0;
-  padding: 10px 16px;
-  border-radius: 9px;
-  background: #e6f4ea;
-  color: #1e6b3a;
-  font-size: 13px;
-  box-shadow: 0 6px 18px rgba(24, 32, 58, .12);
-  white-space: nowrap;
 }
 
 @media (max-width: 640px) {
