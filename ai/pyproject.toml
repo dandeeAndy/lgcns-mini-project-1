@@ -5,6 +5,7 @@ description = "TIL 학습 도우미 AI 서비스 (FastAPI)"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "aiomysql>=0.3.2",
     "fastapi>=0.168.1",
     "langchain-openai>=1.8.10",
     "langchain-postgres>=0.0.19",
@@ -12,7 +13,6 @@ dependencies = [
     "openai>=3.70.0",
     "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",
-    "pymysql>=1.2.4",
     "sqlalchemy>=2.1.10",
     "uvicorn[standard]>=0.57.0",
 ]
