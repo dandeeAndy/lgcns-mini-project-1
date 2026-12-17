@@ -36,7 +36,7 @@ public class Member {
     private String password; // BCrypt 해시값(60자). 원래 비밀번호(8~20자)는 저장하지 않는다
 
     @Column(name = "nickname", nullable = false, length = 20)
-    private String nickname; // 입력 규칙 2~12자 (칸 길이는 여유 있게 20 유지)
+    private String nickname; // 입력 규칙 2~20자 (앞뒤 공백 뺀 길이)
 
     @Enumerated(EnumType.STRING) // 숫자(0,1)가 아니라 "ROLE_USER" 글자로 저장
     @Column(name = "role", nullable = false, length = 20)

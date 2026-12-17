@@ -78,8 +78,8 @@ class DuplicateCheckApiIntegrationTest {
         check("email", "{\"email\":\"not-email\"}").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.data.errors.email").value("이메일 형식이 아닙니다."));
         check("nickname", "{\"nickname\":\" 가 \"}").andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.data.errors.nickname").value("닉네임은 앞뒤 공백을 빼고 2자 이상 12자 이하로 입력하세요."));
-        check("nickname", "{\"nickname\":\"" + "가".repeat(13) + "\"}").andExpect(status().isBadRequest());
+                .andExpect(jsonPath("$.data.errors.nickname").value("닉네임은 앞뒤 공백을 빼고 2자 이상 20자 이하로 입력하세요."));
+        check("nickname", "{\"nickname\":\"" + "가".repeat(21) + "\"}").andExpect(status().isBadRequest());
     }
 
     @Test
