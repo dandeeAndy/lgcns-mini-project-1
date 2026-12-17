@@ -4,7 +4,7 @@ type Context = { params: Promise<{ path: string[] }> };
 
 export async function GET(request: Request, context: Context) {
   const path = (await context.params).path.join("/");
-  if (path === "chat/messages" || path === "members/me") {
+  if (["chat/messages", "chat/rooms", "members/me", "categories", "tils"].includes(path) || /^tils\/[1-9]\d*$/.test(path)) {
     return forward(request, "/api/" + path, true);
   }
   return apiFailure(404, "요청한 API가 없어요.");
@@ -12,11 +12,30 @@ export async function GET(request: Request, context: Context) {
 
 export async function POST(request: Request, context: Context) {
   const path = (await context.params).path.join("/");
-  if (path === "auth/login" || path === "auth/signup") {
+  if (["auth/login", "auth/signup", "auth/find-id", "auth/password-reset/request", "auth/password-reset/confirm"].includes(path)) {
     return forward(request, "/api/" + path, false);
   }
   if (path === "auth/logout") return endSession(request);
   if (path === "chat") return forward(request, "/api/chat", true);
+  if (path === "tils") return forward(request, "/api/tils", true);
+  return apiFailure(404, "요청한 API가 없어요.");
+}
+
+export async function PATCH(request: Request, context: Context) {
+  const path = (await context.params).path.join("/");
+  if (path === "members/me/nickname") return forward(request, "/api/" + path, true);
+  return apiFailure(404, "요청한 API가 없어요.");
+}
+
+export async function PUT(request: Request, context: Context) {
+  const path = (await context.params).path.join("/");
+  if (/^tils\/[1-9]\d*$/.test(path)) return forward(request, "/api/" + path, true);
+  return apiFailure(404, "요청한 API가 없어요.");
+}
+
+export async function DELETE(request: Request, context: Context) {
+  const path = (await context.params).path.join("/");
+  if (/^tils\/[1-9]\d*$/.test(path)) return forward(request, "/api/" + path, true);
   return apiFailure(404, "요청한 API가 없어요.");
 }
 

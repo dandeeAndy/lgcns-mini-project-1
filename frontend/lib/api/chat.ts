@@ -12,6 +12,8 @@ export type Message = {
 
 type RawMessage = Omit<Message, "sources"> & { sources?: Source[] | string | null };
 type History = { content: RawMessage[]; number?: number; last?: boolean; totalPages?: number };
+export type ChatRoom = { id: number; title: string; lastMessageAt: string };
+type RoomPage = { content: ChatRoom[]; last?: boolean; totalPages?: number };
 
 function sourcesOf(value: RawMessage["sources"]): Source[] {
   let sources: unknown = value;
@@ -28,9 +30,16 @@ function sourcesOf(value: RawMessage["sources"]): Source[] {
   });
 }
 
-export async function getMessages(page: number, signal?: AbortSignal) {
+export async function getRooms(page: number, signal?: AbortSignal) {
+  const result = await request<RoomPage>("chat/rooms?page=" + page + "&size=20", { signal });
+  if (!Array.isArray(result?.content)) throw new ApiError(502, "대화방 목록 응답을 읽지 못했어요.");
+  const rooms = result.content.filter(room => Number.isSafeInteger(room.id) && room.id > 0 && typeof room.title === "string");
+  return { rooms, older: typeof result.last === "boolean" ? !result.last : (result.totalPages ?? 0) > page + 1 };
+}
+
+export async function getMessages(roomId: number, page: number, signal?: AbortSignal) {
   const result = await request<History | RawMessage[]>(
-    "chat/messages?page=" + page + "&size=20&sort=createdAt,desc&sort=id,desc", { signal },
+    "chat/messages?roomId=" + roomId + "&page=" + page + "&size=50", { signal },
   );
   const records = Array.isArray(result) ? result : result?.content;
   if (!Array.isArray(records)) throw new ApiError(502, "대화 기록 응답을 읽지 못했어요.");
@@ -42,11 +51,15 @@ export async function getMessages(page: number, signal?: AbortSignal) {
 }
 
 export type ChatProgress = { step: string; message: string };
-export type ChatDone = { answer: string; sources: Source[] };
+export type ChatDone = { roomId: number; answer: string; sources: Source[]; toolName?: string | null };
 
 export async function askQuestion(
   question: string,
-  onProgress: (progress: ChatProgress) => void,
+  roomId: number | null,
+  events: {
+    onProgress: (progress: ChatProgress) => void;
+    onDelta: (answer: string) => void;
+  },
   signal?: AbortSignal,
 ): Promise<ChatDone> {
   let response: Response;
@@ -54,7 +67,7 @@ export async function askQuestion(
     response = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify(roomId === null ? { question } : { question, roomId }),
       cache: "no-store",
       signal,
     });
@@ -100,15 +113,22 @@ export async function askQuestion(
     const value = payload as Record<string, unknown>;
     if (event === "progress" && !terminal) {
       if (typeof value.step !== "string" || typeof value.message !== "string") throw new ApiError(502, "진행 상태를 읽지 못했어요.");
-      onProgress({ step: value.step, message: value.message });
+      events.onProgress({ step: value.step, message: value.message });
     }
     if (event === "delta" && !terminal) {
       if (typeof value.text !== "string") throw new ApiError(502, "답변을 읽지 못했어요.");
       answer += value.text;
+      events.onDelta(answer);
     }
     if (event === "done" && !terminal) {
       if (typeof value.answer !== "string") throw new ApiError(502, "튜터 답변을 읽지 못했어요.");
-      done = { answer: value.answer || answer, sources: sourcesOf(value.sources as Source[] | string | null) };
+      if (!Number.isSafeInteger(value.roomId) || (value.roomId as number) < 1) throw new ApiError(502, "대화방 번호를 읽지 못했어요.");
+      done = {
+        roomId: value.roomId as number,
+        answer: value.answer || answer,
+        sources: sourcesOf(value.sources as Source[] | string | null),
+        toolName: typeof value.toolName === "string" ? value.toolName : null,
+      };
       terminal = true;
     }
     if (event === "error" && !terminal) {

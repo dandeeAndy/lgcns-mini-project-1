@@ -16,7 +16,7 @@ export class ApiError extends Error {
 
 export async function request<T>(
   path: string,
-  options: { method?: "GET" | "POST"; body?: object; signal?: AbortSignal } = {},
+  options: { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: object; signal?: AbortSignal } = {},
 ): Promise<T> {
   const { method = "GET", body, signal } = options;
   let response;

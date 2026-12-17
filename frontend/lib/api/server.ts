@@ -45,7 +45,7 @@ export async function forward(request: Request, path: string, authenticated: boo
   if (token) headers.set("Authorization", "Bearer " + token);
 
   let body: string | undefined;
-  if (method === "POST") {
+  if (method === "POST" || method === "PUT" || method === "PATCH") {
     if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
       return apiFailure(415, "JSON 요청이 필요해요.");
     }
@@ -53,7 +53,7 @@ export async function forward(request: Request, path: string, authenticated: boo
     headers.set("Content-Type", "application/json");
   }
 
-  const query = path === "/api/chat/messages" ? new URL(request.url).search : "";
+  const query = method === "GET" ? new URL(request.url).search : "";
   let upstream: Response;
   try {
     if (path === "/api/chat") headers.set("Accept", "text/event-stream");
