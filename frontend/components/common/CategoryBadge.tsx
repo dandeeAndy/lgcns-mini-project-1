@@ -1,4 +1,4 @@
-import styles from './ui.module.css';
+import styles from './styles/basic.module.css';
 
 export function CategoryBadge({ name, compact = false }: { name: string; compact?: boolean }) {
   const color = ['AI', 'Spring', 'DB', 'Frontend', 'Java'].includes(name) ? name : 'Java';

@@ -7,8 +7,8 @@ import { Button } from '../../common/Button';
 import { TilCard } from './TilCard';
 import { TilFilterBar } from './TilFilterBar';
 import { TilPagination } from './TilPagination';
-import ui from '../../common/ui.module.css';
-import styles from '../til.module.css';
+import basic from '../../common/styles/basic.module.css';
+import styles from '../../common/styles/til.module.css';
 import { useTilIntegration } from '../TilProvider';
 import { errorMessage, type Category, type TilPage } from '../types';
 
@@ -57,7 +57,7 @@ function TilListContent() {
     return () => { current=false; };
   },[integration,category,query,page,retry]);
   return <div className={styles.listPage}>
-    <div className={styles.heading}><div><h1>내 TIL</h1><span>총 {data?.totalElements ?? 0}개</span></div><Link className={`${ui.button} ${ui.primary}`} href="/tils/new">+ 새 TIL 쓰기</Link></div>
+    <div className={styles.heading}><div><h1>내 TIL</h1><span>총 {data?.totalElements ?? 0}개</span></div><Link className={`${basic.button} ${basic.primary}`} href="/tils/new">+ 새 TIL 쓰기</Link></div>
     <TilFilterBar categories={categories} category={category} search={search}
       onCategoryChange={next => update({category:next,page:'1'})}
       onSearchChange={next => {searchEdited.current=true;setSearch(next);}} />

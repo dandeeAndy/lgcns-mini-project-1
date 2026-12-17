@@ -2,7 +2,15 @@ import Link from "next/link";
 import { Brand } from "./Brand";
 import styles from "./appHeader.module.css";
 
+<<<<<<< HEAD
 export type AppHeaderProps = {
+=======
+import { Logo, NavItem } from './Navigation';
+import styles from './styles/navigation.module.css';
+
+export interface AppHeaderProps {
+  active: 'tils' | 'write' | 'chat';
+>>>>>>> 41875b691e844d498fd64dd8468f992d9f794491
   nickname: string;
   active: "tils" | "write" | "chat";
   onLogout?: () => void;
@@ -12,6 +20,7 @@ export type AppHeaderProps = {
   newChatDisabled?: boolean;
 };
 
+<<<<<<< HEAD
 export function AppHeader({ nickname, active, onLogout, loggingOut, error, onNewChat, newChatDisabled }: AppHeaderProps) {
   return <>
     <header className={styles.header}>
@@ -25,6 +34,20 @@ export function AppHeader({ nickname, active, onLogout, loggingOut, error, onNew
             event.preventDefault();
             if (!newChatDisabled) onNewChat();
           })}>학습 튜터</Link>
+=======
+const navigation = [
+  { key: 'tils', href: '/tils', label: '내 TIL' },
+  { key: 'write', href: '/tils/new', label: '새 TIL 쓰기' },
+  { key: 'chat', href: '/chat', label: '학습 튜터' },
+] as const;
+
+export function AppHeader({ active, nickname, onLogout }: AppHeaderProps) {
+  return <header className={styles.header}>
+    <div className={styles.left}>
+      <Logo href="/tils" />
+      <nav aria-label="주 메뉴" className={styles.nav}>
+        {navigation.map(item => <NavItem key={item.key} href={item.href} active={active === item.key}>{item.label}</NavItem>)}
+>>>>>>> 41875b691e844d498fd64dd8468f992d9f794491
       </nav>
       {onLogout ? <details className={styles.account} onBlur={event => {
         if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;

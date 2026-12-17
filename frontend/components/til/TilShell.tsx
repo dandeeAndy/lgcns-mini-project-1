@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { AppLayout } from '../common/AppLayout';
 import { useTilIntegration } from './TilProvider';
-import styles from './til.module.css';
+import styles from '../common/styles/til.module.css';
 
 import { TilPreview } from './preview/TilPreview';
 

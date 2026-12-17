@@ -23,7 +23,7 @@
   gap: 20px;
   min-height: 56px;
   padding: 11px 20px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--line, #e3e6f0);
   background: white;
 }
 
@@ -37,7 +37,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--primary);
+  color: var(--primary, #2f3f86);
   font-family: Outfit,'Noto Sans KR',sans-serif;
   font-size: 15px;
   font-weight: 700;
@@ -49,7 +49,7 @@
   width: 18px;
   height: 18px;
   border-radius: 5px;
-  background: var(--primary);
+  background: var(--primary, #2f3f86);
   box-shadow: inset -6px -6px #e5483f;
   flex-shrink: 0;
 }
@@ -60,18 +60,18 @@
   gap: 4px;
 }
 
-.nav a {
+.navItem {
   padding: 6px 10px;
   border-radius: 8px;
-  color: var(--mute);
+  color: var(--mute, #667092);
   font-weight: 600;
   line-height: 21px;
   text-decoration: none;
   white-space: nowrap;
 }
 
-.nav a.active {
-  color: var(--primary);
+.navItem.active {
+  color: var(--primary, #2f3f86);
   background: #eef0fa;
 }
 
@@ -80,7 +80,7 @@
   position: relative;
   font-size: 13px;
   line-height: 20px;
-  color: var(--mute);
+  color: var(--mute, #667092);
   white-space: nowrap;
 }
 
@@ -101,18 +101,18 @@
   right: 0;
   top: calc(100% + 6px);
   z-index: 5;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line, #e3e6f0);
   border-radius: 8px;
   padding: 8px 16px;
   font: inherit;
-  color: var(--primary);
+  color: var(--primary, #2f3f86);
   background: white;
   cursor: pointer;
 }
 
 .account summary:hover,
 .account[open] summary {
-  color: var(--primary);
+  color: var(--primary, #2f3f86);
 }
 
 .account button:hover {
@@ -127,162 +127,34 @@
 .surface {
   min-height: 490px;
   padding: 16px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line, #e3e6f0);
   border-radius: 10px;
   background: white;
 }
 
-/* 공통 버튼 */
-.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 36px;
-  padding: 0 15px;
-  border: 1px solid #d9dde9;
-  border-radius: 9px;
+/* 페이지 버튼 */
+
+.pageButton {
+  min-width: 30px;
+  height: 30px;
+  border: 1px solid #e3e6f0;
+  border-radius: 8px;
   background: white;
   color: #18203a;
   font: inherit;
-  font-weight: 600;
-  text-decoration: none;
+  font-size: 13px;
   cursor: pointer;
 }
 
-.primary {
+.pageButton[aria-current='page'] {
   background: #2f3f86;
+  color: white;
   border-color: #2f3f86;
-  color: white;
 }
 
-.danger {
-  background: #e5483f;
-  border-color: #e5483f;
-  color: white;
-}
-
-.dangerOutline {
-  color: #e5483f;
-  border-color: #f2aaa5;
-}
-
-.button:disabled {
+.pageButton:disabled {
   opacity: .55;
   cursor: default;
-}
-
-/* 과목 배지 */
-.badge {
-  display: inline-flex;
-  align-items: center;
-  height: 20px;
-  padding: 0 8px;
-  border-radius: 6px;
-  background: #edf0f4;
-  color: #566080;
-  font-size: 11px;
-  line-height: 15px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.badge[data-compact='true'] {
-  height: 15px;
-}
-
-.badge[data-category='AI'] {
-  background: #fff1d6;
-  color: #8f5400;
-}
-
-.badge[data-category='Spring'] {
-  background: #e3f3e6;
-  color: #22703d;
-}
-
-.badge[data-category='DB'] {
-  background: #e6eefc;
-  color: #2b5aa6;
-}
-
-.badge[data-category='Frontend'] {
-  background: #f3e8fb;
-  color: #7b3aa6;
-}
-
-/* 확인 대화상자 */
-.dialog {
-  width: 340px;
-  max-width: calc(100vw - 32px);
-  margin: auto;
-  padding: 20px;
-  border: 0;
-  border-radius: 14px;
-  color: #18203a;
-  background: white;
-  font-family: Inter,'Noto Sans KR',sans-serif;
-}
-
-.dialog::backdrop {
-  background: rgb(24 32 58 / 40%);
-}
-
-.dialog h2 {
-  margin: 0 0 6px;
-  font-size: 16px;
-}
-
-.dialogBody {
-  font-size: 13px;
-  line-height: 1.5;
-  color: #566080;
-}
-
-.dialogActions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 14px;
-}
-
-/* 마크다운 본문 */
-.markdown {
-  line-height: 1.5;
-  color: #18203a;
-  font-size: 14px;
-  overflow-wrap: anywhere;
-}
-
-.markdown h2,
-.markdown h3 {
-  margin: 16px 0 4px;
-  font-size: 16px;
-}
-
-.markdown p {
-  margin: 4px 0 6px;
-}
-
-.markdown pre {
-  background: #18203a;
-  color: #eef0fa;
-  border-radius: 9px;
-  padding: 10px 12px;
-  overflow-x: auto;
-}
-
-.markdown code {
-  font-family: 'Roboto Mono',Consolas,monospace;
-  font-size: 12.3px;
-}
-
-.markdown ul,
-.markdown ol {
-  padding-left: 22px;
-}
-
-.markdown img {
-  max-width: 100%;
 }
 
 /* 키보드 접근성 */

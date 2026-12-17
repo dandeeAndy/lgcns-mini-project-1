@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, type ReactNode } from 'react';
-import styles from './ui.module.css';
+import styles from './styles/til.module.css';
 import { Button } from './Button';
 
 export function ConfirmDialog({ open, title, children, confirmLabel, pending = false, onCancel, onConfirm }: {
