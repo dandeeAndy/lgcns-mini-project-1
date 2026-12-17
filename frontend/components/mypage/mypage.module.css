@@ -1,0 +1,166 @@
+/* 마이페이지 (피그마 V1 · 마이페이지 01~03) */
+.page {
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.page h1 {
+  margin: 4px 0 12px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+/* 공통 레이아웃의 흰 상자(surface) 안에 그리므로 카드 테두리는 한 번 더 두르지 않는다 */
+.card {
+  padding: 4px 4px 0;
+}
+
+.card h2 {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* 계정 정보 */
+.account {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 28px;
+}
+
+.account div {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: baseline;
+}
+
+.account dt {
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.account dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 닉네임 */
+.nicknameRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.field {
+  flex: 1;
+  min-width: 0;
+}
+
+.field label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+
+.field input {
+  display: block;
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid #d9dde9;
+  border-radius: 9px;
+  background: white;
+  color: #18203a;
+  font: inherit;
+}
+
+.field input:focus {
+  border-color: var(--primary);
+  outline: 0;
+}
+
+.field input[aria-invalid='true'] {
+  border-color: #e5483f;
+}
+
+.hint,
+.error {
+  min-height: 18px;
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.hint {
+  color: var(--mute);
+}
+
+.error {
+  color: #b3332c;
+}
+
+/* 라벨 높이만큼 내려서 입력칸과 나란히 */
+.save {
+  min-width: 56px;
+  height: 38px;
+  margin-top: 27px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+
+/* 불러오는 중·오류 */
+.state {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 60px 0;
+  color: var(--mute);
+  text-align: center;
+}
+
+.state h1 {
+  margin: 0;
+  color: #18203a;
+  font-size: 18px;
+}
+
+.state p {
+  margin: 0;
+}
+
+/* 저장 완료 토스트: 화면 아래 가운데에 떠 있어 본문이 움직이지 않는다 */
+.toastRegion {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 10;
+  pointer-events: none;
+}
+
+.toast {
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 9px;
+  background: #e6f4ea;
+  color: #1e6b3a;
+  font-size: 13px;
+  box-shadow: 0 6px 18px rgba(24, 32, 58, .12);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .nicknameRow {
+    flex-wrap: wrap;
+  }
+
+  .save {
+    margin-top: 0;
+    width: 100%;
+  }
+}
