@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "re
 import { Brand } from "@/components/common/Brand";
 import { getMember, logout } from "@/lib/api/auth";
 import { ApiError, errorText } from "@/lib/api/client";
-import { askQuestion, getMessages, isSourceDeleted, type Message } from "@/lib/api/chat";
+import { askQuestion, getMessages, isSourceDeleted, type ChatProgress, type Message } from "@/lib/api/chat";
 import { ChatMessage } from "./ChatMessage";
 import styles from "./chat.module.css";
 
@@ -18,7 +18,7 @@ const examples = [
 ];
 const limit = 500;
 
-type UnansweredTurn = { question: string; error?: string };
+type UnansweredTurn = { question: string; progress: ChatProgress[]; error?: string };
 type MemberState = { status: "checking" } | { status: "ready"; nickname: string } | { status: "error"; message: string };
 
 export function ChatScreen() {
@@ -28,6 +28,8 @@ export function ChatScreen() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [unanswered, setUnanswered] = useState<UnansweredTurn | null>(null);
+  const [turnProgress, setTurnProgress] = useState<Record<string, ChatProgress[]>>({});
+  const [historyOpen, setHistoryOpen] = useState(true);
   const [history, setHistory] = useState<"loading" | "ready" | "error">("loading");
   const [historyError, setHistoryError] = useState("");
   const [logoutError, setLogoutError] = useState("");
@@ -43,6 +45,7 @@ export function ChatScreen() {
   const loadingPage = useRef(false);
   const keepScroll = useRef<{ height: number; top: number } | null>(null);
   const nextMessageId = useRef(0);
+  const activeQuestion = useRef<AbortController | null>(null);
   const authenticated = member.status === "ready";
 
   useEffect(() => {
@@ -87,6 +90,8 @@ export function ChatScreen() {
       });
     return () => controller.abort();
   }, [authenticated, reload, router]);
+
+  useEffect(() => () => activeQuestion.current?.abort(), []);
 
   useEffect(() => {
     const ids = new Set(messages.flatMap(message => message.sources.filter(source => !source.deleted).map(source => source.postId)));
@@ -136,14 +141,23 @@ export function ChatScreen() {
   async function sendQuestion(question: string) {
     if (!question || question.length > limit || saving.current || !authenticated || history === "loading") return;
     saving.current = true;
-    setUnanswered({ question });
+    const controller = new AbortController();
+    activeQuestion.current = controller;
+    const steps: ChatProgress[] = [];
+    setUnanswered({ question, progress: [] });
     try {
-      const response = await askQuestion(question);
+      const response = await askQuestion(question, progress => {
+        steps.push(progress);
+        setUnanswered(current => current?.question === question
+          ? { ...current, progress: [...current.progress, progress] } : current);
+      }, controller.signal);
       const id = ++nextMessageId.current;
+      const assistantId = "assistant-" + id;
+      if (steps.length) setTurnProgress(previous => ({ ...previous, [assistantId]: steps }));
       setMessages(current => [
         ...current,
         { id: "user-" + id, role: "USER", content: question, sources: [] },
-        { id: "assistant-" + id, role: "ASSISTANT", content: response.answer, sources: response.sources, toolName: response.toolName },
+        { id: assistantId, role: "ASSISTANT", content: response.answer, sources: response.sources },
       ]);
       setUnanswered(null);
     } catch (error) {
@@ -153,11 +167,15 @@ export function ChatScreen() {
       }
       setUnanswered({
         question,
+        progress: [],
         error: error instanceof ApiError && error.status === 429
           ? "질문이 몰려 잠시 후 다시 시도해 주세요."
-          : "튜터가 지금 답할 수 없어요. 잠시 후 다시 시도해 주세요.",
+          : error instanceof ApiError && error.status === 503
+            ? error.message
+            : "튜터가 지금 답할 수 없어요. 잠시 후 다시 시도해 주세요.",
       });
     } finally {
+      activeQuestion.current = null;
       saving.current = false;
     }
   }
@@ -197,7 +215,24 @@ export function ChatScreen() {
           <button type="button" onClick={signOut}>로그아웃</button>
         </div>
       </header>
-      <main className={styles.main}>
+      <main className={historyOpen ? styles.main : styles.mainCollapsed}>
+        <aside className={styles.historySidebar} aria-label="지난 대화 목록">
+          <div className={styles.historyHeading}>
+            {historyOpen && <h2>지난 대화</h2>}
+            <button type="button" aria-label={historyOpen ? "지난 대화 접기" : "지난 대화 펼치기"}
+              aria-expanded={historyOpen} aria-controls="history-list"
+              onClick={() => setHistoryOpen(open => !open)}>{historyOpen ? "접기" : "열기"}</button>
+          </div>
+          <div id="history-list" className={styles.historyList} hidden={!historyOpen}>
+            {messages.filter(message => message.role === "USER").length === 0
+              ? <p>지난 대화가 없어요.</p>
+              : messages.filter(message => message.role === "USER").map(message => (
+                <button key={message.id} type="button" onClick={() => {
+                  document.getElementById("message-" + message.id)?.scrollIntoView({ block: "center", behavior: "smooth" });
+                }}>{message.content}</button>
+              ))}
+          </div>
+        </aside>
         <section className={styles.conversation} aria-labelledby="chat-title">
           <h1 className={styles.srOnly} id="chat-title">학습 튜터</h1>
           <div className={styles.transcript} ref={viewport} role="log" aria-label="대화 목록" tabIndex={0}>
@@ -239,20 +274,26 @@ export function ChatScreen() {
                 </div>
               )}
               <ol className={styles.messages}>
-                {messages.map(message => <ChatMessage key={message.id} message={message} deleted={deleted} />)}
+                {messages.map(message => <ChatMessage key={message.id} message={message} deleted={deleted}
+                  progress={turnProgress[String(message.id)]} />)}
                 {unanswered && (
                   <>
                     <li className={styles.userMessage}><span className={styles.srOnly}>나</span><p className={styles.question}>{unanswered.question}</p></li>
                     <li className={styles.assistantMessage}>
+                      {unanswered.progress.length > 0 && (
+                        <div className={styles.progress} role="status" aria-live="polite">
+                          {unanswered.progress.map((item, index) => <p key={index}>{item.message}</p>)}
+                        </div>
+                      )}
                       {unanswered.error ? (
                         <div className={styles.replyError}>
                           <p role="alert">{unanswered.error}</p>
                           <button type="button" className={styles.quietButton} disabled={composerDisabled}
                             onClick={() => void sendQuestion(unanswered.question)}>다시 보내기</button>
                         </div>
-                      ) : (
+                      ) : unanswered.progress.length === 0 ? (
                         <p className={styles.waiting} role="status"><span className={styles.dots} aria-hidden="true"><i /><i /><i /></span>내 TIL에서 찾는 중…</p>
-                      )}
+                      ) : null}
                     </li>
                   </>
                 )}

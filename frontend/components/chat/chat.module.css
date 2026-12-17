@@ -5,14 +5,25 @@
 .nav a[aria-current], .nav a:hover { color: var(--primary); background: var(--active); }
 .account { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
 .account button { border: 0; background: transparent; color: var(--primary); min-height: 33px; padding: 4px 0; white-space: nowrap; }
-.main { width: min(100%, 1160px); flex: 1; align-self: center; display: grid; grid-template-columns: minmax(0, 1fr) minmax(190px, 250px); }
+.main, .mainCollapsed { width: min(100%, 1160px); flex: 1; align-self: center; display: grid; grid-template-columns: 222px minmax(0, 1fr) minmax(190px, 250px); }
+.mainCollapsed { grid-template-columns: 60px minmax(0, 1fr) minmax(190px, 250px); }
+.historySidebar { min-width: 0; border-inline-end: 1px solid var(--line); background: var(--surface); padding: 14px 10px; }
+.historyHeading { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.historyHeading h2 { font-size: .9rem; }
+.historyHeading button { border: 0; background: var(--active); color: var(--primary); border-radius: 6px; padding: 6px; font-size: .75rem; }
+.historyList { display: grid; align-content: start; gap: 7px; margin-top: 14px; max-height: calc(100dvh - 110px); overflow-y: auto; }
+.historyList[hidden] { display: none; }
+.historyList button { width: 100%; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--text); text-align: start; padding: 8px; font-size: .8rem; overflow-wrap: anywhere; }
+.historyList button:hover { background: var(--active); }
+.historyList p { font-size: .8rem; color: var(--muted); }
 .conversation { min-width: 0; min-height: 0; height: calc(100dvh - 56px); display: grid; grid-template-rows: minmax(0, 1fr) auto; }
 .transcript { display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; min-width: 0; min-height: 0; padding: 22px clamp(12px, 3vw, 26px); }
 .thread { flex: none; margin-block-start: auto; }
 .messages { display: flex; flex-direction: column; gap: 11px; padding: 0; margin: 0; list-style: none; }
 .userMessage, .assistantMessage { min-width: 0; width: fit-content; padding: 10px 14px; font-size: .925rem; overflow-wrap: anywhere; }
 .userMessage { max-width: 84%; align-self: end; background: var(--primary); color: white; border-radius: 15px 15px 4px 15px; }
-.assistantMessage { max-width: 86%; align-self: start; background: var(--surface); border: 1px solid var(--line); border-radius: 15px 15px 15px 4px; }
+.assistantTurn { min-width: 0; max-width: 86%; align-self: start; }
+.assistantMessage { max-width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 15px 15px 15px 4px; }
 .question { white-space: pre-wrap; }
 .markdown > * { margin-block: 0 8px; }
 .markdown > :last-child { margin-bottom: 0; }
@@ -42,6 +53,10 @@
 .send:disabled { background: var(--active); color: var(--muted); }
 .send:hover:not(:disabled) { background: var(--primary-hover); }
 .waiting { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: .825rem; }
+.progress { display: grid; gap: 5px; color: var(--muted); font-size: .825rem; }
+.progressDetails { margin: 0 0 3px; padding: 0; color: var(--muted); font-size: .825rem; }
+.progressDetails summary { width: fit-content; cursor: pointer; color: var(--primary); }
+.progressDetails .progress { padding-top: 7px; }
 .replyError { display: grid; justify-items: start; gap: 8px; color: var(--danger); }
 .dots { display: flex; gap: 3px; }
 .dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: pulse 1.2s infinite ease-in-out; }
@@ -62,9 +77,11 @@
 @media (max-width: 700px) {
   .header { padding-inline: 14px; column-gap: 12px; }
   .nav { order: 3; flex-basis: 100%; }
-  .main { grid-template-columns: minmax(0, 1fr); }
+  .main, .mainCollapsed { grid-template-columns: minmax(0, 1fr); }
+  .historySidebar { border-inline-end: 0; border-bottom: 1px solid var(--line); }
+  .historyList { max-height: 150px; }
   .conversation { height: max(360px, calc(100dvh - 110px)); }
-  .assistantMessage, .userMessage { max-width: 94%; }
+  .assistantTurn, .userMessage { max-width: 94%; }
   .suggestions { border-inline-start: 0; border-top: 1px solid var(--line); padding: 14px; }
   .suggestions ul { grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); }
 }

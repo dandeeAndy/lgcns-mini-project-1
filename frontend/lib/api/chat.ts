@@ -41,12 +41,102 @@ export async function getMessages(page: number, signal?: AbortSignal) {
   return { messages, older };
 }
 
-export async function askQuestion(question: string) {
-  const result = await request<{ answer: string; sources?: Source[]; toolName?: string | null }>(
-    "chat", { method: "POST", body: { question } },
-  );
-  if (typeof result?.answer !== "string") throw new ApiError(502, "튜터 답변을 읽지 못했어요.");
-  return { ...result, sources: sourcesOf(result.sources) };
+export type ChatProgress = { step: string; message: string };
+export type ChatDone = { answer: string; sources: Source[] };
+
+export async function askQuestion(
+  question: string,
+  onProgress: (progress: ChatProgress) => void,
+  signal?: AbortSignal,
+): Promise<ChatDone> {
+  let response: Response;
+  try {
+    response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      body: JSON.stringify({ question }),
+      cache: "no-store",
+      signal,
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new ApiError(0, "튜터에 연결하지 못했어요.");
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined);
+    throw new ApiError(response.status, body?.message ?? body?.error?.message ?? "튜터에 연결하지 못했어요.");
+  }
+  if (!response.headers.get("content-type")?.toLowerCase().includes("text/event-stream") || !response.body) {
+    throw new ApiError(502, "튜터 응답 형식을 읽지 못했어요.");
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let answer = "";
+  let done: ChatDone | undefined;
+  let terminal = false;
+
+  function handleEvent(block: string) {
+    let event = "";
+    const data: string[] = [];
+    for (const line of block.split("\n")) {
+      if (line.startsWith(":") || !line) continue;
+      const separator = line.indexOf(":");
+      const field = separator < 0 ? line : line.slice(0, separator);
+      const raw = separator < 0 ? "" : line.slice(separator + 1);
+      const value = raw.startsWith(" ") ? raw.slice(1) : raw;
+      if (field === "event") event = value;
+      if (field === "data") data.push(value);
+    }
+    if (!event || !data.length) return;
+    let payload: unknown;
+    try {
+      payload = JSON.parse(data.join("\n"));
+    } catch {
+      throw new ApiError(502, "튜터 응답을 읽지 못했어요.");
+    }
+    if (!payload || typeof payload !== "object") throw new ApiError(502, "튜터 응답을 읽지 못했어요.");
+    const value = payload as Record<string, unknown>;
+    if (event === "progress" && !terminal) {
+      if (typeof value.step !== "string" || typeof value.message !== "string") throw new ApiError(502, "진행 상태를 읽지 못했어요.");
+      onProgress({ step: value.step, message: value.message });
+    }
+    if (event === "delta" && !terminal) {
+      if (typeof value.text !== "string") throw new ApiError(502, "답변을 읽지 못했어요.");
+      answer += value.text;
+    }
+    if (event === "done" && !terminal) {
+      if (typeof value.answer !== "string") throw new ApiError(502, "튜터 답변을 읽지 못했어요.");
+      done = { answer: value.answer || answer, sources: sourcesOf(value.sources as Source[] | string | null) };
+      terminal = true;
+    }
+    if (event === "error" && !terminal) {
+      terminal = true;
+      throw new ApiError(value.code === "AI_RATE_LIMITED" ? 429 : 503,
+        typeof value.message === "string" ? value.message : "튜터가 지금 답할 수 없어요.");
+    }
+  }
+
+  try {
+    while (!terminal) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      buffer += decoder.decode(chunk.value, { stream: true });
+      buffer = buffer.replace(/\r\n|\r(?!$)/g, "\n");
+      let boundary: number;
+      while ((boundary = buffer.indexOf("\n\n")) !== -1) {
+        const block = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
+        handleEvent(block);
+        if (terminal) break;
+      }
+    }
+    if (!done) throw new ApiError(503, "튜터 응답이 중간에 끊겼어요.");
+    return done;
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
 }
 
 export async function isSourceDeleted(postId: number, signal: AbortSignal) {

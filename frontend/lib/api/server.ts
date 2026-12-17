@@ -10,7 +10,7 @@ function fetchSpring(path: string, options: RequestInit = {}) {
     ...options,
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(path === "/api/chat" ? 40000 : 10000),
+    signal: options.signal ?? AbortSignal.timeout(10000),
   });
 }
 
@@ -56,7 +56,8 @@ export async function forward(request: Request, path: string, authenticated: boo
   const query = path === "/api/chat/messages" ? new URL(request.url).search : "";
   let upstream: Response;
   try {
-    upstream = await fetchSpring(path + query, { method, headers, body });
+    if (path === "/api/chat") headers.set("Accept", "text/event-stream");
+    upstream = await fetchSpring(path + query, { method, headers, body, signal: path === "/api/chat" ? request.signal : undefined });
   } catch {
     return apiFailure(502, "백엔드에 연결하지 못했어요.");
   }
@@ -67,6 +68,12 @@ export async function forward(request: Request, path: string, authenticated: boo
   }
   if (authenticated && upstream.status === 401) jar.delete(SESSION_COOKIE);
   if (upstream.status === 204) return new Response(null, { status: 204, headers: noStore });
+  if (path === "/api/chat" && upstream.ok && upstream.headers.get("content-type")?.toLowerCase().includes("text/event-stream")) {
+    return new Response(upstream.body, {
+      status: upstream.status,
+      headers: { ...noStore, "Content-Type": "text/event-stream; charset=utf-8", "X-Accel-Buffering": "no" },
+    });
+  }
 
   const json = await upstream.json().catch(() => undefined);
   if (path === "/api/auth/login" && upstream.ok && json?.success !== false) {
