@@ -19,13 +19,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.lgcns.miniproject1.aiclient.AiClient;
 import com.lgcns.miniproject1.category.Category;
 import com.lgcns.miniproject1.category.CategoryRepository;
 import com.lgcns.miniproject1.exception.BusinessException;
@@ -58,11 +56,7 @@ class TilServiceTest {
     private static final Pageable FIRST_PAGE =
             PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "studyDate", "id"));
 
-    //테스트에서는 AI 서비스를 부르지 않는다 (CLAUDE.md 6.2)
-    //이 클래스는 롤백되므로 AFTER_COMMIT 색인 리스너가 실행되지 않는다. 발행된 이벤트만 확인한다
-    @MockitoBean
-    AiClient aiClient;
-
+    //색인은 이 클래스에서 확인하지 않는다. 발행된 이벤트만 확인한다
     @Autowired
     ApplicationEvents events;
 
