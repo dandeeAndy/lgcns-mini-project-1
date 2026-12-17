@@ -5,7 +5,7 @@ from fastapi import FastAPI
 
 from til_ai.agentkit.chat_model import build_chat_model, close_chat_model
 from til_ai.api.exception_handlers import register_error_handlers
-from til_ai.api.routes import chat, health
+from til_ai.api.routes import health, internal
 from til_ai.config import get_settings
 from til_ai.retrieval.embeddings import build_embeddings, close_embeddings
 from til_ai.retrieval.vector_store import open_chunk_table
@@ -38,7 +38,7 @@ def create_app() -> FastAPI:
     )
     register_error_handlers(app)
     app.include_router(health.router)
-    app.include_router(chat.router)
+    app.include_router(internal.router)
     return app
 
 
