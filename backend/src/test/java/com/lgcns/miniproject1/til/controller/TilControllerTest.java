@@ -9,6 +9,8 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -32,11 +34,15 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.lgcns.miniproject1.exception.BusinessException;
 import com.lgcns.miniproject1.exception.ErrorCode;
+import com.lgcns.miniproject1.member.Role;
+import com.lgcns.miniproject1.security.MemberPrincipal;
 import com.lgcns.miniproject1.til.dto.TilDTO;
 import com.lgcns.miniproject1.til.service.TilService;
 
@@ -46,12 +52,20 @@ import com.lgcns.miniproject1.til.service.TilService;
  *  - Given : given(서비스.메서드(...)).willReturn(...)
  *  - When  : mockMvc.perform(get/post/put/delete ...)
  *  - Then  : andExpect(status(), jsonPath())
- *  - 로그인 사용자는 BE1 의 JWT 가 오기 전까지 X-Member-Id 헤더로 흉내 낸다.
+ *  - @WebMvcTest 는 SecurityConfig 를 불러오지 않고 Spring 기본 보안을 쓴다.
+ *    로그인 사용자는 BE1 의 MemberPrincipal 을 넣은 인증으로 흉내 내고(SecurityUtil.currentMemberId() 가 읽는 값),
+ *    기본 보안의 CSRF 검사를 통과하도록 csrf() 를 붙인다.
  */
 @WebMvcTest(TilController.class)
 class TilControllerTest {
 
-    private static final String MEMBER_HEADER = "X-Member-Id";
+    /** memberId 로 로그인한 요청. SecurityUtil.currentMemberId() 가 이 값을 돌려준다. */
+    private static RequestPostProcessor loginAs(Long memberId) {
+        MemberPrincipal principal = MemberPrincipal.fromToken(memberId, "member" + memberId, Role.ROLE_USER);
+        RequestPostProcessor login = authentication(
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+        return request -> csrf().postProcessRequest(login.postProcessRequest(request));
+    }
 
     @Autowired
     MockMvc mockMvc;
@@ -90,7 +104,7 @@ class TilControllerTest {
             given(tilService.getMyTils(eq(1L), eq(3L), eq("JPA"), any(Pageable.class)))
                     .willReturn(new PageImpl<>(List.of(card), PageRequest.of(1, 10), 11));
 
-            mockMvc.perform(get("/api/tils").header(MEMBER_HEADER, "1")
+            mockMvc.perform(get("/api/tils").with(loginAs(1L))
                             .param("categoryId", "3").param("q", "JPA").param("page", "1"))
                     .andDo(print())
                     .andExpect(status().isOk())
@@ -113,7 +127,7 @@ class TilControllerTest {
             given(tilService.getMyTils(eq(1L), isNull(), isNull(), any(Pageable.class)))
                     .willReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
 
-            mockMvc.perform(get("/api/tils").header(MEMBER_HEADER, "1"))
+            mockMvc.perform(get("/api/tils").with(loginAs(1L)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.content", hasSize(0)));
 
@@ -140,7 +154,7 @@ class TilControllerTest {
         void getTil() throws Exception {
             given(tilService.getTil(1L, 10L)).willReturn(jpaResponse());
 
-            mockMvc.perform(get("/api/tils/10").header(MEMBER_HEADER, "1"))
+            mockMvc.perform(get("/api/tils/10").with(loginAs(1L)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.title").value("JPA 연관관계와 N+1"))
                     .andExpect(jsonPath("$.data.studyDate").value("2026-12-03"))
@@ -152,7 +166,7 @@ class TilControllerTest {
         void getTil_forbidden() throws Exception {
             given(tilService.getTil(2L, 10L)).willThrow(new BusinessException(ErrorCode.TIL_FORBIDDEN));
 
-            mockMvc.perform(get("/api/tils/10").header(MEMBER_HEADER, "2"))
+            mockMvc.perform(get("/api/tils/10").with(loginAs(2L)))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.success").value(false))
                     .andExpect(jsonPath("$.message").value("볼 수 없는 글입니다."));
@@ -163,7 +177,7 @@ class TilControllerTest {
         void getTil_notFound() throws Exception {
             given(tilService.getTil(1L, 99L)).willThrow(new BusinessException(ErrorCode.TIL_NOT_FOUND));
 
-            mockMvc.perform(get("/api/tils/99").header(MEMBER_HEADER, "1"))
+            mockMvc.perform(get("/api/tils/99").with(loginAs(1L)))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.message").value("글을 찾을 수 없습니다."));
         }
@@ -187,7 +201,7 @@ class TilControllerTest {
         void createTil() throws Exception {
             given(tilService.createTil(eq(1L), any(TilDTO.Request.class))).willReturn(jpaResponse());
 
-            mockMvc.perform(post("/api/tils").header(MEMBER_HEADER, "1")
+            mockMvc.perform(post("/api/tils").with(loginAs(1L))
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(body("JPA 연관관계와 N+1", "## 문제", 3, "2026-12-03")))
                     .andDo(print())
@@ -199,7 +213,7 @@ class TilControllerTest {
         @Test
         @DisplayName("빈 제목이면 400 이고 서비스를 부르지 않는다")
         void createTil_blankTitle() throws Exception {
-            mockMvc.perform(post("/api/tils").header(MEMBER_HEADER, "1")
+            mockMvc.perform(post("/api/tils").with(loginAs(1L))
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(body("   ", "본문", 3, "2026-12-03")))
                     .andExpect(status().isBadRequest())
@@ -213,7 +227,7 @@ class TilControllerTest {
         void createTil_futureDate() throws Exception {
             String tomorrow = LocalDate.now().plusDays(1).toString();
 
-            mockMvc.perform(post("/api/tils").header(MEMBER_HEADER, "1")
+            mockMvc.perform(post("/api/tils").with(loginAs(1L))
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(body("제목", "본문", 3, tomorrow)))
                     .andExpect(status().isBadRequest())
@@ -224,7 +238,7 @@ class TilControllerTest {
         @Test
         @DisplayName("본문이 20,000자를 넘으면 400")
         void createTil_tooLongContent() throws Exception {
-            mockMvc.perform(post("/api/tils").header(MEMBER_HEADER, "1")
+            mockMvc.perform(post("/api/tils").with(loginAs(1L))
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(body("제목", "a".repeat(20001), 3, "2026-12-03")))
                     .andExpect(status().isBadRequest())
@@ -234,7 +248,7 @@ class TilControllerTest {
         @Test
         @DisplayName("과목이 없으면 400")
         void createTil_noCategory() throws Exception {
-            mockMvc.perform(post("/api/tils").header(MEMBER_HEADER, "1")
+            mockMvc.perform(post("/api/tils").with(loginAs(1L))
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"title\":\"제목\",\"content\":\"본문\",\"studyDate\":\"2026-12-03\"}"))
                     .andExpect(status().isBadRequest())
@@ -252,7 +266,7 @@ class TilControllerTest {
         void updateTil() throws Exception {
             given(tilService.updateTil(eq(1L), eq(10L), any(TilDTO.Request.class))).willReturn(jpaResponse());
 
-            mockMvc.perform(put("/api/tils/10").header(MEMBER_HEADER, "1")
+            mockMvc.perform(put("/api/tils/10").with(loginAs(1L))
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(body("JPA 연관관계와 N+1", "## 문제", 3, "2026-12-03")))
                     .andExpect(status().isOk())
@@ -265,7 +279,7 @@ class TilControllerTest {
             given(tilService.updateTil(eq(2L), eq(10L), any(TilDTO.Request.class)))
                     .willThrow(new BusinessException(ErrorCode.TIL_FORBIDDEN));
 
-            mockMvc.perform(put("/api/tils/10").header(MEMBER_HEADER, "2")
+            mockMvc.perform(put("/api/tils/10").with(loginAs(2L))
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(body("제목", "본문", 3, "2026-12-03")))
                     .andExpect(status().isForbidden());
@@ -274,7 +288,7 @@ class TilControllerTest {
         @Test
         @DisplayName("삭제하면 204")
         void deleteTil() throws Exception {
-            mockMvc.perform(delete("/api/tils/10").header(MEMBER_HEADER, "1"))
+            mockMvc.perform(delete("/api/tils/10").with(loginAs(1L)))
                     .andExpect(status().isNoContent());
             verify(tilService).deleteTil(1L, 10L);
         }
@@ -284,7 +298,7 @@ class TilControllerTest {
         void deleteTil_forbidden() throws Exception {
             willThrow(new BusinessException(ErrorCode.TIL_FORBIDDEN)).given(tilService).deleteTil(2L, 10L);
 
-            mockMvc.perform(delete("/api/tils/10").header(MEMBER_HEADER, "2"))
+            mockMvc.perform(delete("/api/tils/10").with(loginAs(2L)))
                     .andExpect(status().isForbidden());
         }
     }

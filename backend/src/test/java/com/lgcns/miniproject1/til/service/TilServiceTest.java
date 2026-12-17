@@ -17,7 +17,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
@@ -27,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.lgcns.miniproject1.category.Category;
 import com.lgcns.miniproject1.category.CategoryRepository;
 import com.lgcns.miniproject1.exception.BusinessException;
+import com.lgcns.miniproject1.exception.ErrorCode;
 import com.lgcns.miniproject1.member.Member;
 import com.lgcns.miniproject1.member.MemberRepository;
 import com.lgcns.miniproject1.til.dto.TilDTO;
@@ -119,7 +119,7 @@ class TilServiceTest {
             assertThatThrownBy(() -> tilService.getTil(me.getId(), otherPost.getId()))
                     .isInstanceOf(BusinessException.class)
                     .hasMessage("볼 수 없는 글입니다.")
-                    .extracting("httpStatus").isEqualTo(HttpStatus.FORBIDDEN);
+                    .extracting("errorCode").isEqualTo(ErrorCode.TIL_FORBIDDEN);
         }
 
         @Test
@@ -128,7 +128,7 @@ class TilServiceTest {
             assertThatThrownBy(() -> tilService.getTil(me.getId(), 9999L))
                     .isInstanceOf(BusinessException.class)
                     .hasMessage("글을 찾을 수 없습니다.")
-                    .extracting("httpStatus").isEqualTo(HttpStatus.NOT_FOUND);
+                    .extracting("errorCode").isEqualTo(ErrorCode.TIL_NOT_FOUND);
         }
     }
 
@@ -159,7 +159,7 @@ class TilServiceTest {
                     request("새 글", 9999L, LocalDate.of(2026, 12, 16))))
                     .isInstanceOf(BusinessException.class)
                     .hasMessage("과목을 찾을 수 없습니다.")
-                    .extracting("httpStatus").isEqualTo(HttpStatus.NOT_FOUND);
+                    .extracting("errorCode").isEqualTo(ErrorCode.CATEGORY_NOT_FOUND);
         }
     }
 
@@ -193,7 +193,7 @@ class TilServiceTest {
             assertThatThrownBy(() -> tilService.updateTil(me.getId(), otherPost.getId(),
                     request("남이 고침", db.getId(), LocalDate.of(2026, 12, 4))))
                     .isInstanceOf(BusinessException.class)
-                    .extracting("httpStatus").isEqualTo(HttpStatus.FORBIDDEN);
+                    .extracting("errorCode").isEqualTo(ErrorCode.TIL_FORBIDDEN);
             flushAndClear();
 
             assertThat(tilPostRepository.findById(otherPost.getId()).orElseThrow().getTitle())
@@ -220,7 +220,7 @@ class TilServiceTest {
         void deleteTil_otherMember() {
             assertThatThrownBy(() -> tilService.deleteTil(me.getId(), otherPost.getId()))
                     .isInstanceOf(BusinessException.class)
-                    .extracting("httpStatus").isEqualTo(HttpStatus.FORBIDDEN);
+                    .extracting("errorCode").isEqualTo(ErrorCode.TIL_FORBIDDEN);
             flushAndClear();
 
             assertThat(tilPostRepository.existsById(otherPost.getId())).isTrue();
@@ -408,9 +408,11 @@ class TilServiceTest {
         em.clear();
     }
 
-    /** BE1 Member 는 비밀번호(BCrypt 해시)가 필수다. 테스트에서는 아무 값이나 넣는다. */
+    /** BE1 Member 는 아이디·비밀번호(BCrypt 해시)가 필수다. 아이디는 이메일 @ 앞부분, 비밀번호는 아무 값이나 넣는다. */
     private static Member member(String email, String nickname) {
-        return Member.builder().email(email).password("{test}password").nickname(nickname).build();
+        return Member.builder()
+                .username(email.substring(0, email.indexOf('@')))
+                .email(email).password("{test}password").nickname(nickname).build();
     }
 
     /** 기본 과목(Java, Spring, DB, Frontend, AI)은 기동할 때 BE1 의 CategoryInitializer 가 넣어 둔다. */

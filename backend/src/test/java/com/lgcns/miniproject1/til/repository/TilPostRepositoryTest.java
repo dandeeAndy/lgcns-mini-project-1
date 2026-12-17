@@ -233,9 +233,11 @@ class TilPostRepositoryTest {
         em.clear();
     }
 
-    /** BE1 Member 는 비밀번호(BCrypt 해시)가 필수다. 테스트에서는 아무 값이나 넣는다. */
+    /** BE1 Member 는 아이디·비밀번호(BCrypt 해시)가 필수다. 아이디는 이메일 @ 앞부분, 비밀번호는 아무 값이나 넣는다. */
     private static Member member(String email, String nickname) {
-        return Member.builder().email(email).password("{test}password").nickname(nickname).build();
+        return Member.builder()
+                .username(email.substring(0, email.indexOf('@')))
+                .email(email).password("{test}password").nickname(nickname).build();
     }
 
 }
