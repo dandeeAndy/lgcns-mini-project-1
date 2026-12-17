@@ -4,9 +4,12 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from fastapi import FastAPI
 
 from til_ai.agentkit.chat_model import build_chat_model, close_chat_model
+from til_ai.agents.tutor.resources import TutorResources
 from til_ai.api.exception_handlers import register_error_handlers
 from til_ai.api.routes import health, internal
 from til_ai.config import get_settings
+from til_ai.db.connection import open_til_db
+from til_ai.db.til_posts import TilPosts
 from til_ai.retrieval.embeddings import build_embeddings, close_embeddings
 from til_ai.retrieval.vector_store import open_chunk_table
 
@@ -20,8 +23,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         embeddings = build_embeddings(settings)
         stack.push_async_callback(close_embeddings, embeddings)
         app.state.chat_model = chat_model
-        app.state.chunk_table = await stack.enter_async_context(
-            open_chunk_table(settings, embeddings)
+        chunk_table = await stack.enter_async_context(open_chunk_table(settings, embeddings))
+        til_db = await stack.enter_async_context(open_til_db(settings))
+        app.state.chunk_table = chunk_table
+        app.state.tutor_resources = TutorResources(
+            chunk_table=chunk_table,
+            til_posts=TilPosts(engine=til_db, timeout_seconds=settings.til_db_timeout_seconds),
         )
         yield
 

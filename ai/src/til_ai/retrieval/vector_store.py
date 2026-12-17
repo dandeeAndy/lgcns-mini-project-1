@@ -5,6 +5,7 @@ import logging
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from datetime import date
 from typing import Any, TypedDict
 
 from langchain_core.documents import Document
@@ -48,6 +49,17 @@ def member_filter(member_id: int) -> dict[str, Any]:
     return {"member_id": {"$eq": member_id}}
 
 
+def study_date_filter(since: date, until: date) -> dict[str, Any]:
+    """공부한 날이 `since`부터 `until`까지(둘 다 포함)인 조각만 남기는 필터.
+
+    `study_date`는 JSON 메타데이터에 ISO 문자열로 있다. 날짜 값을 넘기면
+    langchain_postgres가 DATE로 바꿔 비교한다.
+    """
+    if since > until:
+        raise ValueError("since는 until보다 늦을 수 없습니다.")
+    return {"study_date": {"$between": [since, until]}}
+
+
 @dataclass(frozen=True)
 class ChunkTable:
     """TIL 조각 표 하나. 조각을 넣고 지우는 일과 검색이 모두 `vector_store`를 거친다."""
@@ -82,15 +94,24 @@ class ChunkTable:
             await self.vector_store.adelete(filter=post_filter(post_id))
 
     async def search(
-        self, vector: Sequence[float], *, member_id: int, k: int
+        self,
+        vector: Sequence[float],
+        *,
+        member_id: int,
+        k: int,
+        studied_between: tuple[date, date] | None = None,
     ) -> list[tuple[Document, float]]:
         """회원 한 명의 조각 가운데 `vector`와 가까운 k개를 (조각, 관련도 점수)로 돌려준다.
 
         점수는 1 − 거리(`DISTANCE_STRATEGY`)라서 1에 가까울수록 관련이 크다.
+        `studied_between`을 주면 공부한 날이 그 기간인 조각에서만 찾는다.
         """
+        filter = member_filter(member_id)
+        if studied_between is not None:
+            filter = {"$and": [filter, study_date_filter(*studied_between)]}
         async with vector_db_call(self.timeout_seconds, member_id=member_id):
             found = await self.vector_store.asimilarity_search_with_score_by_vector(
-                list(vector), k=k, filter=member_filter(member_id)
+                list(vector), k=k, filter=filter
             )
         return [(chunk, 1.0 - distance) for chunk, distance in found]
 

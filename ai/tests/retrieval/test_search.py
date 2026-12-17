@@ -13,13 +13,19 @@ from til_ai.retrieval.search import FoundChunk, search_chunks
 from til_ai.retrieval.vector_store import open_chunk_table
 
 
-def post(post_id: int, member_id: int, title: str, content: str) -> TilPost:
+def post(
+    post_id: int,
+    member_id: int,
+    title: str,
+    content: str,
+    study_date: date = date(2026, 12, 3),
+) -> TilPost:
     return TilPost(
         post_id=post_id,
         member_id=member_id,
         title=title,
         category="DB",
-        study_date=date(2026, 12, 3),
+        study_date=study_date,
         content=content,
     )
 
@@ -90,6 +96,45 @@ def test_search_keeps_chunk_exactly_at_threshold(fake_table, fake_store):
     assert [chunk.title for chunk in search(fake_table, threshold=0.5)] == ["경계 글"]
 
 
+def test_search_keeps_both_ends_of_study_period(fake_table, fake_store):
+    add_posts(
+        fake_store,
+        post(1, 1, "하루 전", "N+1", date(2026, 12, 10)),
+        post(2, 1, "첫날", "N+1", date(2026, 12, 11)),
+        post(3, 1, "끝날", "N+1", date(2026, 12, 17)),
+        post(4, 1, "하루 뒤", "N+1", date(2026, 12, 18)),
+    )
+
+    found = asyncio.run(
+        search_chunks(
+            fake_table,
+            "N+1",
+            member_id=1,
+            k=10,
+            score_threshold=-1.0,
+            studied_between=(date(2026, 12, 11), date(2026, 12, 17)),
+        )
+    )
+
+    assert sorted(chunk.post_id for chunk in found) == [2, 3]
+
+
+def test_search_rejects_period_ending_before_it_starts(fake_table, fake_store):
+    with pytest.raises(ValueError, match="since"):
+        asyncio.run(
+            search_chunks(
+                fake_table,
+                "N+1",
+                member_id=1,
+                k=4,
+                score_threshold=0.3,
+                studied_between=(date(2026, 12, 17), date(2026, 12, 11)),
+            )
+        )
+
+    assert "search" not in fake_store.calls
+
+
 def test_search_requires_member_id(fake_table):
     with pytest.raises(TypeError):
         asyncio.run(search_chunks(fake_table, "N+1", k=4, score_threshold=0.3))  # type: ignore[call-arg]
@@ -140,3 +185,33 @@ def test_pgvector_search_finds_only_chunks_of_member(pgvector_settings):
     assert [chunk.post_id for chunk in found[1]] == [1]
     assert [chunk.post_id for chunk in found[2]] == [2]
     assert found[3] == []
+
+
+@pytest.mark.pgvector
+def test_pgvector_search_filters_by_study_date_in_json_metadata(pgvector_settings):
+    embeddings = DeterministicFakeEmbedding(size=8)
+
+    async def scenario() -> list[FoundChunk]:
+        async with open_chunk_table(pgvector_settings, embeddings) as table:
+            for each in (
+                post(1, 1, "첫날", "fetch join", date(2026, 12, 11)),
+                post(2, 1, "하루 전", "fetch join", date(2026, 12, 10)),
+                post(3, 1, "끝날", "fetch join", date(2026, 12, 17)),
+                post(4, 2, "남의 글", "fetch join", date(2026, 12, 14)),
+                post(5, 1, "하루 뒤", "fetch join", date(2026, 12, 18)),
+            ):
+                chunks = split_post(each, build_splitter(pgvector_settings))
+                vectors = await embeddings.aembed_documents([c.page_content for c in chunks])
+                await table.replace_post(each.post_id, chunks, vectors)
+            return await search_chunks(
+                table,
+                "fetch join",
+                member_id=1,
+                k=10,
+                score_threshold=-1.0,
+                studied_between=(date(2026, 12, 11), date(2026, 12, 17)),
+            )
+
+    found = asyncio.run(scenario())
+
+    assert sorted(chunk.post_id for chunk in found) == [1, 3]
