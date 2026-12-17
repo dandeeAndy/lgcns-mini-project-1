@@ -14,21 +14,25 @@ function fetchSpring(path: string, options: RequestInit = {}) {
   });
 }
 
-export async function hasActiveSession() {
+export async function getSessionNickname(): Promise<string | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!token) return false;
+  if (!token) return null;
 
   try {
     const response = await fetchSpring("/api/members/me", {
       headers: { Accept: "application/json", Authorization: "Bearer " + token },
     });
-    if (!response.ok) return false;
+    if (!response.ok) return null;
     const json = await response.json();
     const member = json?.success === true ? json.data : json;
-    return json?.success !== false && typeof member?.nickname === "string";
+    return json?.success !== false && typeof member?.nickname === "string" ? member.nickname : null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export async function hasActiveSession() {
+  return (await getSessionNickname()) !== null;
 }
 
 export function apiFailure(status: number, message: string) {

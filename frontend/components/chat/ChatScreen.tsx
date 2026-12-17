@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { Brand } from "@/components/common/Brand";
-import { getMember, logout } from "@/lib/api/auth";
+import { SignedInHeader } from "@/components/auth/SignedInHeader";
+import { getMember } from "@/lib/api/auth";
 import { ApiError, errorText } from "@/lib/api/client";
 import { askQuestion, getMessages, getRooms, isSourceDeleted, type ChatProgress, type ChatRoom, type Message } from "@/lib/api/chat";
 import { ChatMessage } from "./ChatMessage";
@@ -41,7 +40,6 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
   const [loadingOlderRooms, setLoadingOlderRooms] = useState(false);
   const [history, setHistory] = useState<"loading" | "ready" | "error">(initialRoomId ? "loading" : "ready");
   const [historyError, setHistoryError] = useState("");
-  const [logoutError, setLogoutError] = useState("");
   const [reload, setReload] = useState(0);
   const [page, setPage] = useState(0);
   const [hasOlder, setHasOlder] = useState(false);
@@ -278,16 +276,6 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
     void sendQuestion(question);
   }
 
-  async function signOut() {
-    setLogoutError("");
-    try {
-      await logout();
-      router.replace("/login");
-    } catch (error) {
-      setLogoutError(errorText(error, "로그아웃하지 못했어요. 다시 시도해 주세요."));
-    }
-  }
-
   const waiting = unanswered !== null && !unanswered.error;
   const composerDisabled = !authenticated || waiting || history === "loading" || roomsStatus === "loading";
 
@@ -296,27 +284,8 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
 
   return (
     <>
-      <header className={styles.header}>
-        <Brand href="/tils" />
-        <nav className={styles.nav} aria-label="주 메뉴">
-          <Link href="/tils">내 TIL</Link>
-          <Link href="/tils/new">새 TIL 쓰기</Link>
-          <Link href="/chat" aria-current="page" title="새 대화 시작" onNavigate={event => {
-            event.preventDefault();
-            selectRoom(null);
-          }}>학습 튜터</Link>
-        </nav>
-        <details className={styles.account}>
-          <summary aria-label="계정 메뉴">{member.status === "ready" ? member.nickname : "계정"}</summary>
-          <div className={styles.accountMenu}>
-            <button type="button" disabled={waiting} onClick={event => {
-              selectRoom(null);
-              event.currentTarget.closest("details")?.removeAttribute("open");
-            }}>새 대화</button>
-            <button type="button" onClick={signOut}>로그아웃</button>
-          </div>
-        </details>
-      </header>
+      <SignedInHeader nickname={member.status === "ready" ? member.nickname : "계정"}
+        onNewChat={() => selectRoom(null)} newChatDisabled={waiting} />
       <main className={historyOpen ? styles.main : styles.mainCollapsed}>
         <aside className={styles.historySidebar} aria-label="지난 대화 목록">
           <div className={styles.historyHeading}>
@@ -412,7 +381,6 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
             </div>
           </div>
           <form className={styles.composer} onSubmit={send}>
-            {logoutError && <p className={styles.alert} role="alert">{logoutError}</p>}
             <div className={styles.composeRow}>
               <label className={styles.srOnly} htmlFor="question">질문</label>
               <textarea id="question" rows={1} placeholder="내 TIL에 대해 물어보세요"
