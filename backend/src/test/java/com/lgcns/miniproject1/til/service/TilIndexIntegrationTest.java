@@ -154,7 +154,10 @@ class TilIndexIntegrationTest {
 
     /** BE1 Member 는 비밀번호(BCrypt 해시)가 필수다. 테스트에서는 아무 값이나 넣는다. */
     private static Member member(String email, String nickname) {
-        return Member.builder().email(email).password("{test}password").nickname(nickname).build();
+        // 아이디는 이메일 @ 앞부분 (아이디 규칙에 맞게 - 는 _ 로)
+        return Member.builder()
+                .username(email.substring(0, email.indexOf('@')).replace('-', '_'))
+                .email(email).password("{test}password").nickname(nickname).build();
     }
 
     /** 기본 과목(Java, Spring, DB, Frontend, AI)은 기동할 때 BE1 의 CategoryInitializer 가 넣어 둔다. */
