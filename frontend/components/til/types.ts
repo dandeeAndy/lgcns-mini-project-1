@@ -1,14 +1,39 @@
 export interface Category { id: number; name: string }
-export interface TilPost {
-  id: number; title: string; content: string; category: Category;
-  studyDate: string; updatedAt?: string; indexed: boolean;
+
+interface TilSummary {
+  id: number;
+  categoryId: number;
+  categoryName: string;
+  title: string;
+  studyDate: string;
+  indexed: boolean;
 }
+
+export interface TilListItem extends TilSummary {
+  preview: string;
+}
+
+export interface TilPost extends TilSummary {
+  content: string;
+  createdAt: string;
+  updatedAt: string | null;
+}
+
 export interface TilInput { title: string; content: string; categoryId: number; studyDate: string }
-export interface TilPage { content: TilPost[]; totalElements: number; totalPages: number }
+
+export interface TilPage {
+  content: TilListItem[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  first: boolean;
+  last: boolean;
+}
 /** FE1이 lib/api 클라이언트로 구현합니다. 화면 페이지 번호는 1부터, 이 계약은 0부터입니다. */
 export interface TilGateway {
   categories(): Promise<Category[]>;
-  list(query: { categoryId?: number; q: string; page: number; size: number }): Promise<TilPage>;
+  list(query: { categoryId?: number; q: string; page: number }): Promise<TilPage>;
   detail(id: number): Promise<TilPost>;
   create(input: TilInput): Promise<TilPost>;
   update(id: number, input: TilInput): Promise<TilPost>;

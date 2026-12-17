@@ -8,7 +8,7 @@ import styles from '../til.module.css';
 import { MarkdownView } from '../../common/MarkdownView';
 import { useTilIntegration } from '../TilProvider';
 import { errorMessage, type Category, type TilInput } from '../types';
-import { localToday, validateTilInput as validate } from './formValidation';
+import { firstTilError, localToday, validateTilInput as validate } from './formValidation';
 export function TilForm({ id }: { id?: number }) {
   const integration=useTilIntegration();const router=useRouter();
   const [value,setValue]=useState<TilInput>({title:'',content:'',categoryId:0,studyDate:''});
@@ -26,7 +26,7 @@ export function TilForm({ id }: { id?: number }) {
     if(id!==undefined&&(!Number.isInteger(id)||id<1))return;
     Promise.all([integration.api.categories(),id===undefined?Promise.resolve(null):integration.api.detail(id)]).then(([cats,post])=>{
       if(!current)return;
-      const next:TilInput=post?{title:post.title,content:post.content,categoryId:post.category.id,studyDate:post.studyDate}:{title:'',content:'',categoryId:0,studyDate:''};
+      const next:TilInput=post?{title:post.title,content:post.content,categoryId:post.categoryId,studyDate:post.studyDate}:{title:'',content:'',categoryId:0,studyDate:''};
       setLoadError('');setCategories(cats);setValue(next);setInitial(JSON.stringify(next));
     }).catch(e=>{if(current)setLoadError(errorMessage(e));}).finally(()=>{if(current)setLoading(false);});
     return ()=>{current=false;};
@@ -53,10 +53,11 @@ export function TilForm({ id }: { id?: number }) {
     saving.current=true;setPending(true);
     try {const post=id===undefined?await integration.api.create(value):await integration.api.update(id,value);setInitial(JSON.stringify(value));router.push(`/tils/${post.id}`);}
     catch(e){
-      if(e&&typeof e==='object'&&'errors'in e&&typeof e.errors==='object'&&e.errors!==null){
-        const fields:Record<string,string>={};for(const [key,message]of Object.entries(e.errors))if(typeof message==='string')fields[key]=message;setErrors(fields);
-      }
-      setError(errorMessage(e));setPending(false);saving.current=false;focusFirstError();
+      const fields = e && typeof e === 'object' && 'fields' in e && e.fields && typeof e.fields === 'object'
+        ? firstTilError(e.fields) : {};
+      setErrors(fields);
+      setError(Object.keys(fields).length ? '' : errorMessage(e));
+      setPending(false);saving.current=false;focusFirstError();
     }
   }
   if(id!==undefined&&(!Number.isInteger(id)||id<1))return <p role="alert">글을 찾을 수 없습니다.</p>;

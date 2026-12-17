@@ -40,7 +40,7 @@ export function TilDetail({ id }: { id: number }) {
   if(error||!post)return <div className={styles.state} role="alert"><p>{error||'글을 찾을 수 없습니다.'}</p><Link className={ui.button} href="/tils">목록으로 돌아가기</Link> <Button onClick={()=>{setLoading(true);setError('');setRetry(v=>v+1);}}>다시 시도</Button></div>;
   return <article className={styles.detail}>
     <Link className={styles.back} href="/tils">← 내 TIL</Link>
-    <CategoryBadge name={post.category.name}/><h1>{post.title}</h1>
+    <CategoryBadge name={post.categoryName}/><h1>{post.title}</h1>
     <div className={styles.detailMeta}><p>학습 날짜 <time dateTime={post.studyDate}>{post.studyDate}</time></p><div className={styles.actions}><Link className={ui.button} href={`/tils/${id}/edit`}>수정</Link><Button variant="dangerOutline" onClick={()=>{setDeleteError('');setConfirm(true);}}>삭제</Button></div></div>
     <MarkdownView content={post.content}/>
     <ConfirmDialog open={confirm} title="이 TIL을 삭제할까요?" confirmLabel="삭제" pending={pending} onCancel={()=>setConfirm(false)} onConfirm={remove}>

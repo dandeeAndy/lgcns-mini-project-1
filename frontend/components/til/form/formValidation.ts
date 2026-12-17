@@ -5,10 +5,15 @@ export function localToday() {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-export function validateTilInput(value: TilInput): Record<string, string> {
-  if (!value.title.trim() && !value.categoryId && !value.studyDate && !value.content.trim()) {
-    return { title: '제목을 입력하세요!' };
+export function firstTilError(fields: object): Record<string, string> {
+  for (const key of ['title', 'categoryId', 'studyDate', 'content']) {
+    const message = Reflect.get(fields, key);
+    if (typeof message === 'string' && message.trim()) return { [key]: message };
   }
+  return {};
+}
+
+export function validateTilInput(value: TilInput): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!value.title.trim()) errors.title = '제목을 입력하세요!';
   else if (value.title.length > 100) errors.title = '제목은 100자 이하로 입력하세요!';
@@ -22,5 +27,5 @@ export function validateTilInput(value: TilInput): Record<string, string> {
   }
   if (!value.content.trim()) errors.content = 'TIL을 작성하세요!';
   else if (value.content.length > 20000) errors.content = 'TIL은 20,000자 이하로 작성하세요!';
-  return errors;
+  return firstTilError(errors);
 }

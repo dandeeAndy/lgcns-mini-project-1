@@ -50,7 +50,7 @@ function TilListContent() {
     if (!integration) return;
     let current = true;
     const categoryId = category === 'all' ? undefined : Number(category);
-    Promise.all([integration.api.categories(),integration.api.list({categoryId:Number.isFinite(categoryId) ? categoryId : undefined,q:query,page:page-1,size:10})])
+    Promise.all([integration.api.categories(),integration.api.list({categoryId:Number.isFinite(categoryId) ? categoryId : undefined,q:query,page:page-1})])
       .then(([cats,posts]) => { if(current) { setCategories(cats); setData(posts); setError(''); } })
       .catch(e => { if(current) setError(errorMessage(e)); })
       .finally(() => { if(current) setLoading(false); });
