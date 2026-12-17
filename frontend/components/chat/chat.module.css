@@ -48,10 +48,11 @@
 .question { font-family: "Noto Sans KR Variable", sans-serif; }
 /* The long-question variant adds 10px beneath questions spanning three or more lines. */
 .question { height: calc-size(auto, size + clamp(0px, size - 40px, 10px)); }
-.assistantTurn, .pendingMessage { width: min(86%, 518px); min-width: 0; }
+.assistantTurn, .liveTurn { width: min(86%, 518px); min-width: 0; }
+.liveTurn { display: grid; gap: 12px; }
 .assistantMessage { background: var(--surface); border: 1px solid var(--line); border-radius: 14px 14px 14px 4px; }
 .pendingMessage { background: var(--surface); border-radius: 12px; }
-.partial { margin-top: 5px; }
+.pendingMessage .progressDetails { margin: 0; }
 .markdown > * { margin-block: 0 8px; }
 .markdown > :last-child { margin-bottom: 0; }
 .markdown ul, .markdown ol { padding-inline-start: 22px; }
@@ -106,5 +107,5 @@
   .conversation, .emptyConversation { width: calc(100% - 28px); }
   .transcript { padding-top: 16px; }
   .composer { padding-bottom: 12px; }
-  .assistantTurn, .pendingMessage { width: min(94%, 518px); }
+  .assistantTurn, .liveTurn { width: min(94%, 518px); }
 }

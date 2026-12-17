@@ -376,17 +376,19 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
                 {unanswered && (
                   <>
                     <li className={styles.userMessage}><span className={styles.srOnly}>나</span><p className={styles.question}>{unanswered.question}</p></li>
-                    <li className={styles.pendingMessage}>
-                      <ProgressDetails {...progressProps(unanswered.id, unanswered.progress, true)} />
-                      {unanswered.partial && <p className={styles.partial}>{unanswered.partial}</p>}
+                    <li className={styles.liveTurn}>
+                      {unanswered.progress.length > 0 && <div className={styles.pendingMessage}>
+                        <ProgressDetails {...progressProps(unanswered.id, unanswered.progress, true)} />
+                      </div>}
+                      {unanswered.partial && <p className={styles.assistantMessage + " " + styles.partial}>{unanswered.partial}</p>}
                       {unanswered.error ? (
-                        <div className={styles.replyError}>
+                        <div className={styles.pendingMessage + " " + styles.replyError}>
                           <p role="alert">{unanswered.error}</p>
                           <button type="button" className={styles.quietButton} disabled={composerDisabled}
                             onClick={() => void sendQuestion(unanswered.question)}>다시 보내기</button>
                         </div>
                       ) : !unanswered.partial && unanswered.progress.length === 0 ? (
-                        <p className={styles.waiting} role="status">답변을 기다리는 중…</p>
+                        <p className={styles.pendingMessage + " " + styles.waiting} role="status">답변을 기다리는 중…</p>
                       ) : null}
                     </li>
                   </>

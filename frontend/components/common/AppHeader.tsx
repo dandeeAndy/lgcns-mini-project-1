@@ -13,8 +13,6 @@ export type AppHeaderProps = {
 };
 
 export function AppHeader({ nickname, active, onLogout, loggingOut, error, onNewChat, newChatDisabled }: AppHeaderProps) {
-
-
   return <>
     <header className={styles.header}>
       <Brand href="/tils" />
