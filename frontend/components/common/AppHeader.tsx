@@ -6,7 +6,7 @@ import styles from './ui.module.css';
 export interface AppHeaderProps {
   active: 'tils' | 'write' | 'chat';
   nickname: string;
-  onLogout: () => void;
+  onLogout?: () => void;
 }
 
 const navigation = [
@@ -27,9 +27,23 @@ export function AppHeader({ active, nickname, onLogout }: AppHeaderProps) {
           aria-current={active === item.key ? 'page' : undefined}>{item.label}</Link>)}
       </nav>
     </div>
-    <div className={styles.account}>
-      <span>{nickname}</span><span aria-hidden>·</span>
-      <button type="button" onClick={onLogout}>로그아웃</button>
-    </div>
+    {onLogout ? (
+      <details className={styles.account}
+        onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+        }}
+        onKeyDown={event => {
+          if (event.key === 'Escape') {
+            event.currentTarget.open = false;
+            event.currentTarget.querySelector('summary')?.focus();
+          }
+        }}>
+        <summary aria-label={nickname + ' 계정 메뉴'}>{nickname}</summary>
+        <button type="button" onClick={event => {
+          event.currentTarget.closest('details')?.removeAttribute('open');
+          onLogout();
+        }}>로그아웃</button>
+      </details>
+    ) : <span className={styles.account}>{nickname}</span>}
   </header>;
 }
