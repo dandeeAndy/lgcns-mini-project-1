@@ -227,4 +227,13 @@ class AiClientTest {
         server.stop(0);
         assertThat(client.isHealthy()).isFalse();
     }
+
+    @Test
+    @DisplayName(".env에 AI_SERVICE_URL= 처럼 빈 값만 있으면 기본 주소(localhost:8000)를 쓴다")
+    void blankBaseUrl() throws Exception {
+        AiClient blank = new AiClient("  ", TOKEN, Duration.ofMillis(800), Duration.ofMillis(800), Duration.ofMillis(800));
+        java.lang.reflect.Field f = AiClient.class.getDeclaredField("baseUrl");
+        f.setAccessible(true);
+        assertThat(f.get(blank)).isEqualTo("http://localhost:8000");
+    }
 }

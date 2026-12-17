@@ -41,6 +41,7 @@ import java.util.List;
 public class AiClient {
 
     static final String TOKEN_HEADER = "X-Internal-Token";
+    static final String DEFAULT_BASE_URL = "http://localhost:8000";
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(2);
 
     private final String baseUrl;
@@ -62,11 +63,13 @@ public class AiClient {
             // 서버는 켜지되, 질문하면 AI 서비스가 401을 돌려줘 503으로 안내된다
             log.warn("AI_INTERNAL_TOKEN이 비어 있습니다. 루트 .env에 AI 서비스와 같은 값을 넣어 주세요.");
         }
-        this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+        // .env에 AI_SERVICE_URL= 처럼 빈 값만 있으면 기본 주소를 쓴다
+        String url = (baseUrl == null || baseUrl.isBlank()) ? DEFAULT_BASE_URL : baseUrl.strip();
+        this.baseUrl = url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
         this.internalToken = internalToken == null ? "" : internalToken;
         this.chatIdleTimeout = chatTimeout;
-        this.indexClient = build(baseUrl, internalToken, indexTimeout);
-        this.healthClient = build(baseUrl, internalToken, healthTimeout);
+        this.indexClient = build(this.baseUrl, internalToken, indexTimeout);
+        this.healthClient = build(this.baseUrl, internalToken, healthTimeout);
     }
 
     private static RestClient build(String baseUrl, String token, Duration readTimeout) {
