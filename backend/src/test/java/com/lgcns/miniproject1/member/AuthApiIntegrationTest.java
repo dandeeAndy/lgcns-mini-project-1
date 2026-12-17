@@ -101,7 +101,7 @@ class AuthApiIntegrationTest {
                 .andExpect(jsonPath("$.message").value("입력값을 확인해주세요"))
                 .andExpect(jsonPath("$.data.errors.username").exists())
                 .andExpect(jsonPath("$.data.errors.email").value("이메일 형식이 아닙니다."))
-                .andExpect(jsonPath("$.data.errors.nickname").value("닉네임은 앞뒤 공백을 빼고 2자 이상 12자 이하로 입력하세요."))
+                .andExpect(jsonPath("$.data.errors.nickname").value("닉네임은 앞뒤 공백을 빼고 2자 이상 20자 이하로 입력하세요."))
                 .andExpect(jsonPath("$.data.errors.password").value("비밀번호는 8자 이상 20자 이하로 입력하세요."));
     }
 
@@ -266,16 +266,21 @@ class AuthApiIntegrationTest {
     }
 
     @Test
-    @DisplayName("닉네임: 다듬은 뒤 1자거나 줄바꿈이 있으면 400")
+    @DisplayName("닉네임: 다듬은 뒤 1자·21자 이상이거나 줄바꿈이 있으면 400, 정확히 20자는 통과")
     void nicknameRules() throws Exception {
         mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
                         .content(signupJson("lemon01", "lemon@test.com", " 가 ", "password123", "password123")))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.data.errors.nickname").value("닉네임은 앞뒤 공백을 빼고 2자 이상 12자 이하로 입력하세요."));
+                .andExpect(jsonPath("$.data.errors.nickname").value("닉네임은 앞뒤 공백을 빼고 2자 이상 20자 이하로 입력하세요."));
 
         mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                        .content(signupJson("lemon01", "lemon@test.com", "가".repeat(13), "password123", "password123")))
+                        .content(signupJson("lemon01", "lemon@test.com", "가".repeat(21), "password123", "password123")))
                 .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                        .content(signupJson("lemon20", "lemon20@test.com", "  " + "가".repeat(20) + "  ", "password123", "password123")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.nickname").value("가".repeat(20))); // 앞뒤 공백 빼고 정확히 20자는 통과
 
         mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
                         .content(signupJson("lemon01", "lemon@test.com", "줄\\n바꿈", "password123", "password123")))

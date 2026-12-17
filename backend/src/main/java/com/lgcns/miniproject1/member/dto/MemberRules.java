@@ -20,9 +20,9 @@ public final class MemberRules {
     public static final String EMAIL_SIZE_MESSAGE = "이메일은 100자 이하로 입력하세요.";
 
     public static final int NICKNAME_MIN = 2;
-    public static final int NICKNAME_MAX = 12;
+    public static final int NICKNAME_MAX = 20;
     public static final String NICKNAME_REQUIRED = "닉네임을 입력하세요.";
-    public static final String NICKNAME_SIZE_MESSAGE = "닉네임은 앞뒤 공백을 빼고 2자 이상 12자 이하로 입력하세요.";
+    public static final String NICKNAME_SIZE_MESSAGE = "닉네임은 앞뒤 공백을 빼고 2자 이상 20자 이하로 입력하세요.";
     public static final String NO_CONTROL_REGEX = "^[^\\p{Cntrl}]*$";
     public static final String NICKNAME_CONTROL_MESSAGE = "닉네임에 줄바꿈이나 제어 문자는 쓸 수 없어요.";
 
