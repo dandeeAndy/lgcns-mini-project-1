@@ -91,12 +91,15 @@ class AiClientTest {
                 {"answer":"12/03 TIL에 정리했어요","sources":[{"postId":42,"title":"JPA 연관관계와 N+1","studyDate":"2026-12-03"}],"route":["rag","tool:my_recent_tils"]}
                 """);
 
-        AiChatResponse res = client.chat(7L, "N+1 해결법?");
+        AiChatResponse res = client.chat(7L, "N+1 해결법?", List.of(
+                new AiChatRequest.HistoryMessage("user", "N+1이 뭐야?"),
+                new AiChatRequest.HistoryMessage("assistant", "쿼리가 N번 더 나가는 문제예요.")));
 
         assertThat(lastMethod.get()).isEqualTo("POST");
         assertThat(lastPath.get()).isEqualTo("/internal/chat");
         assertThat(lastToken.get()).isEqualTo(TOKEN);
-        assertThat(lastBody.get()).contains("\"memberId\":7").contains("\"question\":\"N+1 해결법?\"");
+        assertThat(lastBody.get()).contains("\"memberId\":7").contains("\"question\":\"N+1 해결법?\"")
+                .contains("\"history\":[{\"role\":\"user\",\"content\":\"N+1이 뭐야?\"},{\"role\":\"assistant\",\"content\":\"쿼리가 N번 더 나가는 문제예요.\"}]");
         // 본문을 나눠 보내지(chunked) 않고 길이를 알려 준다
         assertThat(lastContentLength.get()).isEqualTo(String.valueOf(lastBody.get().getBytes(StandardCharsets.UTF_8).length));
         assertThat(res.answer()).isEqualTo("12/03 TIL에 정리했어요");
@@ -108,12 +111,12 @@ class AiClientTest {
     @DisplayName("질문: 429는 AI_RATE_LIMITED, 400은 INVALID_INPUT")
     void chatClientErrors() {
         respond(429, "{\"code\":\"AI_RATE_LIMITED\",\"message\":\"...\"}");
-        assertThatThrownBy(() -> client.chat(1L, "q"))
+        assertThatThrownBy(() -> client.chat(1L, "q", List.of()))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.AI_RATE_LIMITED);
 
         respond(400, "{\"code\":\"VALIDATION_FAILED\",\"message\":\"...\"}");
-        assertThatThrownBy(() -> client.chat(1L, "q"))
+        assertThatThrownBy(() -> client.chat(1L, "q", List.of()))
                 .extracting("errorCode").isEqualTo(ErrorCode.INVALID_INPUT);
     }
 
@@ -122,7 +125,7 @@ class AiClientTest {
     void chatServerErrors() {
         for (int code : List.of(401, 404, 405, 500, 503)) {
             respond(code, "{\"code\":\"X\",\"message\":\"...\"}");
-            assertThatThrownBy(() -> client.chat(1L, "q"))
+            assertThatThrownBy(() -> client.chat(1L, "q", List.of()))
                     .as("status %d", code)
                     .extracting("errorCode").isEqualTo(ErrorCode.AI_UNAVAILABLE);
         }
@@ -133,17 +136,17 @@ class AiClientTest {
     void chatUnavailable() {
         delayMillis = 1500; // 타임아웃 800ms보다 길게
         respond(200, "{\"answer\":\"늦은 답\",\"sources\":[],\"route\":[]}");
-        assertThatThrownBy(() -> client.chat(1L, "q")).extracting("errorCode").isEqualTo(ErrorCode.AI_UNAVAILABLE);
+        assertThatThrownBy(() -> client.chat(1L, "q", List.of())).extracting("errorCode").isEqualTo(ErrorCode.AI_UNAVAILABLE);
         delayMillis = 0;
 
         respond(200, "{not json");
-        assertThatThrownBy(() -> client.chat(1L, "q")).extracting("errorCode").isEqualTo(ErrorCode.AI_UNAVAILABLE);
+        assertThatThrownBy(() -> client.chat(1L, "q", List.of())).extracting("errorCode").isEqualTo(ErrorCode.AI_UNAVAILABLE);
 
         respond(200, "{\"sources\":[],\"route\":[]}");
-        assertThatThrownBy(() -> client.chat(1L, "q")).extracting("errorCode").isEqualTo(ErrorCode.AI_UNAVAILABLE);
+        assertThatThrownBy(() -> client.chat(1L, "q", List.of())).extracting("errorCode").isEqualTo(ErrorCode.AI_UNAVAILABLE);
 
         server.stop(0); // 서버가 꺼진 상태
-        assertThatThrownBy(() -> client.chat(1L, "q")).extracting("errorCode").isEqualTo(ErrorCode.AI_UNAVAILABLE);
+        assertThatThrownBy(() -> client.chat(1L, "q", List.of())).extracting("errorCode").isEqualTo(ErrorCode.AI_UNAVAILABLE);
     }
 
     @Test

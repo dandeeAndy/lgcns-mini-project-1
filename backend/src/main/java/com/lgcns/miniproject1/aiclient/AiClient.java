@@ -70,12 +70,12 @@ public class AiClient {
     }
 
     /** 학습 튜터 질문. 실패하면 429 AI_RATE_LIMITED, 400 INVALID_INPUT, 그 밖은 503 AI_UNAVAILABLE */
-    public AiChatResponse chat(Long memberId, String question) {
+    public AiChatResponse chat(Long memberId, String question, List<AiChatRequest.HistoryMessage> history) {
         try {
             AiChatResponse response = chatClient.post()
                     .uri("/internal/chat")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(new AiChatRequest(memberId, question))
+                    .body(new AiChatRequest(memberId, question, history == null ? List.of() : history))
                     .retrieve()
                     .body(AiChatResponse.class);
             if (response == null || response.answer() == null) {

@@ -1,5 +1,6 @@
 package com.lgcns.miniproject1.chat;
 
+import com.lgcns.miniproject1.aiclient.AiChatRequest;
 import com.lgcns.miniproject1.chat.dto.ChatMessageResponse;
 import com.lgcns.miniproject1.chat.dto.ChatRoomResponse;
 import com.lgcns.miniproject1.chat.dto.SourceResponse;
@@ -41,10 +42,27 @@ public class ChatHistoryService {
     private final MemberRepository memberRepository;
     private final ObjectMapper objectMapper;
 
-    /** 이어서 물을 대화방이 내 것인지 AI를 부르기 전에 확인한다. 없거나 남의 것이면 404 */
+    /** AI에게 보낼 앞 대화 글자 수 상한. 넘으면 오래된 줄부터 뺀다(토큰 비용·응답 시간 보호) */
+    static final int HISTORY_MAX_CHARS = 6000;
+
+    /**
+     * 이어서 물을 대화방이 내 것인지 확인하고(없거나 남의 것이면 404), AI에게 보낼 앞 대화를 돌려준다.
+     * 최근 20줄(질문·답 10번)까지, 오래된 것부터. 글자 수가 많으면 오래된 줄부터 뺀다.
+     * 질문과 답은 늘 짝으로 저장되므로 맨 앞이 답(assistant)으로 시작하면 그 줄도 뺀다.
+     */
     @Transactional(readOnly = true)
-    public void checkRoom(Long memberId, Long roomId) {
+    public List<AiChatRequest.HistoryMessage> loadHistory(Long memberId, Long roomId) {
         findMyRoom(memberId, roomId);
+        List<ChatMessage> recent = new ArrayList<>(chatMessageRepository.findTop20ByRoomIdOrderByCreatedAtDescIdDesc(roomId));
+        Collections.reverse(recent); // 오래된 것부터
+
+        int total = recent.stream().mapToInt(m -> m.getContent().length()).sum();
+        while (!recent.isEmpty() && (total > HISTORY_MAX_CHARS || recent.get(0).getRole() == ChatRole.ASSISTANT)) {
+            total -= recent.remove(0).getContent().length();
+        }
+        return recent.stream()
+                .map(m -> new AiChatRequest.HistoryMessage(m.getRole() == ChatRole.USER ? "user" : "assistant", m.getContent()))
+                .toList();
     }
 
     /**
