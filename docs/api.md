@@ -39,21 +39,50 @@
 | A | GET `/chat/rooms?page=0&size=20` | 토큰 필요. size 1~100 | 내 채팅 목록(사이드). content는 `[{id, title, lastMessageAt}]`, 최근에 대화한 방부터. title은 첫 질문 앞 30자 |
 | A | GET `/chat/messages?roomId=1&page=0&size=50` | 토큰 필요. roomId 필수, size 1~100 | 그 대화방의 기록. 남의 방·없는 방은 404 `CHAT_ROOM_NOT_FOUND`. content는 말풍선 배열 `[{id, role(USER·ASSISTANT), content, sources, toolName, createdAt}]`, page·size·totalElements·totalPages·first·last. page 0이 가장 최근이고, 한 페이지 안은 오래된 것부터 |
 | A | GET `/categories` | 토큰 필요 | 과목 배열 `[{id, name}]`, 정해 둔 순서(Java, Spring, DB, Frontend, AI). 페이징 없음 |
-| B | GET `/studies?page=0&size=10&sort=createdAt,desc` | 페이지는 0부터 | content, number, size, totalPages, totalElements |
-| B | POST `/studies` | title | 201 · id, title |
-| B | GET `/studies/{id}` | 경로의 스터디 번호 | id, title, joined, isOwner |
-| B | PATCH `/studies/{id}` | 운영자만 title 수정 | id, title |
-| B | DELETE `/studies/{id}` | 운영자만, [삭제 조건](database.md) 적용 | 204 |
-| B | POST `/studies/{id}/memberships` | 본인 참여, 본문 없음 | 201 · joined, 중복은 409 |
+| B | GET `/tils?categoryId=3&q=JPA&page=0` | 토큰 필요. categoryId·q는 선택, page는 0부터. sort·size는 받지 않음 | 내 TIL 목록. 학습 날짜 최신순(같은 날짜는 나중에 쓴 글부터) 10개. content는 카드 배열 `[{id, categoryId, categoryName, title, preview, studyDate, indexed}]`, page·size·totalElements·totalPages·first·last |
+| B | GET `/tils/{id}` | 토큰 필요 | id, categoryId, categoryName, title, content, studyDate, indexed, createdAt, updatedAt. 남의 글은 403 `TIL_FORBIDDEN`, 없는 글은 404 `TIL_NOT_FOUND` |
+| B | POST `/tils` | title, content, categoryId, studyDate | 201 · 상세와 같은 형식. 없는 과목은 404 `CATEGORY_NOT_FOUND` |
+| B | PUT `/tils/{id}` | 작성과 같음(네 칸 모두 보냄) | 상세와 같은 형식. 남의 글은 403 `TIL_FORBIDDEN`, 없는 글·과목은 404 |
+| B | DELETE `/tils/{id}` | 토큰 필요, 본문 없음 | 204. 남의 글은 403 `TIL_FORBIDDEN`, 없는 글은 404 `TIL_NOT_FOUND` |
 | C | POST `/studies/{id}/meetings` | 운영자만 startsAt, ISO 8601 시차 포함 | 201 · id, startsAt |
 | C | GET `/studies/{id}/meetings` | 참여자만 | 회차별 id, startsAt, attended 배열 |
 | C | PUT `/meetings/{id}/attendance/me` | 참여자 본인, 본문 없음 | meetingId, attended, markedAt. 재요청 시 기존 값 유지 |
 
-목록 예시
+### TIL 글 (`/tils`)
+
+작성·수정 요청
 
 ```json
-{"success":true,"data":{"content":[{"id":7,"title":"스프링 읽기","joined":true}],"number":0,"size":10,"totalPages":1,"totalElements":1}}
+{"title":"JPA 연관관계와 N+1","content":"## 문제\n목록을 조회하면 ...","categoryId":3,"studyDate":"2026-12-03"}
 ```
+
+상세 응답 (작성 201, 상세·수정 200)
+
+```json
+{"success":true,"data":{"id":42,"categoryId":3,"categoryName":"DB","title":"JPA 연관관계와 N+1","content":"## 문제\n목록을 조회하면 ...","studyDate":"2026-12-03","indexed":false,"createdAt":"2026-12-03T21:00:00","updatedAt":null}}
+```
+
+목록 응답
+
+```json
+{"success":true,"data":{"content":[{"id":42,"categoryId":3,"categoryName":"DB","title":"JPA 연관관계와 N+1","preview":"## 문제 목록을 조회하면 ...","studyDate":"2026-12-03","indexed":false}],"page":0,"size":10,"totalElements":1,"totalPages":1,"first":true,"last":true}}
+```
+
+- 모든 TIL은 본인만 봅니다. Spring은 회원 번호를 토큰에서만 읽고, 브라우저는 회원 번호를 보내지 않습니다. 목록에는 내 글만 나옵니다.
+- 입력 규칙을 어기면 400 `INVALID_INPUT`이고, 칸별 문구는 `data.errors.{칸 이름}`에 담깁니다.
+
+| 칸 | 규칙 | 문구 |
+| --- | --- | --- |
+| title | 1~100자, 공백만은 안 됨 | 제목은 1자 이상 100자 이하로 입력하세요. |
+| content | 1~20,000자, 마크다운 | 본문은 1자 이상 20,000자 이하로 입력하세요. |
+| categoryId | 필수, `GET /categories`의 id | 과목을 선택하세요. |
+| studyDate | 필수, `YYYY-MM-DD`, 오늘 이후 날짜는 안 됨 | 학습 날짜를 입력하세요. / 학습 날짜는 오늘 이전(오늘 포함)이어야 합니다. |
+
+- 제목 검색(`q`)은 앞뒤 공백을 빼고, 대소문자를 무시하고 제목에 그 글자가 들어간 글을 찾습니다. `%`·`_`도 글자 그대로 찾습니다. `q`가 비어 있으면 검색하지 않습니다.
+- 목록의 `categoryId`가 없는 과목이면 404가 아니라 빈 목록입니다.
+- `preview`는 본문의 줄바꿈·연속 공백을 한 칸으로 줄인 앞 100자이고, 더 길면 끝에 `…`를 붙입니다. 마크다운 기호는 그대로 둡니다.
+- `updatedAt`은 수정한 적 없는 글이면 `null`입니다.
+- `indexed`는 챗봇 검색용 색인이 끝났는지(`indexed_at`이 있는지)입니다. 아래 [색인 상태](#색인-상태-indexed_at)를 참고하세요.
 
 ## 챗봇
 
