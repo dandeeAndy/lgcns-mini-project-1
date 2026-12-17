@@ -76,8 +76,10 @@
 | BE1 | POST | `/api/auth/find-id` | 아이디 찾기 (가려진 아이디 안내) |
 | BE1 | POST | `/api/auth/password-reset/request` · `confirm` | 비밀번호 찾기 (메일 보안키 → 재설정) |
 | BE1 | GET | `/api/members/me` | 내 정보와 로그인 상태 |
+| BE1 | PATCH | `/api/members/me/nickname` | 마이페이지 닉네임 수정 |
 | BE1 | GET | `/api/categories` | 과목 목록 |
-| BE1 | GET | `/api/chat/messages` | 내 대화 기록 |
+| BE1 | GET | `/api/chat/rooms` | 내 채팅 목록 |
+| BE1 | GET | `/api/chat/messages?roomId=` | 대화방 하나의 기록 |
 | BE2 | GET | `/api/tils?categoryId=&q=&page=0` | 내 글 필터·검색·페이징 |
 | BE2 | GET | `/api/tils/{id}` | 원문 조회 |
 | BE2 | POST | `/api/tils` | 글 작성과 색인 |
@@ -85,7 +87,7 @@
 | BE2 | DELETE | `/api/tils/{id}` | 글과 색인 삭제 |
 | AI | POST | `/api/chat` | 질문에 대한 답변과 출처 |
 
-- **회원** — 로그인 아이디는 영문 소문자·숫자·_ 1~20자, 이메일은 100자 이하, 닉네임은 2~12자이며 셋 다 중복을 허용하지 않습니다. 비밀번호는 8~20자이고 영문과 숫자·특수문자를 섞어야 합니다.
+- **회원** — 로그인 아이디는 영문 소문자·숫자·_ 1~20자, 이메일은 100자 이하, 닉네임은 2~20자이며 셋 다 중복을 허용하지 않습니다. 비밀번호는 8~20자이고 영문과 숫자·특수문자를 섞어야 합니다.
 - **글** — 제목 1~100자, 본문 1~20,000자입니다. 과목과 오늘까지의 학습 날짜를 필수로 입력합니다. 화면의 첫 페이지는 1, API의 첫 페이지는 0입니다.
 - **튜터** — 질문은 공백만으로 구성할 수 없고 최대 500자입니다. 답변 데이터는 `{answer, sources: [{postId, title, studyDate}]}` 형식입니다. 삭제된 출처는 “삭제된 글”로 표시하고 링크를 비활성화합니다.
 - **오류** — 입력 오류는 `400`, 인증 만료는 `401`, 다른 회원의 글은 `403`, 없는 글은 `404`, 아이디·이메일 중복은 `409`입니다. `429`와 `5xx`는 재시도를 안내합니다. 공통 오류 응답에 SQL과 스택 트레이스를 포함하지 않습니다.
@@ -111,7 +113,7 @@ flowchart LR
 | --- | --- |
 | Frontend | Next.js App Router, `react-markdown`. `app/`에는 라우트만 두고 API는 `lib/api`에서 호출합니다. 공통 컴포넌트는 props를 받아 렌더링합니다. |
 | Backend | Java 17, Spring Boot 4.0.10, Maven, Spring Data JPA, Spring Security, JWT, BCrypt. Controller → Service → Repository 구조와 DTO, `@Valid`, `@RestControllerAdvice`를 사용합니다. |
-| 업무 DB | MariaDB를 기본 DataSource로 사용합니다. `member → til_post`, `category → til_post`, `member → chat_message`는 각각 1:N 관계입니다. |
+| 업무 DB | MariaDB를 기본 DataSource로 사용합니다. `member → til_post`, `category → til_post`, `member → chat_room → chat_message`는 각각 1:N 관계입니다. |
 | 검색 DB | 두 번째 DataSource를 `PgVectorStore` 전용으로 사용합니다. `DataSourceConfig`는 강사 가이드 2.7절을 따르고 Bean 메서드명으로 `vectorStore`를 쓰지 않습니다. |
 | AI | Spring Boot 내부의 Spring AI 2.0.3, `gpt-4o-mini`, `text-embedding-3-small`(1,536차원). 모델 옵션은 `application.properties`, 시스템 프롬프트는 `resources/prompts/system.st`에서 관리합니다. |
 

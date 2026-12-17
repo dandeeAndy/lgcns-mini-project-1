@@ -35,6 +35,7 @@ public enum ErrorCode {
     CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "과목을 찾을 수 없습니다."),
 
     // ===== TIL 글 (BE2) =====
+    CHAT_ROOM_NOT_FOUND(HttpStatus.NOT_FOUND, "대화를 찾을 수 없습니다."),
     TIL_NOT_FOUND(HttpStatus.NOT_FOUND, "글을 찾을 수 없습니다."),
     TIL_FORBIDDEN(HttpStatus.FORBIDDEN, "볼 수 없는 글입니다."),
     TIL_INVALID_SORT(HttpStatus.BAD_REQUEST, "정렬할 수 없는 항목입니다."),
