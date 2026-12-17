@@ -10,7 +10,7 @@ from pydantic import SecretStr
 
 from til_ai.config import Settings
 from til_ai.errors import ErrorCode, ServiceError
-from til_ai.retrieval.embeddings import build_embeddings, embed_texts
+from til_ai.retrieval.embeddings import build_embeddings, close_embeddings, embed_texts
 
 Handler = Callable[[httpx.Request], httpx.Response]
 
@@ -65,6 +65,19 @@ def test_build_embeddings_uses_settings_and_skips_token_counting():
     assert embeddings.request_timeout == 5.0
     assert embeddings.max_retries == 1
     assert embeddings.check_embedding_ctx_length is False
+
+
+def test_build_embeddings_rejects_empty_api_key():
+    with pytest.raises(RuntimeError, match="OPENAI_API_KEY"):
+        build_embeddings(Settings(_env_file=None, openai_api_key=""))
+
+
+def test_close_embeddings_closes_http_client():
+    embeddings = build_embeddings(Settings(_env_file=None, openai_api_key="sk-test"))
+
+    asyncio.run(close_embeddings(embeddings))
+
+    assert embeddings.http_async_client.is_closed
 
 
 def test_embed_texts_sends_raw_texts_and_returns_vectors_in_order():

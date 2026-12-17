@@ -6,7 +6,7 @@ import openai
 from langchain_core.embeddings import Embeddings
 from langchain_openai import OpenAIEmbeddings
 
-from til_ai.config import Settings
+from til_ai.config import Settings, require_openai_api_key
 from til_ai.errors import RATE_LIMITED_MESSAGE, UNAVAILABLE_MESSAGE, ErrorCode, ServiceError
 
 logger = logging.getLogger(__name__)
@@ -16,11 +16,17 @@ def build_embeddings(settings: Settings) -> OpenAIEmbeddings:
     return OpenAIEmbeddings(
         model=settings.embedding_model,
         dimensions=settings.embedding_dimensions,
-        api_key=settings.openai_api_key,
+        api_key=require_openai_api_key(settings),
         timeout=settings.embedding_timeout_seconds,
         max_retries=settings.embedding_max_retries,
         check_embedding_ctx_length=False,
+        http_async_client=openai.DefaultAsyncHttpxClient(),
     )
+
+
+async def close_embeddings(embeddings: OpenAIEmbeddings) -> None:
+    if embeddings.http_async_client is not None:
+        await embeddings.http_async_client.aclose()
 
 
 async def embed_texts(embeddings: Embeddings, texts: Sequence[str]) -> list[list[float]]:

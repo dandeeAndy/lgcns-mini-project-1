@@ -6,15 +6,13 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import BaseMessage
 from langchain_openai import ChatOpenAI
 
-from til_ai.config import Settings
+from til_ai.config import Settings, require_openai_api_key
 from til_ai.errors import RATE_LIMITED_MESSAGE, UNAVAILABLE_MESSAGE, ErrorCode, ServiceError
 
 logger = logging.getLogger(__name__)
 
 
 def build_chat_model(settings: Settings) -> ChatOpenAI:
-    if not settings.openai_api_key.get_secret_value():
-        raise RuntimeError("OPENAI_API_KEY가 비어 있습니다. 루트 .env에 키를 넣어 주세요.")
     return ChatOpenAI(
         model=settings.chat_model,
         temperature=settings.chat_temperature,
@@ -23,7 +21,7 @@ def build_chat_model(settings: Settings) -> ChatOpenAI:
         max_retries=settings.chat_max_retries,
         stream_chunk_timeout=settings.chat_stream_chunk_timeout_seconds,
         stream_usage=True,
-        api_key=settings.openai_api_key,
+        api_key=require_openai_api_key(settings),
     )
 
 

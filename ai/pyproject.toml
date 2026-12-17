@@ -37,4 +37,5 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = ["--import-mode=importlib"]
+addopts = ["--import-mode=importlib", "-rs"]
+markers = ["pgvector: 진짜 PGvector가 있어야 도는 통합 테스트. 닿지 않으면 건너뛴다"]

@@ -81,3 +81,10 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def require_openai_api_key(settings: Settings) -> SecretStr:
+    """OpenAI를 부르는 부품을 만들 때 키를 꺼낸다. 키가 비었으면 RuntimeError를 낸다."""
+    if not settings.openai_api_key.get_secret_value():
+        raise RuntimeError("OPENAI_API_KEY가 비어 있습니다. 루트 .env에 키를 넣어 주세요.")
+    return settings.openai_api_key
