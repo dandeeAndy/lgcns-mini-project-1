@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react';
-import styles from './ui.module.css';
+import navigation from './styles/navigation.module.css';
+import styles from './styles/input.module.css';
 
 export function Input({ className = '', ...props }: ComponentProps<'input'>) {
   return <input {...props} className={`${styles.input} ${className}`} />;
@@ -33,7 +34,7 @@ export function FilterChip({ className = '', ...props }: ButtonProps) {
 }
 
 export function PageButton({ className = '', ...props }: ButtonProps) {
-  return <button type="button" {...props} className={`${styles.pageButton} ${className}`} />;
+  return <button type="button" {...props} className={`${navigation.pageButton} ${className}`} />;
 }
 
 export function Tab({ className = '', ...props }: ButtonProps) {

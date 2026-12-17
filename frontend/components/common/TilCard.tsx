@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { CategoryBadge } from './CategoryBadge';
-import styles from './ui.module.css';
+import styles from './styles/til.module.css';
 
 export function IndexStatus({ indexed }: { indexed: boolean }) {
   return <span className={styles.index} data-indexed={indexed}>
