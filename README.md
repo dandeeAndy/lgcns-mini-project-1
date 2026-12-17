@@ -138,6 +138,7 @@ Java 17, Docker Compose, Node.js와 npm을 준비합니다. [환경변수 양식
 | --- | --- |
 | `MARIADB_ROOT_PASSWORD`, `TIL_DB_HOST`, `TIL_DB_PORT`, `TIL_DB_NAME`, `TIL_DB_USERNAME`, `TIL_DB_PASSWORD` | MariaDB 컨테이너 생성과 백엔드 연결. 저장소 루트 `.env` 하나를 `docker compose`와 백엔드가 함께 읽습니다. 내 PC의 3306을 다른 DB가 쓰면 `TIL_DB_PORT`만 바꿉니다 |
 | `VECTOR_DB_USERNAME`, `VECTOR_DB_PASSWORD` | PostgreSQL과 pgvector 연결 |
+| `TIL_DB_READONLY_USERNAME`, `TIL_DB_READONLY_PASSWORD` | AI 튜터의 기록 조회용 MariaDB 읽기 전용(SELECT) 계정. 비밀번호는 영문·숫자로 만듭니다 |
 | `JWT_SECRET` | JWT 서명 |
 | `OPENAI_API_KEY` | 백엔드의 채팅과 임베딩 요청 |
 
@@ -149,9 +150,10 @@ Java 17, Docker Compose, Node.js와 npm을 준비합니다. [환경변수 양식
 
 | 순서 | 작업 | 명령 | 확인 |
 | --- | --- | --- | --- |
-| 1 | DB 시작 | `docker compose up -d` 후 `docker compose ps` | MariaDB와 pgvector, Mailpit(비밀번호 재설정 메일함, http://localhost:8025) 컨테이너 상태 |
+| 1 | DB 시작 | `docker compose up -d --build` 후 `docker compose ps` | MariaDB와 pgvector, Mailpit(비밀번호 재설정 메일함, http://localhost:8025) 컨테이너 상태 |
 | 2 | 서버 시작 | `cd backend` 후 `./mvnw spring-boot:run` | 8080 포트, 두 DB 연결과 로그인 응답 |
-| 3 | 화면 시작 | `cd frontend` 후 처음에 `npm install`, 이어서 `npm run dev` | `http://localhost:3000/login` 접속 |
+| 3 | AI 기록 조회 권한(처음 한 번) | 서버가 테이블을 만든 뒤 `docker exec til-mariadb sh /scripts/grant-readonly.sh` | "읽기 전용 계정 준비 완료" 출력 |
+| 4 | 화면 시작 | `cd frontend` 후 처음에 `npm install`, 이어서 `npm run dev` | `http://localhost:3000/login` 접속 |
 
 Windows PowerShell에서는 `./mvnw` 대신 `.\mvnw.cmd`를 사용합니다. 로컬 CORS 허용 주소는 `http://localhost:3000`입니다. 첫 실행 후 테스트 계정으로 TIL을 한 건 작성하고 목록의 “색인됨” 표시와 튜터 출처를 확인합니다.
 
