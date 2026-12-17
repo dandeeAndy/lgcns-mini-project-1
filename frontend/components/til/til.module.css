@@ -35,24 +35,6 @@
   flex-wrap: wrap;
 }
 
-.chips button {
-  height: 26px;
-  padding: 0 11px;
-  border: 1px solid #e3e6f0;
-  border-radius: 999px;
-  background: white;
-  color: #566080;
-  font: inherit;
-  font-size: 12.5px;
-  cursor: pointer;
-}
-
-.chips button[aria-pressed='true'] {
-  background: #2f3f86;
-  color: white;
-  border-color: #2f3f86;
-}
-
 .filters input {
   width: 230px;
   height: 32px;
@@ -88,72 +70,6 @@
   text-align: center;
 }
 
-/* 게시글 카드와 튜터 반영 상태 */
-.card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 72px;
-  padding: 1px 16px;
-  border: 1px solid #e3e6f0;
-  border-radius: 12px;
-  color: #18203a;
-  text-decoration: none;
-}
-
-.card:hover {
-  border-color: #2f3f86;
-}
-
-.cardContent {
-  min-width: 0;
-  flex: 1;
-}
-
-.cardMeta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 15px;
-}
-
-.card time {
-  font-size: 11px;
-  line-height: 15px;
-  color: #667092;
-}
-
-.card h2 {
-  margin: 3px 0 1px;
-  font-family: Outfit,'Noto Sans KR',sans-serif;
-  font-size: 13px;
-  line-height: 1.4;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.card p {
-  margin: 2px 0 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: #667092;
-  font-size: 10px;
-  line-height: 1.5;
-}
-
-.index {
-  font-size: 12px;
-  font-weight: 600;
-  color: #b07400;
-  white-space: nowrap;
-}
-
-.index[data-indexed='true'] {
-  color: #22703d;
-}
-
 /* 페이지 이동 */
 .pagination {
   display: flex;
@@ -161,29 +77,6 @@
   gap: 6px;
   margin-top: auto;
   padding-top: 1px;
-}
-
-.pagination button {
-  min-width: 30px;
-  height: 30px;
-  border: 1px solid #e3e6f0;
-  border-radius: 8px;
-  background: white;
-  color: #18203a;
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.pagination button[aria-current='page'] {
-  background: #2f3f86;
-  color: white;
-  border-color: #2f3f86;
-}
-
-.pagination button:disabled {
-  opacity: .55;
-  cursor: default;
 }
 
 /* 로딩 및 오류 상태 */
@@ -291,17 +184,17 @@
   min-width: 0;
 }
 
-.metaFields label {
-  display: block;
-  width: fit-content;
-  margin: 0 0 5px 13px;
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 700;
-  text-align: center;
+.editor textarea::placeholder {
+  color: #9aa1ba;
+  opacity: 1;
 }
 
-.metaFields :is(input, select) {
+/* 과목 선택 */
+.selectControl {
+  position: relative;
+}
+
+.selectControl select {
   display: block;
   width: 100%;
   min-width: 0;
@@ -314,27 +207,7 @@
   font: inherit;
   font-size: 14px;
   font-weight: 400;
-}
-
-.metaFields input::placeholder,
-.editor textarea::placeholder {
-  color: #9aa1ba;
-  opacity: 1;
-}
-
-.metaFields .fieldError {
-  display: block;
-  height: 14px;
-  margin: 4px 0 0 13px;
-  line-height: 14px;
-}
-
-/* 과목 선택 */
-.selectControl {
-  position: relative;
-}
-
-.selectControl select {
+  box-sizing: border-box;
   appearance: none;
   padding-right: 36px;
 }
@@ -357,7 +230,7 @@
   pointer-events: none;
 }
 
-.metaFields :is(input, select):focus,
+.metaFields select:focus,
 .editor textarea:focus {
   border-color: #2f3f86;
   outline: 0;
@@ -368,7 +241,7 @@
   border-color: #e5483f;
 }
 
-.metaFields :is(input, select)[aria-invalid='true']:focus {
+.metaFields select[aria-invalid='true']:focus {
   border-color: #e5483f;
 }
 
@@ -528,12 +401,4 @@
     flex-basis: 100%;
   }
 
-  .card {
-    gap: 8px;
-    padding-inline: 12px;
-  }
-
-  .index {
-    font-size: 11px;
-  }
 }

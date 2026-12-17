@@ -1,5 +1,7 @@
 'use client';
 
+import { FilterChip } from '../../common/Controls';
+
 import type { Category } from '../types';
 import styles from '../til.module.css';
 
@@ -14,9 +16,9 @@ export interface TilFilterBarProps {
 export function TilFilterBar({ categories, category, search, onCategoryChange, onSearchChange }: TilFilterBarProps) {
   return <div className={styles.filters}>
     <div className={styles.chips}>
-      <button type="button" aria-pressed={category === 'all'} onClick={() => onCategoryChange('all')}>전체</button>
-      {categories.map(cat => <button type="button" key={cat.id}
-        aria-pressed={category === String(cat.id)} onClick={() => onCategoryChange(String(cat.id))}>{cat.name}</button>)}
+      <FilterChip aria-pressed={category === 'all'} onClick={() => onCategoryChange('all')}>전체</FilterChip>
+      {categories.map(cat => <FilterChip key={cat.id}
+        aria-pressed={category === String(cat.id)} onClick={() => onCategoryChange(String(cat.id))}>{cat.name}</FilterChip>)}
     </div>
     <input aria-label="제목으로 검색" placeholder="제목으로 검색" value={search} onChange={event => onSearchChange(event.target.value)} />
   </div>;

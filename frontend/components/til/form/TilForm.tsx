@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { ConfirmDialog } from '../../common/ConfirmDialog';
+import { FormField, Input } from '../../common/Controls';
 import { Button } from '../../common/Button';
 import styles from '../til.module.css';
 import { MarkdownView } from '../../common/MarkdownView';
@@ -68,9 +69,15 @@ export function TilForm({ id }: { id?: number }) {
     {error&&<p role="alert" className={styles.fieldError}>{error}</p>}
     <fieldset disabled={pending} className={styles.formFields}>
       <div className={styles.metaFields}>
-        <div className={styles.titleField}><label htmlFor="til-title">제목</label><input id="til-title" value={value.title} placeholder="제목을 입력하세요" maxLength={100} required aria-invalid={!!errors.title} aria-describedby="title-error" onChange={e=>change('title',e.target.value)}/><span id="title-error" className={styles.fieldError} aria-live="polite">{errors.title}</span></div>
-        <div><label htmlFor="til-category">과목</label><div className={styles.selectControl}><select id="til-category" value={value.categoryId} required data-placeholder={!value.categoryId} aria-invalid={!!errors.categoryId} aria-describedby="category-error" onChange={e=>change('categoryId',Number(e.target.value))}><option value={0} disabled>과목 선택</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><span aria-hidden="true">▾</span></div><span id="category-error" className={styles.fieldError} aria-live="polite">{errors.categoryId}</span></div>
-        <div><label htmlFor="til-date">학습 날짜</label><input id="til-date" type="date" value={value.studyDate} max={localToday()} placeholder="YYYY-MM-DD" required aria-invalid={!!errors.studyDate} aria-describedby="date-error" onChange={e=>change('studyDate',e.target.value)}/><span id="date-error" className={styles.fieldError} aria-live="polite">{errors.studyDate}</span></div>
+        <FormField className={styles.titleField} htmlFor="til-title" label="제목" errorId="title-error" error={errors.title}>
+          <Input id="til-title" value={value.title} placeholder="제목을 입력하세요" maxLength={100} required aria-invalid={!!errors.title} aria-describedby="title-error" onChange={e=>change('title',e.target.value)}/>
+        </FormField>
+        <FormField htmlFor="til-category" label="과목" errorId="category-error" error={errors.categoryId}>
+          <div className={styles.selectControl}><select id="til-category" value={value.categoryId} required data-placeholder={!value.categoryId} aria-invalid={!!errors.categoryId} aria-describedby="category-error" onChange={e=>change('categoryId',Number(e.target.value))}><option value={0} disabled>과목 선택</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><span aria-hidden="true">▾</span></div>
+        </FormField>
+        <FormField htmlFor="til-date" label="학습 날짜" errorId="date-error" error={errors.studyDate}>
+          <Input id="til-date" type="date" value={value.studyDate} max={localToday()} placeholder="YYYY-MM-DD" required aria-invalid={!!errors.studyDate} aria-describedby="date-error" onChange={e=>change('studyDate',e.target.value)}/>
+        </FormField>
       </div>
       <div className={styles.editor}>
         <div className={styles.editorPane}><label className={styles.paneLabel} htmlFor="til-content">작성</label><div className={styles.writeBox}><textarea id="til-content" required aria-invalid={!!errors.content} aria-describedby={errors.content?'content-error':'content-count'} maxLength={20000} value={value.content} placeholder={errors.content?'':'오늘의 TIL을 적어보세요'} onChange={e=>change('content',e.target.value)}/>{errors.content&&<span id="content-error" role="alert" className={styles.contentError}>{errors.content}</span>}</div></div>
