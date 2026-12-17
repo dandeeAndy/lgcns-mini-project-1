@@ -2,7 +2,6 @@ package com.lgcns.miniproject1.chat;
 
 import com.lgcns.miniproject1.chat.dto.ChatMessageResponse;
 import com.lgcns.miniproject1.chat.dto.ChatRequest;
-import com.lgcns.miniproject1.chat.dto.ChatResponse;
 import com.lgcns.miniproject1.chat.dto.ChatRoomResponse;
 import com.lgcns.miniproject1.common.ApiResponse;
 import com.lgcns.miniproject1.common.PageResponse;
@@ -19,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /** 학습 튜터 API. 회원번호는 요청에서 받지 않고 JWT에서만 꺼낸다 */
 @Validated
@@ -30,11 +30,14 @@ public class ChatController {
     private final ChatService chatService;
     private final ChatHistoryService chatHistoryService;
 
-    /** 질문 → 200 OK + 대화방 번호·답·출처. roomId 를 비우면 새 채팅. 남의 방 404, AI 오류 429/503 */
+    /**
+     * 질문 → 200 text/event-stream (progress·delta… → done 또는 error).
+     * done에는 대화방 번호(roomId)·답·출처·Tool 이름이 담긴다. roomId 를 비우면 새 채팅.
+     * 스트림을 열기 전의 오류(입력 400, 남의 방 404, AI 연결 실패 503·한도 429)는 공통 오류 JSON으로 돌려준다.
+     */
     @PostMapping
-    public ResponseEntity<ApiResponse<ChatResponse>> ask(@Valid @RequestBody ChatRequest request) {
-        return ResponseEntity.ok(ApiResponse.ok(
-                chatService.ask(SecurityUtil.currentMemberId(), request.question(), request.roomId())));
+    public SseEmitter ask(@Valid @RequestBody ChatRequest request) {
+        return chatService.ask(SecurityUtil.currentMemberId(), request.question(), request.roomId());
     }
 
     /** 내 채팅 목록(사이드). 최근 대화 순 */

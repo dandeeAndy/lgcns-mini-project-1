@@ -4,6 +4,7 @@ import com.lgcns.miniproject1.common.ApiResponse;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -12,6 +13,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -26,6 +28,7 @@ import java.util.Map;
  * 모든 컨트롤러의 예외를 한곳에서 받아 같은 모양의 JSON으로 바꾼다.
  * 응답에는 스택트레이스나 SQL을 넣지 않고, 자세한 내용은 서버 로그에만 남긴다.
  * (로그인 안 됨·권한 없음 중 필터 단계에서 막히는 것은 security 패키지의 핸들러가 같은 모양으로 응답한다.)
+ * Content-Type을 JSON으로 못 박아 둔다. 화면이 Accept: text/event-stream(학습 튜터)으로 보내도 오류는 JSON으로 간다.
  */
 @Slf4j
 @RestControllerAdvice
@@ -38,9 +41,9 @@ public class GlobalExceptionHandler {
         log.info("[BusinessException] {} - {}", code.name(), e.getMessage());
         if (e.getField() != null) {
             Map<String, Object> data = Map.of("errors", Map.of(e.getField(), code.getMessage()));
-            return ResponseEntity.status(code.getStatus()).body(ApiResponse.fail(code, code.getMessage(), data));
+            return ResponseEntity.status(code.getStatus()).contentType(MediaType.APPLICATION_JSON).body(ApiResponse.fail(code, code.getMessage(), data));
         }
-        return ResponseEntity.status(code.getStatus()).body(ApiResponse.fail(code));
+        return ResponseEntity.status(code.getStatus()).contentType(MediaType.APPLICATION_JSON).body(ApiResponse.fail(code));
     }
 
     /** @Valid 검증 실패 → 400, 칸별 오류 문구를 data.errors에 담는다 */
@@ -106,6 +109,12 @@ public class GlobalExceptionHandler {
         return error(ErrorCode.METHOD_NOT_ALLOWED);
     }
 
+    /** 학습 튜터 답을 받는 중에 화면이 연결을 끊음. 보낼 곳이 없으므로 응답하지 않고 기록만 남긴다 */
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public void handleClientGone(AsyncRequestNotUsableException e) {
+        log.info("[ClientGone] 화면이 응답을 받기 전에 연결을 끊음");
+    }
+
     /** 예상하지 못한 오류 → 500. 원인은 로그에만 남긴다 */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<?>> handleUnexpected(Exception e) {
@@ -115,10 +124,10 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<ApiResponse<?>> badRequest(Object data) {
         ErrorCode code = ErrorCode.INVALID_INPUT;
-        return ResponseEntity.status(code.getStatus()).body(ApiResponse.fail(code, code.getMessage(), data));
+        return ResponseEntity.status(code.getStatus()).contentType(MediaType.APPLICATION_JSON).body(ApiResponse.fail(code, code.getMessage(), data));
     }
 
     private ResponseEntity<ApiResponse<?>> error(ErrorCode code) {
-        return ResponseEntity.status(code.getStatus()).body(ApiResponse.fail(code));
+        return ResponseEntity.status(code.getStatus()).contentType(MediaType.APPLICATION_JSON).body(ApiResponse.fail(code));
     }
 }

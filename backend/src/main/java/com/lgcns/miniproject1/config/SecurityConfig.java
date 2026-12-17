@@ -7,6 +7,7 @@ import com.lgcns.miniproject1.security.JwtTokenProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import jakarta.servlet.DispatcherType;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
@@ -68,6 +69,8 @@ public class SecurityConfig {
                 .logout(AbstractHttpConfigurer::disable) // 로그아웃은 /api/auth/logout (AuthController)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // 학습 튜터 SSE가 끝날 때의 내부 재진입(ASYNC). 처음 요청에서 이미 인증을 통과했다
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll() // CORS 사전 요청
                         .requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login", "/api/auth/find-id",
                                 "/api/auth/check-username", "/api/auth/check-email", "/api/auth/check-nickname",

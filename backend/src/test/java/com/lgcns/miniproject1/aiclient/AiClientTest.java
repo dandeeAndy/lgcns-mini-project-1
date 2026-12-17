@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * AiClient를 진짜 HTTP로 검사한다. 테스트 안에서 작은 가짜 AI 서버(JDK HttpServer)를 띄워
- * 정상 답·오류 코드·느린 응답·깨진 JSON을 흉내 낸다. 실제 AI 서비스와 OpenAI는 부르지 않는다.
+ * 정상 SSE 답·오류 코드·느린 응답을 흉내 낸다. 실제 AI 서비스와 OpenAI는 부르지 않는다.
  */
 class AiClientTest {
 
@@ -42,6 +42,8 @@ class AiClientTest {
     private volatile int status = 200;
     private volatile String body = "";
     private volatile long delayMillis = 0;
+    private volatile String contentType = "application/json";
+    private volatile long pauseAfterBodyMillis = 0;
 
     @BeforeEach
     void startFakeAiServer() throws IOException {
@@ -71,7 +73,20 @@ class AiClientTest {
             }
         }
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-        ex.getResponseHeaders().add("Content-Type", "application/json");
+        ex.getResponseHeaders().add("Content-Type", contentType);
+        if (pauseAfterBodyMillis > 0) {
+            // 스트림처럼: 길이를 정하지 않고(chunked) 보낸 뒤 한동안 멈춘다
+            ex.sendResponseHeaders(status, 0);
+            ex.getResponseBody().write(bytes);
+            ex.getResponseBody().flush();
+            try {
+                Thread.sleep(pauseAfterBodyMillis);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+            ex.close();
+            return;
+        }
         ex.sendResponseHeaders(status, status == 204 || bytes.length == 0 ? -1 : bytes.length);
         if (bytes.length > 0 && status != 204) {
             ex.getResponseBody().write(bytes);
@@ -84,39 +99,58 @@ class AiClientTest {
         this.body = body;
     }
 
+    private static final String SSE = """
+            event: progress
+            data: {"step":"generating","message":"답을 만드는 중…"}
+
+            : ping
+
+            event: delta
+            data: {"text":"12/03 TIL에 "}
+
+            event:delta
+            data:{"text":"정리했어요"}
+
+            event: done
+            data: {"answer":"12/03 TIL에 정리했어요","sources":[{"postId":42,"title":"JPA 연관관계와 N+1","studyDate":"2026-12-03"}]}
+
+            """;
+
     @Test
-    @DisplayName("질문: 내부 토큰 헤더와 memberId·question을 보내고 답·출처·경로를 받는다")
-    void chatSuccess() {
-        respond(200, """
-                {"answer":"12/03 TIL에 정리했어요","sources":[{"postId":42,"title":"JPA 연관관계와 N+1","studyDate":"2026-12-03"}],"route":["rag","tool:my_recent_tils"]}
-                """);
+    @DisplayName("질문: 내부 토큰·memberId·question·history를 Content-Length와 함께 보내고, SSE 이벤트를 차례로 읽는다 (ping 줄은 건너뜀)")
+    void chatSuccess() throws Exception {
+        contentType = "text/event-stream";
+        respond(200, SSE);
 
-        AiChatResponse res = client.chat(7L, "N+1 해결법?", List.of(
+        try (AiChatStream stream = client.openChat(7L, "N+1 해결법?", List.of(
                 new AiChatRequest.HistoryMessage("user", "N+1이 뭐야?"),
-                new AiChatRequest.HistoryMessage("assistant", "쿼리가 N번 더 나가는 문제예요.")));
+                new AiChatRequest.HistoryMessage("assistant", "쿼리가 N번 더 나가는 문제예요.")))) {
+            assertThat(lastMethod.get()).isEqualTo("POST");
+            assertThat(lastPath.get()).isEqualTo("/internal/chat");
+            assertThat(lastToken.get()).isEqualTo(TOKEN);
+            assertThat(lastBody.get()).contains("\"memberId\":7").contains("\"question\":\"N+1 해결법?\"")
+                    .contains("\"history\":[{\"role\":\"user\",\"content\":\"N+1이 뭐야?\"},{\"role\":\"assistant\",\"content\":\"쿼리가 N번 더 나가는 문제예요.\"}]");
+            // 본문을 나눠 보내지(chunked) 않고 길이를 알려 준다
+            assertThat(lastContentLength.get()).isEqualTo(String.valueOf(lastBody.get().getBytes(StandardCharsets.UTF_8).length));
 
-        assertThat(lastMethod.get()).isEqualTo("POST");
-        assertThat(lastPath.get()).isEqualTo("/internal/chat");
-        assertThat(lastToken.get()).isEqualTo(TOKEN);
-        assertThat(lastBody.get()).contains("\"memberId\":7").contains("\"question\":\"N+1 해결법?\"")
-                .contains("\"history\":[{\"role\":\"user\",\"content\":\"N+1이 뭐야?\"},{\"role\":\"assistant\",\"content\":\"쿼리가 N번 더 나가는 문제예요.\"}]");
-        // 본문을 나눠 보내지(chunked) 않고 길이를 알려 준다
-        assertThat(lastContentLength.get()).isEqualTo(String.valueOf(lastBody.get().getBytes(StandardCharsets.UTF_8).length));
-        assertThat(res.answer()).isEqualTo("12/03 TIL에 정리했어요");
-        assertThat(res.sources()).containsExactly(new AiChatResponse.Source(42L, "JPA 연관관계와 N+1", "2026-12-03"));
-        assertThat(AiClient.toolsOf(res)).containsExactly("my_recent_tils");
+            assertThat(stream.next()).isEqualTo(new AiChatEvent("progress", "{\"step\":\"generating\",\"message\":\"답을 만드는 중…\"}"));
+            assertThat(stream.next()).isEqualTo(new AiChatEvent("delta", "{\"text\":\"12/03 TIL에 \"}"));
+            assertThat(stream.next()).isEqualTo(new AiChatEvent("delta", "{\"text\":\"정리했어요\"}")); // 콜론 뒤 공백 없어도 됨
+            assertThat(stream.next().name()).isEqualTo("done");
+            assertThat(stream.next()).isNull(); // 스트림 끝
+        }
     }
 
     @Test
-    @DisplayName("질문: 429는 AI_RATE_LIMITED, 400은 INVALID_INPUT")
+    @DisplayName("질문: 스트림을 열기 전 429는 AI_RATE_LIMITED, 400은 INVALID_INPUT")
     void chatClientErrors() {
         respond(429, "{\"code\":\"AI_RATE_LIMITED\",\"message\":\"...\"}");
-        assertThatThrownBy(() -> client.chat(1L, "q", List.of()))
+        assertThatThrownBy(() -> client.openChat(1L, "q", List.of()))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.AI_RATE_LIMITED);
 
-        respond(400, "{\"code\":\"VALIDATION_FAILED\",\"message\":\"...\"}");
-        assertThatThrownBy(() -> client.chat(1L, "q", List.of()))
+        respond(400, "{\"code\":\"QUESTION_TOO_LONG\",\"message\":\"...\"}");
+        assertThatThrownBy(() -> client.openChat(1L, "q", List.of()))
                 .extracting("errorCode").isEqualTo(ErrorCode.INVALID_INPUT);
     }
 
@@ -125,28 +159,35 @@ class AiClientTest {
     void chatServerErrors() {
         for (int code : List.of(401, 404, 405, 500, 503)) {
             respond(code, "{\"code\":\"X\",\"message\":\"...\"}");
-            assertThatThrownBy(() -> client.chat(1L, "q", List.of()))
+            assertThatThrownBy(() -> client.openChat(1L, "q", List.of()))
                     .as("status %d", code)
                     .extracting("errorCode").isEqualTo(ErrorCode.AI_UNAVAILABLE);
         }
     }
 
     @Test
-    @DisplayName("질문: 시간 초과·연결 실패·깨진 JSON·answer 없음도 AI_UNAVAILABLE")
+    @DisplayName("질문: 응답 헤더가 늦거나 AI 서비스가 꺼져 있으면 AI_UNAVAILABLE")
     void chatUnavailable() {
-        delayMillis = 1500; // 타임아웃 800ms보다 길게
-        respond(200, "{\"answer\":\"늦은 답\",\"sources\":[],\"route\":[]}");
-        assertThatThrownBy(() -> client.chat(1L, "q", List.of())).extracting("errorCode").isEqualTo(ErrorCode.AI_UNAVAILABLE);
+        delayMillis = 1500; // 이벤트 대기 800ms보다 길게
+        respond(200, SSE);
+        assertThatThrownBy(() -> client.openChat(1L, "q", List.of())).extracting("errorCode").isEqualTo(ErrorCode.AI_UNAVAILABLE);
         delayMillis = 0;
 
-        respond(200, "{not json");
-        assertThatThrownBy(() -> client.chat(1L, "q", List.of())).extracting("errorCode").isEqualTo(ErrorCode.AI_UNAVAILABLE);
-
-        respond(200, "{\"sources\":[],\"route\":[]}");
-        assertThatThrownBy(() -> client.chat(1L, "q", List.of())).extracting("errorCode").isEqualTo(ErrorCode.AI_UNAVAILABLE);
-
         server.stop(0); // 서버가 꺼진 상태
-        assertThatThrownBy(() -> client.chat(1L, "q", List.of())).extracting("errorCode").isEqualTo(ErrorCode.AI_UNAVAILABLE);
+        assertThatThrownBy(() -> client.openChat(1L, "q", List.of())).extracting("errorCode").isEqualTo(ErrorCode.AI_UNAVAILABLE);
+    }
+
+    @Test
+    @DisplayName("질문: 스트림을 연 뒤 이벤트 사이가 너무 길면 SocketTimeoutException (ChatService가 error 이벤트로 바꿈)")
+    void chatIdleTimeout() throws Exception {
+        contentType = "text/event-stream";
+        respond(200, "event: progress\ndata: {\"step\":\"generating\",\"message\":\"...\"}\n\n");
+        pauseAfterBodyMillis = 1500; // 첫 이벤트 뒤 아무것도 안 보냄
+
+        try (AiChatStream stream = client.openChat(1L, "q", List.of())) {
+            assertThat(stream.next().name()).isEqualTo("progress");
+            assertThatThrownBy(stream::next).isInstanceOf(java.net.SocketTimeoutException.class);
+        }
     }
 
     @Test
