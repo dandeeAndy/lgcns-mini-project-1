@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import styles from './styles/navigation.module.css';
 
 export function Logo({ href = '/' }: { href?: string }) {
@@ -12,10 +12,13 @@ export function AuthHeader({ href }: { href?: string }) {
   return <header className={styles.header}><Logo href={href} /></header>;
 }
 
-export function NavItem({ href, active, children }: {
+export function NavItem({ href, active, children, title, onNavigate }: {
   href: string; active?: boolean; children: ReactNode;
+  title?: string;
+  onNavigate?: ComponentProps<typeof Link>['onNavigate'];
 }) {
   return <Link href={href} aria-current={active ? 'page' : undefined}
+    title={title} onNavigate={onNavigate}
     className={active ? styles.navItem + ' ' + styles.active : styles.navItem}>
     {children}
   </Link>;

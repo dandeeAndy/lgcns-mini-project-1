@@ -1,0 +1,47 @@
+.header { height: 56px; display: flex; align-items: center; padding-inline: 20px; background: var(--surface); }
+.header a { font-size: 18px; }
+.main { min-height: calc(100dvh - 56px); padding: 32px 16px; background: #f6f7fb; }
+.card, .wideCard { width: 100%; max-width: 360px; margin: 0 auto; padding: 24px; display: grid; gap: 12px; background: var(--surface); border-radius: 12px; }
+.wideCard { max-width: 720px; }
+.heading { display: grid; gap: 4px; }
+.card h1, .wideCard h1 { font-size: 1.45rem; }
+.heading p { color: var(--muted); font-size: .8rem; }
+.form, .signupForm, .field, .fullField { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.form { gap: 12px; }
+.field, .fullField { gap: 3px; }
+.field label, .fullField label { font-size: .8rem; font-weight: 700; }
+.labelRow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.labelRow small { color: var(--muted); font-size: .72rem; }
+.inputRow { width: 100%; min-width: 0; position: relative; }
+:is(.field, .fullField) input, .primary { display: block; width: 100%; min-width: 0; min-height: 38px; border: 1px solid var(--input-line); border-radius: 7px; }
+:is(.field, .fullField) input { background: white; padding: 8px 12px; color: var(--text); }
+:is(.field, .fullField) input[aria-invalid="true"] { border-color: var(--danger); }
+.field .secret { padding-inline-end: 68px; }
+.toggle { position: absolute; inset-block: 1px; inset-inline-end: 1px; padding-inline: 12px; border: 0; border-radius: 5px; background: transparent; color: var(--primary); font-size: .75rem; font-weight: 700; }
+.primary { margin: 0; padding: 8px 12px; text-align: center; font-weight: 700; background: var(--primary); color: white; border-color: var(--primary); }
+.primary:hover:not(:disabled) { background: var(--primary-hover); }
+.primary:disabled { opacity: .55; }
+.toggle:hover { background: var(--active); }
+.alternate { text-align: center; color: var(--muted); font-size: .85rem; }
+.alternate a { font-weight: 700; }
+.help, .error { font-size: .8rem; }
+.help { color: var(--muted); }
+.error { color: var(--danger); }
+.notice, .alert { font-size: .8rem; padding: 8px 12px; border-radius: 7px; overflow-wrap: anywhere; }
+.notice { background: var(--active); color: var(--primary); }
+.alert { color: var(--danger); background: var(--danger-bg); }
+
+
+.signupForm { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
+.fullField, .actions { grid-column: 1 / -1; }
+.actions { display: grid; gap: 12px; }
+.signupForm .actions { width: min(360px, 100%); grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.primary, .secondary { display: grid; place-items: center; min-height: 42px; text-decoration: none; font-size: 14px; border-radius: 6px; }
+.secondary { border: 1px solid var(--input-line); color: var(--primary); font-weight: 700; }
+.remember, .links { display: flex; align-items: center; gap: 7px; font-size: 12px; }
+.remember input { width: 16px; height: 16px; margin: 0; accent-color: var(--primary); }
+.links { justify-content: center; gap: 14px; }
+.links a, .back { text-align: center; color: var(--primary); font-size: 12px; font-weight: 700; text-decoration: none; }
+.field input, .fullField input { font-size: 13px; }
+.help, .error { font-size: 12px; }
+@media (max-width: 560px) { .signupForm { grid-template-columns: 1fr; } }
