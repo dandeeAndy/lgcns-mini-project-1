@@ -11,6 +11,9 @@ services:
       MARIADB_DATABASE: ${TIL_DB_NAME:-til_db}
       MARIADB_USER: ${TIL_DB_USERNAME:?TIL_DB_USERNAME을 .env에 넣어 주세요}
       MARIADB_PASSWORD: ${TIL_DB_PASSWORD:?TIL_DB_PASSWORD를 .env에 넣어 주세요}
+      # AI Tool용 읽기 전용 계정 (선택). docker/mariadb/grant-readonly.sh가 이 값으로 계정을 만든다
+      TIL_DB_READONLY_USERNAME: ${TIL_DB_READONLY_USERNAME:-}
+      TIL_DB_READONLY_PASSWORD: ${TIL_DB_READONLY_PASSWORD:-}
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
@@ -19,6 +22,7 @@ services:
       - "${TIL_DB_PORT:-3306}:3306"
     volumes:
       - mariadb-data:/var/lib/mysql
+      - ./docker/mariadb:/scripts:ro
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s
