@@ -3,6 +3,7 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from til_ai.errors import ErrorCode, ServiceError
@@ -25,10 +26,18 @@ _CODE_BY_HTTP_STATUS: dict[int, tuple[ErrorCode, str]] = {
 }
 
 
+UNEXPECTED_ERROR_MESSAGE = "AI 서비스가 지금 응답할 수 없습니다."
+
+
+class ErrorBody(BaseModel):
+    code: ErrorCode
+    message: str
+
+
 def _error_response(code: ErrorCode, message: str, status_code: int | None = None) -> JSONResponse:
     return JSONResponse(
         status_code=status_code or STATUS_BY_CODE[code],
-        content={"code": code, "message": message},
+        content=ErrorBody(code=code, message=message).model_dump(mode="json"),
     )
 
 
@@ -51,7 +60,7 @@ async def _handle_http_exception(_: Request, exc: StarletteHTTPException) -> JSO
 
 
 async def _handle_unexpected_error(_: Request, __: Exception) -> JSONResponse:
-    return _error_response(ErrorCode.AI_UNAVAILABLE, "AI 서비스가 지금 응답할 수 없습니다.")
+    return _error_response(ErrorCode.AI_UNAVAILABLE, UNEXPECTED_ERROR_MESSAGE)
 
 
 def register_error_handlers(app: FastAPI) -> None:

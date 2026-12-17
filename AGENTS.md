@@ -26,7 +26,7 @@ This block is written and re-added by `next dev` (see `node_modules/next/dist/se
 | LLM · 임베딩 | OpenAI `gpt-4o-mini`, `text-embedding-3-small` (1536차원) |
 | DB | MariaDB :3306 (Spring JPA가 쓰고, AI 서비스는 읽기 전용 계정으로 조회), PGvector :5432 (AI 서비스만 씀) |
 | Frontend | Next.js (App Router), `react-markdown` |
-| 실행 | Docker Compose (MariaDB · PGvector) |
+| 실행 | Docker Compose (MariaDB · PGvector · AI 서비스) |
 
 - 웹 검색 등 외부 실시간 데이터는 쓰지 않는다.
 - Spring Boot는 MariaDB DataSource 하나만 쓴다. PGvector 연결과 Spring AI 의존성은 Spring에 두지 않는다(AI 서비스가 맡는다).
@@ -39,7 +39,7 @@ This block is written and re-added by `next dev` (see `node_modules/next/dist/se
 | --- | --- | --- |
 | BE1 (공통 기반) | 프로젝트 생성, `DataSourceConfig`, 회원가입·로그인 JWT, CORS, 공통 오류 응답, Category, ChatMessage, `/api/members/me`, `/api/categories`, `/api/chat/messages`, `POST /api/chat`(AI 서비스로 중계), AI 클라이언트(질문·색인·색인 삭제 호출) | `config/`, `security/`, `exception/`, `member/`, `category/`, `chat/`, `aiclient/`, `pom.xml`, `application.properties`, `docker-compose.yml` |
 | BE2 (TIL 글) | TilPost 엔티티, 작성·수정·삭제·상세·목록 API, 소유자 검증, 저장·수정·삭제 뒤 AI 클라이언트로 색인 요청, `indexed_at` 관리와 기동 시 재색인 | `til/` (엔티티, Repository, Service, Controller, DTO) |
-| AI | Python AI 서비스: 내부 API(질문, 색인, 색인 삭제), RAG, `@tool` 2개(`my_recent_tils(days)`: 최근 N일 글 목록, `my_til_count_by_category()`: 과목별 글 개수), 시스템 프롬프트, 평가 질문 | `ai/` 전체(`src/til_ai/`, `prompts/`, `tests/`) |
+| AI | Python AI 서비스: 내부 API(질문, 색인, 색인 삭제), RAG, `@tool` 2개(`my_recent_tils(days)`: 최근 N일 글 목록, `my_til_count_by_category()`: 과목별 글 개수), 시스템 프롬프트, 평가 질문 | `ai/` 전체(`src/til_ai/`, `tests/`) |
 | FE1 | 로그인·회원가입·챗봇 화면, API 클라이언트, 인증 처리 | `app/login`, `app/signup`, `app/chat`, `components/auth`, `components/chat`, `lib/api` |
 | FE2 | TIL 목록·상세·작성·수정 화면, 공통 컴포넌트 | `app/tils/**`, `components/til`, `components/common` |
 
@@ -56,7 +56,7 @@ This block is written and re-added by `next dev` (see `node_modules/next/dist/se
 | 1일차 끝 | BE2 → FE2 | Postman으로 확인한 TIL 작성·수정·삭제·상세 API |
 | 2일차 오전 초 | BE1·BE2 → AI | Tool이 읽을 `til_post`·`category` 테이블·컬럼 이름 확정 |
 | 2일차 오전 초 | BE1 → AI | MariaDB 읽기 전용(SELECT) 계정. 계정 정보는 팀 메신저로 보내고, 받은 사람이 자기 `.env`에 넣는다 |
-| 2일차 오전 | AI·BE1 → FE1 | 챗 응답 형식 `{answer, sources:[{postId, title, studyDate}]}`와 오류 형식 |
+| 2일차 오전 | AI·BE1 → FE1 | 챗 SSE 이벤트(`progress`, `delta`, `done`의 `{answer, sources:[{postId, title, studyDate}]}`, `error`)와 오류 형식 |
 
 ## 4. 지켜야 할 규칙
 
@@ -76,16 +76,16 @@ This block is written and re-added by `next dev` (see `node_modules/next/dist/se
 - 입력은 `@Valid`로 검증한다. 빈 질문과 길이 초과는 LLM을 부르지 않고 400을 돌려준다.
 - 예외는 `@RestControllerAdvice` 한 곳에서 공통 오류 형식으로 바꾼다. 스택 트레이스·SQL을 응답에 넣지 않는다.
 - Spring은 AI 서비스를 AI 클라이언트 클래스 한 곳에서만 부른다. 주소는 `AI_SERVICE_URL`, 헤더는 `X-Internal-Token: {AI_INTERNAL_TOKEN}`이다. 요청·응답과 타임아웃은 `docs/api.md`의 내부 API 절을 따른다.
-- `/api/chat`에서 AI 서비스 연결이 실패하거나 타임아웃이 나면 Spring은 503 `AI_UNAVAILABLE`을 돌려준다. 색인·색인 삭제 호출의 오류는 로그에만 남기고 TIL API 응답을 바꾸지 않는다.
+- `/api/chat`은 AI 서비스의 SSE 이벤트를 화면에 그대로 넘기고, `done`을 받은 뒤 대화 기록을 저장한다. AI 서비스 연결이 실패하면 503 `AI_UNAVAILABLE`을 돌려주고, 스트림을 연 뒤 30초 동안 아무것도 받지 못하거나, `done`·`error` 없이 스트림이 끝나면 화면에 `error` 이벤트(`AI_UNAVAILABLE`)를 보낸다. 색인·색인 삭제 호출의 오류는 로그에만 남기고 TIL API 응답을 바꾸지 않는다.
 - 테스트에서는 AI 서비스를 부르지 않는다. AI 클라이언트는 `@MockitoBean`으로 대체한다.
 - 엔티티는 4개(member, category, til_post, chat_message)이고 1:N 관계는 3개다. 새 엔티티를 더하지 않는다.
 
 ### 4.3 AI (Python 서비스 `ai/`)
 
 - Python 3.12, 의존성은 `uv`로 관리한다. 패키지는 `uv add`로만 추가하고 `pyproject.toml`과 `uv.lock`을 함께 커밋한다.
-- 패키지 의존 방향은 `api → services → llm·rag·tools → db`이다. `fastapi`는 `api/`와 앱을 만드는 `main.py`에서만 import한다. 아래 층이 위 층을 import하지 않는다.
+- 패키지 의존 방향은 `api → agents·indexing`, `agents → agentkit·retrieval·db`, `indexing → retrieval`이다. `agentkit`·`retrieval`·`db`는 `agents`·`indexing`·`api`를 import하지 않는다. `retrieval`은 PGvector를 쓰고 til_db(`db/`)는 쓰지 않는다. `fastapi`는 `api/`와 앱을 만드는 `main.py`에서만 import한다.
 - 모델 이름과 옵션(temperature, k, 점수 기준)은 `config.py`의 `Settings`와 `.env`로만 바꾼다. `config.py` 밖의 코드에 모델 옵션 값을 직접 쓰지 않는다.
-- 프롬프트는 `ai/prompts/system.md`에만 둔다. 코드에 프롬프트 문자열을 넣지 않는다.
+- 프롬프트는 에이전트 폴더의 `prompt.md`(학습 튜터는 `ai/src/til_ai/agents/tutor/prompt.md`)에만 둔다. 코드에 프롬프트 문자열을 넣지 않는다.
 - 역할은 "학습 튜터"로 고정한다. 내 TIL에 있는 내용만 근거로 답하고, 근거 글의 제목과 날짜를 밝힌다. 없으면 "TIL에 기록이 없다"고 답한다.
 - AI 서비스는 memberId를 Spring이 보낸 내부 API 요청에서만 읽는다. AI 서비스는 요청마다 memberId를 묶은 Tool 함수를 새로 만들고, LLM이 채우는 Tool 인자에는 memberId를 넣지 않는다.
 - Tool은 `my_recent_tils(days)`(최근 N일 글의 제목·과목·날짜)와 `my_til_count_by_category()`(과목별 글 개수) 두 개다. Tool은 MariaDB를 SELECT 권한만 있는 계정으로 읽는다.
@@ -147,4 +147,4 @@ This block is written and re-added by `next dev` (see `node_modules/next/dist/se
 - [ ] 빈 질문·길이 초과가 400을 돌려주고 LLM을 부르지 않는다
 - [ ] 저장소에 키·비밀번호가 없고 `.env.example`이 있다
 - [ ] AI 서비스를 내부 토큰 없이 부르면 401이 된다
-- [ ] 다른 PC에서 `docker compose up -d` → `ai/`에서 `uv run uvicorn til_ai.main:app --port 8000` → `./mvnw spring-boot:run` → `npm run dev` 순서로 실행된다
+- [ ] 다른 PC에서 `docker compose up -d --build`(DB와 AI 서비스) → `./mvnw spring-boot:run` → `npm run dev` 순서로 실행된다

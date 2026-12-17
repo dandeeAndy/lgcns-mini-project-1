@@ -22,7 +22,7 @@ Claude Code가 이 저장소에서 작업할 때 읽는 파일이다. 팀 규칙
 | LLM · 임베딩 | OpenAI `gpt-4o-mini`, `text-embedding-3-small` (1536차원) |
 | DB | MariaDB :3306 (Spring JPA가 쓰고, AI 서비스는 읽기 전용 계정으로 조회), PGvector :5432 (AI 서비스만 씀) |
 | Frontend | Next.js (App Router), `react-markdown` |
-| 실행 | Docker Compose (MariaDB, PGvector) |
+| 실행 | Docker Compose (MariaDB, PGvector, AI 서비스) |
 
 - 웹 검색 등 외부 실시간 데이터는 쓰지 않는다.
 - 엔티티는 4개(member, category, til_post, chat_message)이고 1:N 관계는 3개다. 새 엔티티를 더하지 않는다.
@@ -35,7 +35,7 @@ Claude Code가 이 저장소에서 작업할 때 읽는 파일이다. 팀 규칙
 | --- | --- | --- |
 | BE1 (공통 기반) | 프로젝트 생성, `DataSourceConfig`, 회원가입·로그인 JWT, CORS, 공통 오류 응답, Category, ChatMessage, `/api/members/me`, `/api/categories`, `/api/chat/messages`, `POST /api/chat`(AI 서비스로 중계), AI 클라이언트(질문·색인·색인 삭제 호출) | `config/`, `security/`, `exception/`, `member/`, `category/`, `chat/`, `aiclient/`, `pom.xml`, `application.properties`, `docker-compose.yml` |
 | BE2 (TIL 글) | TilPost 엔티티, 작성·수정·삭제·상세·목록 API, 소유자 검증, 저장·수정·삭제 뒤 AI 클라이언트로 색인 요청, `indexed_at` 관리와 기동 시 재색인 | `til/` (엔티티, Repository, Service, Controller, DTO) |
-| AI | Python AI 서비스: 내부 API(질문, 색인, 색인 삭제), RAG, `@tool` 2개(`my_recent_tils(days)`: 최근 N일 글 목록, `my_til_count_by_category()`: 과목별 글 개수), 시스템 프롬프트, 평가 질문 | `ai/` 전체(`src/til_ai/`, `prompts/`, `tests/`) |
+| AI | Python AI 서비스: 내부 API(질문, 색인, 색인 삭제), RAG, `@tool` 2개(`my_recent_tils(days)`: 최근 N일 글 목록, `my_til_count_by_category()`: 과목별 글 개수), 시스템 프롬프트, 평가 질문 | `ai/` 전체(`src/til_ai/`, `tests/`) |
 | FE1 | 로그인·회원가입·챗봇 화면, API 클라이언트, 인증 처리 | `app/login`, `app/signup`, `app/chat`, `components/auth`, `components/chat`, `lib/api` |
 | FE2 | TIL 목록·상세·작성·수정 화면, 공통 컴포넌트 | `app/tils/**`, `components/til`, `components/common` |
 
@@ -52,13 +52,13 @@ Claude Code가 이 저장소에서 작업할 때 읽는 파일이다. 팀 규칙
 | 1일차 끝 | BE2 → FE2 | Postman으로 확인한 TIL 작성·수정·삭제·상세 API |
 | 2일차 오전 초 | BE1·BE2 → AI | Tool이 읽을 `til_post`·`category` 테이블·컬럼 이름 확정 |
 | 2일차 오전 초 | BE1 → AI | MariaDB 읽기 전용(SELECT) 계정. 계정 정보는 팀 메신저로 보내고, 받은 사람이 자기 `.env`에 넣는다 |
-| 2일차 오전 | AI·BE1 → FE1 | 챗 응답 형식 `{answer, sources:[{postId, title, studyDate}]}`와 오류 형식 |
+| 2일차 오전 | AI·BE1 → FE1 | 챗 SSE 이벤트(`progress`, `delta`, `done`의 `{answer, sources:[{postId, title, studyDate}]}`, `error`)와 오류 형식 |
 
 ## 4. 작업 시작 전에
 
 1. 요청한 사람의 담당(BE1, BE2, AI, FE1, FE2)을 확인한다. 모르면 먼저 묻는다. 담당 밖 파일은 고치지 않고, 바꿀 내용만 정리해서 알려준다.
 2. 현재 브랜치를 확인한다(`git branch --show-current`). `main`이나 `develop`이면 작업하지 않고 `feature/<담당>-<설명>` 브랜치를 만들자고 제안한다.
-3. 기능이 작업 지도와 이 파일에 있는지 확인한다. 없는 기능(새 엔티티, 웹 검색, 스트리밍, Refresh Token 등)은 만들지 않고 먼저 묻는다.
+3. 기능이 작업 지도와 이 파일에 있는지 확인한다. 없는 기능(새 엔티티, 웹 검색, Refresh Token 등)은 만들지 않고 먼저 묻는다.
 4. 설계 근거는 `docs/` 산출물에서 찾는다. 코드와 문서가 다르면 임의로 고르지 말고 알려준다.
 
 | 문서 | 볼 때 |
@@ -74,9 +74,10 @@ Claude Code가 이 저장소에서 작업할 때 읽는 파일이다. 팀 규칙
 ## 5. 자주 쓰는 명령
 
 ```bash
-# DB (MariaDB :3306, PGvector :5432)
-docker compose up -d
+# DB와 AI 서비스 (MariaDB :3306, PGvector :5432, AI 서비스 :8000)
+docker compose up -d --build                # ai/ 코드가 바뀌었으면 이미지를 다시 만든다
 docker compose ps
+docker compose logs -f ai                   # ai가 Restarting이면 원인(예: OPENAI_API_KEY 비어 있음)을 본다
 
 # Backend
 cd backend
@@ -84,7 +85,9 @@ cd backend
 ./mvnw test
 ./mvnw test -Dtest=TilServiceTest          # 한 클래스만
 
-# AI 서비스 (FastAPI :8000)
+# AI 서비스 (FastAPI :8000)를 --reload로 개발할 때
+docker compose up -d mariadb                # DB만 띄운다(ai 이미지 빌드가 실패할 때도 이 명령을 쓴다)
+docker compose stop ai                      # compose의 AI 서비스가 떠 있으면 끈다(8000 포트)
 cd ai
 uv sync                                     # 처음 한 번, 의존성 설치
 uv run uvicorn til_ai.main:app --reload --port 8000
@@ -98,6 +101,7 @@ npm run lint && npm run build
 ```
 
 - 실패한 테스트를 고칠 때는 실패한 것만 다시 돌린다. PR 직전에 전체를 한 번 돌린다.
+- 루트 `.env`를 고친 뒤에는 `docker compose up -d`로 컨테이너를 다시 만든다. `docker compose restart`는 바뀐 `.env`를 읽지 않는다.
 - `.env`가 없어서 기동이 안 되면 `.env.example`을 복사하라고 안내한다. 값을 대신 만들어 넣지 않는다.
 
 ## 6. 코드 규칙
@@ -117,7 +121,7 @@ npm run lint && npm run build
 - Spring Boot **4.0.10** 기준이다. 3.x 예제를 그대로 쓰지 않는다. 예를 들어 `DataSourceProperties`는 `org.springframework.boot.jdbc.autoconfigure` 패키지에 있다.
 - Spring Boot는 MariaDB DataSource 하나만 쓴다. PGvector 연결, `PgVectorStore`, Spring AI 의존성은 Spring에 두지 않는다(AI 서비스가 맡는다).
 - Spring은 AI 서비스를 AI 클라이언트 클래스 한 곳에서만 부른다. 주소는 `AI_SERVICE_URL`, 헤더는 `X-Internal-Token: {AI_INTERNAL_TOKEN}`이다. 요청·응답과 타임아웃은 `docs/api.md`의 내부 API 절을 따른다.
-- `/api/chat`에서 AI 서비스 연결이 실패하거나 타임아웃이 나면 Spring은 503 `AI_UNAVAILABLE`을 돌려준다. 색인·색인 삭제 호출의 오류는 로그에만 남기고 TIL API 응답을 바꾸지 않는다.
+- `/api/chat`은 AI 서비스의 SSE 이벤트를 화면에 그대로 넘기고, `done`을 받은 뒤 대화 기록을 저장한다. AI 서비스 연결이 실패하면 503 `AI_UNAVAILABLE`을 돌려주고, 스트림을 연 뒤 30초 동안 아무것도 받지 못하거나, `done`·`error` 없이 스트림이 끝나면 화면에 `error` 이벤트(`AI_UNAVAILABLE`)를 보낸다. 색인·색인 삭제 호출의 오류는 로그에만 남기고 TIL API 응답을 바꾸지 않는다.
 - `controller → service → repository` 3계층을 지킨다. 엔티티를 응답으로 내보내지 않고 DTO로 바꾼다.
 - 엔티티 연관관계는 모두 `FetchType.LAZY`로 둔다. 목록은 `Page`와 `PageResponse`로 돌려준다.
 - 입력은 `@Valid`로 검증한다. 빈 질문과 길이 초과는 LLM을 부르지 않고 400을 돌려준다.
@@ -127,9 +131,9 @@ npm run lint && npm run build
 ### 6.3 AI (Python 서비스 `ai/`)
 
 - Python 3.12, 의존성은 `uv`로 관리한다. 패키지는 `uv add`로만 추가하고 `pyproject.toml`과 `uv.lock`을 함께 커밋한다.
-- 패키지 의존 방향은 `api → services → llm·rag·tools → db`이다. `fastapi`는 `api/`와 앱을 만드는 `main.py`에서만 import한다. 아래 층이 위 층을 import하지 않는다.
+- 패키지 의존 방향은 `api → agents·indexing`, `agents → agentkit·retrieval·db`, `indexing → retrieval`이다. `agentkit`·`retrieval`·`db`는 `agents`·`indexing`·`api`를 import하지 않는다. `retrieval`은 PGvector를 쓰고 til_db(`db/`)는 쓰지 않는다. `fastapi`는 `api/`와 앱을 만드는 `main.py`에서만 import한다.
 - 모델 이름과 옵션(temperature, k, 점수 기준)은 `config.py`의 `Settings`와 `.env`로만 바꾼다. `config.py` 밖의 코드에 모델 옵션 값을 직접 쓰지 않는다.
-- 프롬프트는 `ai/prompts/system.md`에만 둔다. 코드에 프롬프트 문자열을 넣지 않는다.
+- 프롬프트는 에이전트 폴더의 `prompt.md`(학습 튜터는 `ai/src/til_ai/agents/tutor/prompt.md`)에만 둔다. 코드에 프롬프트 문자열을 넣지 않는다.
 - 역할은 "학습 튜터"로 고정한다. 내 TIL에 있는 내용만 근거로 답하고, 근거 글의 제목과 날짜를 밝힌다. 없으면 "TIL에 기록이 없다"고 답한다.
 - AI 서비스는 memberId를 Spring이 보낸 내부 API 요청에서만 읽는다. AI 서비스는 요청마다 memberId를 묶은 Tool 함수를 새로 만들고, LLM이 채우는 Tool 인자에는 memberId를 넣지 않는다.
 - Tool은 `my_recent_tils(days)`(최근 N일 글의 제목·과목·날짜)와 `my_til_count_by_category()`(과목별 글 개수) 두 개다. Tool은 MariaDB를 SELECT 권한만 있는 계정으로 읽는다.
@@ -206,4 +210,4 @@ npm run lint && npm run build
 - [ ] 빈 질문·길이 초과가 400을 돌려주고 LLM을 부르지 않는다
 - [ ] 저장소에 키·비밀번호가 없고 `.env.example`이 있다
 - [ ] AI 서비스를 내부 토큰 없이 부르면 401이 된다
-- [ ] 다른 PC에서 `docker compose up -d` → `ai/`에서 `uv run uvicorn til_ai.main:app --port 8000` → `./mvnw spring-boot:run` → `npm run dev` 순서로 실행된다
+- [ ] 다른 PC에서 `docker compose up -d --build`(DB와 AI 서비스) → `./mvnw spring-boot:run` → `npm run dev` 순서로 실행된다
