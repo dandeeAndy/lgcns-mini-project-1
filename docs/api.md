@@ -128,7 +128,7 @@ Spring이 지킬 것:
 - POST 요청에 JWT를 붙여야 하므로 `EventSource` 대신 fetch로 받은 스트림을 읽습니다.
 - SSE 규격대로 읽습니다. 빈 줄로 이벤트를 나누고, `event:`·`data:` 뒤의 공백 하나는 있을 수도 없을 수도 있으며, `:`로 시작하는 줄은 무시합니다. 이벤트 하나가 여러 번에 나뉘어 도착할 수 있습니다.
 
-Tool로만 답한 경우 `sources`가 빈 배열이어도 정상입니다. 브라우저는 회원 번호를 보내지 않습니다. OpenAI 호출은 AI 서비스만 수행합니다. [질문별 기대 동작](ai.md)을 함께 확인하세요.
+기록 조회 Tool(`my_recent_tils`, `my_til_count_by_category`)로만 답한 경우 `sources`가 빈 배열이어도 정상입니다. 브라우저는 회원 번호를 보내지 않습니다. OpenAI 호출은 AI 서비스만 수행합니다. [질문별 기대 동작](ai.md)을 함께 확인하세요.
 
 ## 내부 API (Spring → AI 서비스)
 
@@ -157,8 +157,10 @@ Tool로만 답한 경우 `sources`가 빈 배열이어도 정상입니다. 브�
 }
 ```
 
+- `memberId`는 1 이상의 정수입니다. AI 서비스는 이 값으로만 검색할 글을 거릅니다.
 - `history`는 같은 채팅방의 지난 질문·답입니다(오래된 것부터). `role`은 `user`(질문)·`assistant`(튜터 답)이고, 항상 `user`로 시작합니다. 새 채팅이면 빈 배열입니다.
-- Spring은 최근 20줄(질문·답 10번)까지만 보내고, 내용이 모두 합쳐 6,000자를 넘으면 오래된 질문·답부터 뺍니다. 이번 질문(`question`)은 `history`에 넣지 않습니다.
+- Spring은 그 방의 지난 질문·답을 모두 보냅니다. 요청이 지나치게 커지지 않게 넉넉한 안전 상한은 둘 수 있지만, 모델에 맞게 자르지는 않습니다. 이번 질문(`question`)은 `history`에 넣지 않습니다.
+- AI 서비스는 모델이 한 번에 읽을 수 있는 길이 안에서 앞 대화를 씁니다. 넘치면 오래된 질문·답부터 버립니다.
 - AI 서비스는 `history`를 앞 대화로 넣어 답합니다. 앞 대화는 답의 흐름을 잇는 데만 쓰고, 출처(`sources`)는 이번 검색 결과로만 만듭니다.
 
 요청이 검증을 통과하면 AI 서비스는 200과 `Content-Type: text/event-stream`으로 응답하고, 아래 이벤트를 차례로 보냅니다. 이벤트의 `data`는 한 줄짜리 JSON입니다.
@@ -182,9 +184,11 @@ data: {"answer":"12/03 TIL에 ...","sources":[{"postId":42,"title":"JPA 연관�
 ```
 
 - 스트림은 `progress`와 `delta`가 0번 이상 오고, `done`이나 `error` 가운데 하나로 끝납니다. `progress`는 `delta` 사이에도 올 수 있습니다. `done`이나 `error` 없이 끝난 스트림은 실패로 봅니다.
-- `step`은 영문 코드이고, Spring은 모르는 `step`도 그대로 넘깁니다. 지금은 답을 만들기 전에 `generating`을 한 번 보냅니다. TIL 검색과 Tool 호출이 들어가면 `step`이 더해집니다.
+- `step`은 영문 코드이고, Spring은 모르는 `step`도 그대로 넘깁니다. 지금 `step`은 `searching`(내 TIL에서 찾는 중…)과 `generating`(답을 만드는 중…) 두 가지입니다.
+- 검색할지, 검색어를 바꿔 몇 번 다시 찾을지는 튜터(모델)가 정하므로 `progress`의 순서와 횟수는 질문마다 다릅니다. AI 서비스는 모델을 부를 때마다 `generating`을, 검색 Tool을 부를 때마다 `searching`을 보냅니다. 예를 들어 내 글 내용을 물으면 `generating` → `searching` → `generating` → `delta` … 순서이고, 인사처럼 검색하지 않는 질문은 `generating` → `delta` … 순서입니다. 화면은 마지막으로 받은 `progress`만 보여 주면 됩니다.
 - 보낼 이벤트가 15초 동안 없으면 AI 서비스는 `: ping` 주석 줄을 보냅니다. Spring은 이 줄을 무시합니다.
-- `sources`는 답의 근거가 된 글 목록이고, 같은 postId는 한 번만 들어갑니다. Tool로만 답했으면 빈 배열입니다.
+- `sources`는 답의 근거가 된 글 목록이고, 같은 postId는 한 번만 들어갑니다. 기록 조회 Tool(`my_recent_tils`, `my_til_count_by_category`)로만 답했으면 빈 배열입니다.
+- 다시 찾아도 TIL에서 근거를 찾지 못하면 튜터는 "TIL에 관련 기록이 없어요"라고 답하고, 일반 지식으로 설명하지 않습니다. 이때 `sources`는 빈 배열입니다.
 - Spring은 이벤트(`: ping` 포함) 사이를 30초까지 기다립니다. 요청 전체 시간에는 제한을 두지 않습니다. 대신 AI 서비스가 OpenAI 호출, DB 조회, Tool 호출마다 시간 제한을 따로 둡니다.
 
 ### POST /internal/index
@@ -196,8 +200,8 @@ data: {"answer":"12/03 TIL에 ...","sources":[{"postId":42,"title":"JPA 연관�
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
-| postId | 정수 | 필수 |
-| memberId | 정수 | 필수, 글 작성자 |
+| postId | 정수 | 필수, 1 이상 |
+| memberId | 정수 | 필수, 1 이상, 글 작성자 |
 | title | 문자열 | 1~100자 |
 | category | 문자열 | 필수, 과목 이름(예: `DB`) |
 | studyDate | 문자열 | 필수, `YYYY-MM-DD` |
@@ -205,9 +209,11 @@ data: {"answer":"12/03 TIL에 ...","sources":[{"postId":42,"title":"JPA 연관�
 
 같은 postId로 다시 부르면 AI 서비스는 예전 조각을 지우고 새로 색인합니다. 그래서 Spring은 수정과 재시도에 같은 API를 씁니다.
 
+AI 서비스는 본문을 조각으로 나누고 조각마다 앞에 `[제목 / 날짜]`를 붙여 임베딩합니다. 색인이 실패하면 429 `AI_RATE_LIMITED`(OpenAI 호출 한도)나 503 `AI_UNAVAILABLE`(OpenAI·PGvector 오류, 시간 초과)을 돌려줍니다. 최악에는 Spring의 10초를 넘길 수 있지만, 같은 요청을 다시 보내도 결과가 같으므로 Spring은 실패한 글을 기동할 때 다시 보내면 됩니다.
+
 ### DELETE /internal/index/{postId}
 
-AI 서비스는 그 글의 조각을 모두 지웁니다. 조각이 없어도 204를 돌려주므로, Spring이 같은 요청을 다시 보내도 결과가 같습니다.
+경로의 postId는 1 이상의 정수입니다. AI 서비스는 그 글의 조각을 모두 지웁니다. 조각이 없어도 204를 돌려주므로, Spring이 같은 요청을 다시 보내도 결과가 같습니다.
 
 ### 오류 코드
 

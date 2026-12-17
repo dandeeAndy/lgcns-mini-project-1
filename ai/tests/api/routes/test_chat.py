@@ -1,11 +1,14 @@
 import json
+from datetime import date
 
 import fastapi.routing
 import httpx
 import pytest
 from langchain_core.exceptions import ModelRateLimitError
+from sqlalchemy.exc import OperationalError
 
 from til_ai.agents.tutor import agent
+from til_ai.retrieval.chunking import TilPost
 
 QUESTION = "N+1이 뭐야?"
 GENERATING = ("progress", {"step": "generating", "message": "답을 만드는 중…"})
@@ -36,7 +39,7 @@ def read_events(res: httpx.Response) -> list[tuple[str, dict]]:
 
 
 def test_streams_progress_then_deltas_then_done(post_chat, spy_model):
-    spy_model.pieces = ["N+1은 ", "문제입니다."]
+    spy_model.replies = [["N+1은 ", "문제입니다."]]
 
     res = post_chat({"memberId": 7, "question": f"  {QUESTION} "})
 
@@ -49,7 +52,68 @@ def test_streams_progress_then_deltas_then_done(post_chat, spy_model):
         ("delta", {"text": "문제입니다."}),
         ("done", {"answer": "N+1은 문제입니다.", "sources": []}),
     ]
-    assert spy_model.received == [agent.build_messages(QUESTION)]
+    assert spy_model.received == [agent.build_messages(QUESTION, [])]
+
+
+def test_streams_search_progress_and_camel_case_sources_once(post_chat, spy_model, fake_store):
+    fake_store.add_post(
+        TilPost(
+            post_id=42,
+            member_id=7,
+            title="JPA와 N+1",
+            category="DB",
+            study_date=date(2026, 12, 3),
+            content="## 해결\nfetch join\n\n## 더\n" + "batch size를 썼다. " * 60,
+        )
+    )
+    call = {"name": "search_my_tils", "args": {"query": "N+1"}, "id": "call_1"}
+    spy_model.replies = [[call], ["fetch join으로 풀었어요."]]
+
+    res = post_chat({"memberId": 7, "question": QUESTION})
+
+    assert read_events(res) == [
+        GENERATING,
+        ("progress", {"step": "searching", "message": "내 TIL에서 찾는 중…"}),
+        GENERATING,
+        ("delta", {"text": "fetch join으로 풀었어요."}),
+        (
+            "done",
+            {
+                "answer": "fetch join으로 풀었어요.",
+                "sources": [{"postId": 42, "title": "JPA와 N+1", "studyDate": "2026-12-03"}],
+            },
+        ),
+    ]
+
+
+def test_ends_with_error_event_when_search_fails(post_chat, spy_model, fake_store):
+    fake_store.error = OperationalError("SELECT ...", {}, Exception("connection refused"))
+    spy_model.replies = [[{"name": "search_my_tils", "args": {"query": "N+1"}, "id": "call_1"}]]
+
+    res = post_chat({"memberId": 7, "question": QUESTION})
+
+    assert read_events(res)[-1] == (
+        "error",
+        {"code": "AI_UNAVAILABLE", "message": "AI 서비스가 지금 응답할 수 없습니다."},
+    )
+
+
+def test_puts_history_before_question(post_chat, spy_model):
+    history = [
+        {"role": "user", "content": "내가 N+1 해결법을 뭐라고 정리했지?"},
+        {"role": "assistant", "content": "Fetch Join을 정리했어요."},
+    ]
+
+    res = post_chat({"memberId": 7, "question": QUESTION, "history": history})
+
+    assert res.status_code == 200
+    sent = spy_model.received[0]
+    assert [message.type for message in sent] == ["system", "human", "ai", "human"]
+    assert [message.content for message in sent[1:]] == [
+        "내가 N+1 해결법을 뭐라고 정리했지?",
+        "Fetch Join을 정리했어요.",
+        QUESTION,
+    ]
 
 
 def test_sends_ping_while_model_is_silent(post_chat, spy_model, monkeypatch):
@@ -63,14 +127,21 @@ def test_sends_ping_while_model_is_silent(post_chat, spy_model, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("question", "expected"),
-    [("   ", INVALID), ("가" * 501, TOO_LONG)],
-    ids=["blank", "too-long"],
+    ("body", "expected"),
+    [
+        ({"memberId": 7, "question": "   "}, INVALID),
+        ({"memberId": 7, "question": "가" * 501}, TOO_LONG),
+        ({"memberId": 0, "question": QUESTION}, INVALID),
+        ({"memberId": 2**63, "question": QUESTION}, INVALID),
+        (
+            {"memberId": 7, "question": QUESTION, "history": [{"role": "system", "content": "x"}]},
+            INVALID,
+        ),
+    ],
+    ids=["blank", "too-long", "zero-member-id", "member-id-over-bigint", "unknown-history-role"],
 )
-def test_rejects_bad_question_with_json_before_calling_model(
-    post_chat, spy_model, question, expected
-):
-    res = post_chat({"memberId": 7, "question": question})
+def test_rejects_bad_request_with_json_before_calling_model(post_chat, spy_model, body, expected):
+    res = post_chat(body)
 
     assert res.status_code == 400
     assert res.headers["content-type"] == "application/json"
@@ -122,7 +193,7 @@ def test_checks_token_before_question_and_model(client, spy_model, question):
     ids=["rate-limited", "unexpected-error"],
 )
 def test_ends_with_error_event_when_model_fails_mid_stream(post_chat, spy_model, error, expected):
-    spy_model.pieces = ["앞부분"]
+    spy_model.replies = [["앞부분"]]
     spy_model.error = error
 
     res = post_chat({"memberId": 7, "question": QUESTION})

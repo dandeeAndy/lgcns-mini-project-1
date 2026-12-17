@@ -1,20 +1,29 @@
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import FastAPI
 
 from til_ai.agentkit.chat_model import build_chat_model, close_chat_model
 from til_ai.api.exception_handlers import register_error_handlers
-from til_ai.api.routes import chat, health
+from til_ai.api.routes import health, internal
 from til_ai.config import get_settings
+from til_ai.retrieval.embeddings import build_embeddings, close_embeddings
+from til_ai.retrieval.vector_store import open_chunk_table
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    chat_model = build_chat_model(get_settings())
-    app.state.chat_model = chat_model
-    yield
-    await close_chat_model(chat_model)
+    settings = get_settings()
+    async with AsyncExitStack() as stack:
+        chat_model = build_chat_model(settings)
+        stack.push_async_callback(close_chat_model, chat_model)
+        embeddings = build_embeddings(settings)
+        stack.push_async_callback(close_embeddings, embeddings)
+        app.state.chat_model = chat_model
+        app.state.chunk_table = await stack.enter_async_context(
+            open_chunk_table(settings, embeddings)
+        )
+        yield
 
 
 def create_app() -> FastAPI:
@@ -29,7 +38,7 @@ def create_app() -> FastAPI:
     )
     register_error_handlers(app)
     app.include_router(health.router)
-    app.include_router(chat.router)
+    app.include_router(internal.router)
     return app
 
 

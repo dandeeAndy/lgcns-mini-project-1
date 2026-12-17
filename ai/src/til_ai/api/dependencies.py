@@ -6,6 +6,7 @@ from langchain_core.language_models import BaseChatModel
 
 from til_ai.config import Settings, get_settings
 from til_ai.errors import ErrorCode, ServiceError
+from til_ai.retrieval.vector_store import ChunkTable
 
 AppSettingsDep = Annotated[Settings, Depends(get_settings)]
 
@@ -28,3 +29,10 @@ def get_chat_model(request: Request) -> BaseChatModel:
 
 
 ChatModelDep = Annotated[BaseChatModel, Depends(get_chat_model)]
+
+
+def get_chunk_table(request: Request) -> ChunkTable:
+    return request.app.state.chunk_table
+
+
+ChunkTableDep = Annotated[ChunkTable, Depends(get_chunk_table)]
