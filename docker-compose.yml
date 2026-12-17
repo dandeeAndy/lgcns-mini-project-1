@@ -1,4 +1,4 @@
-# 로컬 개발용 DB와 AI 서비스. 저장소 루트에서 `docker compose up -d --build`로 띄운다.
+# 로컬 개발용 DB, 가짜 메일함(Mailpit), AI 서비스. 저장소 루트에서 `docker compose up -d --build`로 띄운다.
 # 값은 저장소 루트의 .env에서 읽는다(.env.example을 복사해 채운다).
 # PGvector 서비스는 AI 담당이 이 파일에 추가한다.
 services:
@@ -24,6 +24,15 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  # 비밀번호 재설정 메일을 받는 가짜 메일함(실제로 발송되지 않음). 받은 메일은 http://localhost:8025 에서 본다
+  mailpit:
+    image: axllent/mailpit:v1.29
+    container_name: til-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
 
   ai:
     build: ./ai
