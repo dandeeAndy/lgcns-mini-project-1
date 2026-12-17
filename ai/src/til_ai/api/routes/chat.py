@@ -6,7 +6,7 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from til_ai.agents.tutor import agent as tutor
 from til_ai.agents.tutor.schemas import ChatRequest, TutorEvent
-from til_ai.api.dependencies import AppSettingsDep, ChatModelDep
+from til_ai.api.dependencies import AppSettingsDep, ChatModelDep, ChunkTableDep
 from til_ai.api.event_stream import server_sent_events
 
 router = APIRouter(prefix="/chat", tags=["chat"])
@@ -15,9 +15,10 @@ router = APIRouter(prefix="/chat", tags=["chat"])
 async def start_tutor(
     body: ChatRequest,
     model: ChatModelDep,
+    table: ChunkTableDep,
     settings: AppSettingsDep,
 ) -> AsyncGenerator[TutorEvent, None]:
-    return tutor.run(body, model=model, settings=settings)
+    return tutor.run(body, model=model, table=table, settings=settings)
 
 
 @router.post("", response_class=EventSourceResponse)

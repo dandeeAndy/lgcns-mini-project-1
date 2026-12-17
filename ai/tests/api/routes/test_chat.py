@@ -1,11 +1,14 @@
 import json
+from datetime import date
 
 import fastapi.routing
 import httpx
 import pytest
 from langchain_core.exceptions import ModelRateLimitError
+from sqlalchemy.exc import OperationalError
 
 from til_ai.agents.tutor import agent
+from til_ai.retrieval.chunking import TilPost
 
 QUESTION = "N+1이 뭐야?"
 GENERATING = ("progress", {"step": "generating", "message": "답을 만드는 중…"})
@@ -36,7 +39,7 @@ def read_events(res: httpx.Response) -> list[tuple[str, dict]]:
 
 
 def test_streams_progress_then_deltas_then_done(post_chat, spy_model):
-    spy_model.pieces = ["N+1은 ", "문제입니다."]
+    spy_model.replies = [["N+1은 ", "문제입니다."]]
 
     res = post_chat({"memberId": 7, "question": f"  {QUESTION} "})
 
@@ -50,6 +53,49 @@ def test_streams_progress_then_deltas_then_done(post_chat, spy_model):
         ("done", {"answer": "N+1은 문제입니다.", "sources": []}),
     ]
     assert spy_model.received == [agent.build_messages(QUESTION, [])]
+
+
+def test_streams_search_progress_and_camel_case_sources_once(post_chat, spy_model, fake_store):
+    fake_store.add_post(
+        TilPost(
+            post_id=42,
+            member_id=7,
+            title="JPA와 N+1",
+            category="DB",
+            study_date=date(2026, 12, 3),
+            content="## 해결\nfetch join\n\n## 더\n" + "batch size를 썼다. " * 60,
+        )
+    )
+    call = {"name": "search_my_tils", "args": {"query": "N+1"}, "id": "call_1"}
+    spy_model.replies = [[call], ["fetch join으로 풀었어요."]]
+
+    res = post_chat({"memberId": 7, "question": QUESTION})
+
+    assert read_events(res) == [
+        GENERATING,
+        ("progress", {"step": "searching", "message": "내 TIL에서 찾는 중…"}),
+        GENERATING,
+        ("delta", {"text": "fetch join으로 풀었어요."}),
+        (
+            "done",
+            {
+                "answer": "fetch join으로 풀었어요.",
+                "sources": [{"postId": 42, "title": "JPA와 N+1", "studyDate": "2026-12-03"}],
+            },
+        ),
+    ]
+
+
+def test_ends_with_error_event_when_search_fails(post_chat, spy_model, fake_store):
+    fake_store.error = OperationalError("SELECT ...", {}, Exception("connection refused"))
+    spy_model.replies = [[{"name": "search_my_tils", "args": {"query": "N+1"}, "id": "call_1"}]]
+
+    res = post_chat({"memberId": 7, "question": QUESTION})
+
+    assert read_events(res)[-1] == (
+        "error",
+        {"code": "AI_UNAVAILABLE", "message": "AI 서비스가 지금 응답할 수 없습니다."},
+    )
 
 
 def test_puts_history_before_question(post_chat, spy_model):
@@ -147,7 +193,7 @@ def test_checks_token_before_question_and_model(client, spy_model, question):
     ids=["rate-limited", "unexpected-error"],
 )
 def test_ends_with_error_event_when_model_fails_mid_stream(post_chat, spy_model, error, expected):
-    spy_model.pieces = ["앞부분"]
+    spy_model.replies = [["앞부분"]]
     spy_model.error = error
 
     res = post_chat({"memberId": 7, "question": QUESTION})

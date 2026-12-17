@@ -10,7 +10,7 @@ from langchain_core.messages import HumanMessage
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
-from til_ai.agentkit.chat_model import build_chat_model, close_chat_model, stream_answer
+from til_ai.agentkit.chat_model import build_chat_model, close_chat_model, stream_model_call
 from til_ai.config import Settings
 from til_ai.errors import ErrorCode, ServiceError
 
@@ -94,10 +94,16 @@ def stream_of(stream: httpx.AsyncByteStream) -> Handler:
 
 
 def ask(model: ChatOpenAI) -> list[str]:
+    """한 차례 호출에서 받은 조각의 글을 모은다. 글이 없는 조각은 빈 문자열로 남는다."""
+
     async def collect() -> list[str]:
-        return [text async for text in stream_answer(model=model, messages=[HumanMessage("질문")])]
+        return [chunk.text async for chunk in stream_model_call(model, [HumanMessage("질문")])]
 
     return asyncio.run(collect())
+
+
+def texts(pieces: list[str]) -> list[str]:
+    return [piece for piece in pieces if piece]
 
 
 def test_build_chat_model_uses_settings():
@@ -146,10 +152,37 @@ def test_close_chat_model_closes_async_connections():
     assert model.root_async_client.is_closed()
 
 
-def test_stream_answer_yields_text_pieces_in_order():
+def test_stream_model_call_yields_text_pieces_in_order():
     model = fake_openai(streamed("N+1은 ", "반복 조회 ", "문제입니다."))
 
-    assert ask(model) == ["N+1은 ", "반복 조회 ", "문제입니다."]
+    assert texts(ask(model)) == ["N+1은 ", "반복 조회 ", "문제입니다."]
+
+
+def test_stream_model_call_yields_tool_call_chunks_without_text():
+    tool_call = {"index": 0, "id": "call_1", "type": "function"}
+    body = (
+        chunk(
+            {"tool_calls": [{**tool_call, "function": {"name": "search_my_tils", "arguments": ""}}]}
+        )
+        + chunk({"tool_calls": [{"index": 0, "function": {"arguments": '{"query": "N+1"}'}}]})
+        + chunk({}, "tool_calls")
+        + USAGE_CHUNK
+        + b"data: [DONE]\n\n"
+    )
+    model = fake_openai(
+        lambda _: httpx.Response(200, content=body, headers={"content-type": "text/event-stream"})
+    )
+
+    async def collect() -> list:
+        return [piece async for piece in stream_model_call(model, [HumanMessage("질문")])]
+
+    pieces = asyncio.run(collect())
+    reply = pieces[0] + pieces[1:]
+
+    assert texts([piece.text for piece in pieces]) == []
+    assert reply.tool_calls == [
+        {"name": "search_my_tils", "args": {"query": "N+1"}, "id": "call_1", "type": "tool_call"}
+    ]
 
 
 @pytest.mark.parametrize(
@@ -163,14 +196,14 @@ def test_stream_answer_yields_text_pieces_in_order():
     ],
     ids=["rate-limit", "quota-exhausted", "bad-key", "server-error", "broken-mid-stream"],
 )
-def test_stream_answer_turns_openai_errors_into_service_errors(handler, code):
+def test_stream_model_call_turns_openai_errors_into_service_errors(handler, code):
     with pytest.raises(ServiceError) as caught:
         ask(fake_openai(handler))
 
     assert caught.value.code is code
 
 
-def test_stream_answer_gives_up_when_only_keepalives_arrive():
+def test_stream_model_call_gives_up_when_only_keepalives_arrive():
     started = time.monotonic()
 
     with pytest.raises(ServiceError) as caught:
@@ -184,22 +217,18 @@ def test_stream_answer_gives_up_when_only_keepalives_arrive():
     "handler",
     [
         streamed(""),
-        streamed(" \n "),
         streamed("", refusal="I can't help with that."),
         streamed("", finish_reason="content_filter"),
     ],
-    ids=["empty", "blank", "refusal", "content-filter"],
+    ids=["empty", "refusal", "content-filter"],
 )
-def test_stream_answer_rejects_empty_reply(handler):
-    with pytest.raises(ServiceError) as caught:
-        ask(fake_openai(handler))
-
-    assert caught.value.code is ErrorCode.AI_UNAVAILABLE
+def test_stream_model_call_leaves_empty_reply_to_caller(handler):
+    assert texts(ask(fake_openai(handler))) == []
 
 
-def test_stream_answer_warns_when_reply_is_cut_at_max_tokens(caplog):
+def test_stream_model_call_warns_when_reply_is_cut_at_max_tokens(caplog):
     with caplog.at_level(logging.WARNING):
         pieces = ask(fake_openai(streamed("N+1은 ", "반복", finish_reason="length")))
 
-    assert pieces == ["N+1은 ", "반복"]
+    assert texts(pieces) == ["N+1은 ", "반복"]
     assert "chat_max_tokens" in caplog.text

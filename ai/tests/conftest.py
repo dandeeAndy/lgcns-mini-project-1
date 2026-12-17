@@ -1,4 +1,5 @@
 import asyncio
+import json
 import uuid
 from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from typing import Any, cast
@@ -8,9 +9,12 @@ from fastapi import APIRouter
 from fastapi.testclient import TestClient
 from langchain_core.documents import Document
 from langchain_core.embeddings import DeterministicFakeEmbedding, Embeddings
-from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
-from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
+from langchain_core.language_models import BaseChatModel, LanguageModelInput
+from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, ToolMessage
+from langchain_core.messages.tool import tool_call_chunk
+from langchain_core.outputs import ChatGenerationChunk, ChatResult
+from langchain_core.runnables import Runnable
+from langchain_core.utils.function_calling import convert_to_openai_tool
 from langchain_postgres import PGVectorStore
 from pydantic import Field
 from sqlalchemy import text
@@ -28,36 +32,84 @@ TEST_TOKEN = "test-internal-token"
 ClientBuilder = Callable[..., TestClient]
 
 
-class SpyChatModel(BaseChatModel):
-    """`delay`초 뒤 `pieces`를 차례로 돌려주고, `error`가 있으면 그 뒤에 던지는 가짜 채팅 모델.
+ReplyPart = str | dict[str, Any]
 
-    받은 메시지는 `received`에 쌓아, 테스트가 모델을 불렀는지 확인할 수 있게 한다.
+
+class SpyChatModel(BaseChatModel):
+    """정해 둔 답을 스트림으로 돌려주는 가짜 채팅 모델.
+
+    `replies`의 항목 하나가 모델 한 차례 호출의 답이다. 글 조각은 문자열로, Tool 요청은
+    `{"name", "args", "id"}` dict로 적는다. `args`가 문자열이면 깨진 JSON도 그대로 보낸다.
+    차례가 다 떨어지면 마지막 답을 되풀이한다. `tool_choice`는 기록만 하고 따르지 않는다.
+    `delay`초 기다린 뒤 답하고, `error`가 있으면 답 뒤에 던진다.
+    받은 메시지는 `received`에, 호출에 묶인 Tool과 `tool_choice`는 `tools`·`tool_choices`에
+    쌓는다. OpenAI처럼, Tool 요청마다 답(ToolMessage)이 하나씩 없으면 AssertionError를 낸다.
     """
 
-    pieces: list[str] = ["답"]
+    replies: list[list[ReplyPart]] = Field(default_factory=lambda: [["답"]])
     error: Exception | None = None
     delay: float = 0.0
     received: list[list[BaseMessage]] = Field(default_factory=list)
+    tools: list[list[dict[str, Any]] | None] = Field(default_factory=list)
+    tool_choices: list[str | None] = Field(default_factory=list)
 
     @property
     def _llm_type(self) -> str:
         return "spy"
 
+    def bind_tools(
+        self, tools: Sequence[Any], *, tool_choice: str | None = None, **kwargs: Any
+    ) -> Runnable[LanguageModelInput, AIMessage]:
+        return self.bind(
+            tools=[convert_to_openai_tool(tool) for tool in tools],
+            tool_choice=tool_choice,
+            **kwargs,
+        )
+
     def _generate(self, messages: list[BaseMessage], *_: Any, **__: Any) -> ChatResult:
-        self.received.append(messages)
-        if self.error is not None:
-            raise self.error
-        return ChatResult(generations=[ChatGeneration(message=AIMessage("".join(self.pieces)))])
+        raise NotImplementedError("SpyChatModel은 스트림으로만 부른다.")
 
     async def _astream(
-        self, messages: list[BaseMessage], *_: Any, **__: Any
+        self, messages: list[BaseMessage], *_: Any, **kwargs: Any
     ) -> AsyncIterator[ChatGenerationChunk]:
-        self.received.append(messages)
+        _assert_every_tool_call_answered(messages)
+        self.received.append(list(messages))
+        self.tools.append(kwargs.get("tools"))
+        self.tool_choices.append(kwargs.get("tool_choice"))
         await asyncio.sleep(self.delay)
-        for piece in self.pieces:
-            yield ChatGenerationChunk(message=AIMessageChunk(content=piece))
+        parts = self.replies[min(len(self.received), len(self.replies)) - 1]
+        for index, part in enumerate(parts):
+            yield ChatGenerationChunk(message=_reply_chunk(part, index))
         if self.error is not None:
             raise self.error
+
+
+def _reply_chunk(part: ReplyPart, index: int) -> AIMessageChunk:
+    if isinstance(part, str):
+        return AIMessageChunk(content=part)
+    args = part["args"]
+    raw_args = args if isinstance(args, str) else json.dumps(args, ensure_ascii=False)
+    return AIMessageChunk(
+        content="",
+        tool_call_chunks=[
+            tool_call_chunk(name=part["name"], args=raw_args, id=part["id"], index=index)
+        ],
+    )
+
+
+def _assert_every_tool_call_answered(messages: Sequence[BaseMessage]) -> None:
+    """Tool 요청이 든 응답 바로 뒤에 요청 id마다 ToolMessage가 하나씩 있는지 본다."""
+    waiting: set[str | None] = set()
+    for message in messages:
+        if isinstance(message, ToolMessage):
+            assert message.tool_call_id in waiting, f"요청하지 않은 Tool 답: {message.tool_call_id}"
+            waiting.remove(message.tool_call_id)
+            continue
+        assert not waiting, f"답이 없는 Tool 요청: {waiting}"
+        if isinstance(message, AIMessage):
+            calls = [*message.tool_calls, *message.invalid_tool_calls]
+            waiting = {call["id"] for call in calls}
+    assert not waiting, f"답이 없는 Tool 요청: {waiting}"
 
 
 class FakeVectorStore:

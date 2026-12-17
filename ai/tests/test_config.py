@@ -63,7 +63,7 @@ def test_misspelled_agent_value_stops_startup(tmp_path):
         {"retrieval_k": 0},
         {"retrieval_score_threshold": 1.5},
         {"embedding_timeout_seconds": 0},
-        {"tutor": {"max_model_calls": 0}},
+        {"tutor": {"max_model_calls": 1}},
     ],
     ids=[
         "overlap-not-smaller",
@@ -72,7 +72,7 @@ def test_misspelled_agent_value_stops_startup(tmp_path):
         "zero-k",
         "score-over-one",
         "zero-timeout",
-        "zero-model-calls",
+        "model-calls-without-search",
     ],
 )
 def test_rejects_values_that_cannot_work(values):

@@ -23,7 +23,7 @@ class TutorSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     max_question_length: PositiveInt = 500
-    max_model_calls: PositiveInt = 4
+    max_model_calls: int = Field(default=4, ge=2)
     max_history_chars: NonNegativeInt = 60_000
 
 
