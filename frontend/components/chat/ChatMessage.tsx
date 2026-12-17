@@ -3,7 +3,19 @@ import Markdown from "react-markdown";
 import type { ChatProgress, Message } from "@/lib/api/chat";
 import styles from "./chat.module.css";
 
-export function ChatMessage({ message, deleted, progress }: { message: Message; deleted: ReadonlySet<number>; progress?: ChatProgress[] }) {
+type ProgressProps = { steps: ChatProgress[]; open: boolean; onChange: (open: boolean) => void };
+
+export function ProgressDetails({ steps, open, onChange }: ProgressProps) {
+  if (!steps.length) return null;
+  return (
+    <details className={styles.progressDetails} open={open}>
+      <summary onClick={event => { event.preventDefault(); onChange(!open); }}>처리 과정 보기</summary>
+      <div className={styles.progress}>{steps.map((step, index) => <p key={index}>{step.message}</p>)}</div>
+    </details>
+  );
+}
+
+export function ChatMessage({ message, deleted, progress }: { message: Message; deleted: ReadonlySet<number>; progress?: ProgressProps }) {
   const isUser = message.role === "USER";
 
   return (
@@ -11,12 +23,7 @@ export function ChatMessage({ message, deleted, progress }: { message: Message; 
       <span className={styles.srOnly}>{isUser ? "나" : "학습 튜터"}</span>
       {isUser ? <p className={styles.question}>{message.content}</p> : (
         <>
-          {progress && progress.length > 0 && (
-            <details className={styles.progressDetails}>
-              <summary>처리 과정 보기</summary>
-              <div className={styles.progress}>{progress.map((item, index) => <p key={index}>{item.message}</p>)}</div>
-            </details>
-          )}
+          {progress && <ProgressDetails {...progress} />}
           <div className={styles.assistantMessage}>
             <div className={styles.markdown}><Markdown>{message.content}</Markdown></div>
             {message.sources.length > 0 && (

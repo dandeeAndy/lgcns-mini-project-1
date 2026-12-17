@@ -6,12 +6,12 @@ import { SignedInHeader } from "@/components/auth/SignedInHeader";
 import { getMember } from "@/lib/api/auth";
 import { ApiError, errorText } from "@/lib/api/client";
 import { askQuestion, getMessages, getRooms, isSourceDeleted, type ChatProgress, type ChatRoom, type Message } from "@/lib/api/chat";
-import { ChatMessage } from "./ChatMessage";
+import { ChatMessage, ProgressDetails } from "./ChatMessage";
 import styles from "./chat.module.css";
 
 const limit = 500;
 
-type UnansweredTurn = { question: string; progress: ChatProgress[]; partial?: string; error?: string };
+type UnansweredTurn = { id: string; question: string; progress: ChatProgress[]; partial?: string; error?: string };
 type MemberState = { status: "checking" } | { status: "ready"; nickname: string } | { status: "error"; message: string };
 
 function rememberRoom(id: number | null) {
@@ -29,6 +29,7 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
   const [draft, setDraft] = useState("");
   const [unanswered, setUnanswered] = useState<UnansweredTurn | null>(null);
   const [turnProgress, setTurnProgress] = useState<Record<string, ChatProgress[]>>({});
+  const [progressOpen, setProgressOpen] = useState<Record<string, boolean>>({});
   const [historyOpen, setHistoryOpen] = useState(true);
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
   const [selectedRoomId, setSelectedRoomId] = useState(initialRoomId);
@@ -47,6 +48,7 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
   const [deleted, setDeleted] = useState<Set<number>>(new Set());
   const knownSources = useRef(new Set<number>());
   const viewport = useRef<HTMLDivElement>(null);
+  const followLatest = useRef(true);
   const saving = useRef(false);
   const loadingPage = useRef(false);
   const roomGeneration = useRef(0);
@@ -149,7 +151,8 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
     const panel = viewport.current;
     if (!panel) return;
     const anchor = keepScroll.current;
-    panel.scrollTop = anchor ? anchor.top + panel.scrollHeight - anchor.height : panel.scrollHeight;
+    if (anchor) panel.scrollTop = anchor.top + panel.scrollHeight - anchor.height;
+    else if (followLatest.current) panel.scrollTop = panel.scrollHeight;
     keepScroll.current = null;
   }, [messages, unanswered, history]);
 
@@ -182,11 +185,13 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
   function selectRoom(roomId: number | null) {
     if (saving.current || selectedRoomId === roomId) return;
     roomGeneration.current += 1;
+    followLatest.current = true;
     rememberRoom(roomId);
     setSelectedRoomId(roomId);
     setMessages([]);
     setUnanswered(null);
     setTurnProgress({});
+    setProgressOpen({});
     setHistory(roomId === null ? "ready" : "loading");
     setHistoryError("");
     setHasOlder(false);
@@ -219,7 +224,10 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
     const controller = new AbortController();
     activeQuestion.current = controller;
     const steps: ChatProgress[] = [];
-    setUnanswered({ question, progress: [] });
+    const id = ++nextMessageId.current;
+    const assistantId = "assistant-" + id;
+    followLatest.current = true;
+    setUnanswered({ id: assistantId, question, progress: [] });
     try {
       const response = await askQuestion(question, selectedRoomId, {
         onProgress(progress) {
@@ -230,8 +238,6 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
           setUnanswered(current => current && { ...current, partial });
         },
       }, controller.signal);
-      const id = ++nextMessageId.current;
-      const assistantId = "assistant-" + id;
       if (steps.length) setTurnProgress(previous => ({ ...previous, [assistantId]: steps }));
       if (selectedRoomId === null) {
         skipRoomLoad.current = response.roomId;
@@ -253,9 +259,8 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
         router.replace("/login?expired=1");
         return;
       }
-      setUnanswered({
-        question,
-        progress: [],
+      setUnanswered(current => current && {
+        ...current,
         error: error instanceof ApiError && error.status === 429
           ? "질문이 몰려 잠시 후 다시 시도해 주세요."
           : error instanceof ApiError && error.status === 503
@@ -281,6 +286,14 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
 
   const empty = authenticated && roomsStatus === "ready" && history === "ready" && messages.length === 0 && !unanswered;
   const historyFailed = history === "error" || roomsStatus === "error";
+
+  function progressProps(id: string, steps: ChatProgress[], live = false) {
+    return {
+      steps,
+      open: progressOpen[id] ?? live,
+      onChange: (open: boolean) => setProgressOpen(previous => ({ ...previous, [id]: open })),
+    };
+  }
 
   return (
     <>
@@ -310,7 +323,11 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
         </aside>
         <section className={empty ? styles.emptyConversation : styles.conversation} aria-labelledby="chat-title">
           <h1 className={styles.srOnly} id="chat-title">학습 튜터</h1>
-          <div className={styles.transcript} ref={viewport} role="log" aria-label="대화 목록" tabIndex={0}>
+          <div className={styles.transcript} ref={viewport} role="log" aria-label="대화 목록" tabIndex={0}
+            onScroll={event => {
+              const panel = event.currentTarget;
+              followLatest.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 32;
+            }}>
             {member.status === "checking" && <p className={styles.empty} role="status">로그인 상태를 확인하는 중…</p>}
             {member.status === "error" && (
               <div className={styles.empty}>
@@ -355,24 +372,21 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
               )}
               <ol className={styles.messages}>
                 {messages.map(message => <ChatMessage key={message.id} message={message} deleted={deleted}
-                  progress={turnProgress[String(message.id)]} />)}
+                  progress={turnProgress[message.id] && progressProps(String(message.id), turnProgress[message.id])} />)}
                 {unanswered && (
                   <>
                     <li className={styles.userMessage}><span className={styles.srOnly}>나</span><p className={styles.question}>{unanswered.question}</p></li>
                     <li className={styles.pendingMessage}>
-                      {unanswered.progress.length > 0 && (
-                        <div className={styles.progress} role="status" aria-live="polite">
-                          {unanswered.progress.map((item, index) => <p key={index}>{item.message}</p>)}
-                        </div>
-                      )}
+                      <ProgressDetails {...progressProps(unanswered.id, unanswered.progress, true)} />
+                      {unanswered.partial && <p className={styles.partial}>{unanswered.partial}</p>}
                       {unanswered.error ? (
                         <div className={styles.replyError}>
                           <p role="alert">{unanswered.error}</p>
                           <button type="button" className={styles.quietButton} disabled={composerDisabled}
                             onClick={() => void sendQuestion(unanswered.question)}>다시 보내기</button>
                         </div>
-                      ) : unanswered.partial ? <p className={styles.partial}>{unanswered.partial}</p> : unanswered.progress.length === 0 ? (
-                        <p className={styles.waiting} role="status">내 TIL에서 찾는 중…</p>
+                      ) : !unanswered.partial && unanswered.progress.length === 0 ? (
+                        <p className={styles.waiting} role="status">답변을 기다리는 중…</p>
                       ) : null}
                     </li>
                   </>

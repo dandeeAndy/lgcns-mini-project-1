@@ -30,5 +30,6 @@ export function SignedInHeader(props: {
     }
   }
 
-  return <AppHeader {...props} pathname={pathname} onLogout={signOut} loggingOut={loggingOut} error={error} />;
+  const active = pathname === "/chat" ? "chat" : pathname === "/tils/new" ? "write" : "tils";
+  return <AppHeader {...props} active={active} onLogout={signOut} loggingOut={loggingOut} error={error} />;
 }
