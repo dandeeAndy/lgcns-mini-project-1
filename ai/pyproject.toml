@@ -9,6 +9,7 @@ dependencies = [
     "langchain-openai>=1.8.10",
     "langchain-postgres>=0.0.19",
     "langchain-text-splitters>=1.2.0",
+    "openai>=3.70.0",
     "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",
     "pymysql>=1.2.4",
