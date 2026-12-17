@@ -9,6 +9,6 @@ import styles from './til.module.css';
 export function TilShell({ children }: { children: ReactNode }) {
   const integration = useTilIntegration();
   const pathname = usePathname();
-  if (!integration) return <section className={styles.state} role="status"><h1>TIL 화면 연결 준비</h1><p>FE1의 인증 처리와 API 클라이언트를 TilProvider에 연결해 주세요.</p></section>;
+  if (!integration) return <AppLayout active="tils" nickname="연결 대기" onLogout={() => {}}><section className={styles.state} role="status"><h1>TIL 화면 연결 준비</h1><p>FE1의 인증 처리와 API 클라이언트를 TilProvider에 연결해 주세요.</p></section></AppLayout>;
   return <AppLayout active={pathname.endsWith('/new') || pathname.endsWith('/edit') ? 'write' : 'tils'} nickname={integration.nickname} onLogout={integration.onLogout}>{children}</AppLayout>;
 }

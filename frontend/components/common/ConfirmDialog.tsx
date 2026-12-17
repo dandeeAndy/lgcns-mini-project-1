@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from 'react';
 import styles from './ui.module.css';
+import { Button } from './Button';
 
 export function ConfirmDialog({ open, title, children, confirmLabel, pending = false, onCancel, onConfirm }: {
   open: boolean; title: string; children: ReactNode; confirmLabel: string;
@@ -17,8 +18,8 @@ export function ConfirmDialog({ open, title, children, confirmLabel, pending = f
   return <dialog ref={ref} className={styles.dialog} aria-labelledby="confirm-title" onCancel={event => { event.preventDefault(); if (!pending) onCancel(); }}>
     <h2 id="confirm-title">{title}</h2><div className={styles.dialogBody}>{children}</div>
     <div className={styles.dialogActions}>
-      <button className={styles.button} disabled={pending} onClick={onCancel} type="button">취소</button>
-      <button className={`${styles.button} ${styles.danger}`} disabled={pending} onClick={onConfirm} type="button">{pending ? '처리 중…' : confirmLabel}</button>
+      <Button disabled={pending} onClick={onCancel}>취소</Button>
+      <Button variant="danger" disabled={pending} onClick={onConfirm}>{pending ? '처리 중…' : confirmLabel}</Button>
     </div>
   </dialog>;
 }

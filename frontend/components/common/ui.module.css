@@ -16,7 +16,8 @@
 .danger { background:#e5483f; border-color:#e5483f; color:white; }
 .dangerOutline { color:#e5483f; border-color:#f2aaa5; }
 .button:disabled { opacity:.55; cursor:default; }
-.badge { display:inline-flex; align-items:center; height:22px; padding:0 9px; border-radius:6px; background:#edf0f4; color:#566080; font-size:11px; font-weight:600; }
+.badge { display:inline-flex; align-items:center; height:20px; padding:0 8px; border-radius:6px; background:#edf0f4; color:#566080; font-size:11px; line-height:15px; font-weight:600; white-space:nowrap; }
+.badge[data-compact='true'] { height:15px; }
 .badge[data-category='AI'] { background:#fff1d6; color:#8f5400; }
 .badge[data-category='Spring'] { background:#e3f3e6; color:#22703d; }
 .badge[data-category='DB'] { background:#e6eefc; color:#2b5aa6; }

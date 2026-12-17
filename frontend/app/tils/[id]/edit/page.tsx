@@ -1,4 +1,4 @@
-import { TilForm } from '../../../../components/til/TilForm';
+import { TilForm } from '../../../../components/til/form/TilForm';
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
