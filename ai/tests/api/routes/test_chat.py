@@ -53,7 +53,8 @@ def test_streams_progress_then_deltas_then_done(post_chat, spy_model):
         ("delta", {"text": "문제입니다."}),
         ("done", {"answer": "N+1은 문제입니다.", "sources": []}),
     ]
-    assert spy_model.received == [agent.build_messages(QUESTION, [], date(2026, 12, 17))]
+    today = date(2026, 12, 17)
+    assert spy_model.received == [[agent.system_prompt(today), *agent.build_messages(QUESTION, [])]]
 
 
 def test_streams_search_progress_and_camel_case_sources_once(post_chat, spy_model, fake_store):

@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from collections.abc import Iterator
+from collections.abc import AsyncGenerator, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import UTC, date, datetime, timedelta, timezone
@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from fakes import NOW
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from langchain_core.tracers.context import register_configure_hook
 from langchain_core.tracers.run_collector import RunCollectorCallbackHandler
 from langchain_core.tracers.schemas import Run
@@ -75,6 +75,24 @@ def source(post_id: int, title: str) -> Source:
     return Source(post_id=post_id, title=title, study_date=date(2026, 12, 3))
 
 
+def start(
+    request: ChatRequest,
+    model: BaseChatModel,
+    settings: Settings,
+    tutor_resources: TutorResources,
+    *,
+    now: datetime = NOW,
+) -> AsyncGenerator[TutorEvent, None]:
+    """서버가 기동할 때처럼 그래프를 만들고, 그 그래프로 질문 하나의 이벤트 스트림을 연다."""
+    graph = agent.build_graph(model, tutor_resources, settings)
+    return agent.run(request, graph=graph, settings=settings, now=now)
+
+
+def sent_messages(question: str, history: list[ChatTurn]) -> list[BaseMessage]:
+    """`TODAY`에 받은 질문으로 모델이 받는 메시지: 시스템 프롬프트, 앞 대화, 질문."""
+    return [agent.system_prompt(TODAY), *agent.build_messages(question, history)]
+
+
 def ask(
     question: str,
     model: BaseChatModel,
@@ -86,7 +104,7 @@ def ask(
     now: datetime = NOW,
 ) -> list[TutorEvent]:
     request = ChatRequest(member_id=member_id, question=question, history=history or [])
-    events = agent.run(request, model=model, resources=tutor_resources, settings=settings, now=now)
+    events = start(request, model, settings, tutor_resources, now=now)
 
     async def collect() -> list[TutorEvent]:
         return [event async for event in events]
@@ -163,6 +181,27 @@ def test_run_searches_only_posts_of_member_who_asked(
     assert answers[7].sources
     assert {found.post_id for found in answers[7].sources} <= {42, 43}
     assert answers[8].sources == [source(99, "남의 N+1")]
+    assert [member for member, _ in fake_store.searches] == [
+        {"member_id": {"$eq": 7}},
+        {"member_id": {"$eq": 8}},
+    ]
+
+
+def test_one_graph_answers_each_member_from_own_posts(
+    spy_model, tutor_settings, tutor_resources, fake_store
+):
+    graph = agent.build_graph(spy_model, tutor_resources, tutor_settings)
+    spy_model.replies = [[search("N+1")], ["답"], [search("N+1", "call_2")], ["답"]]
+
+    async def answer(member_id: int) -> Done:
+        request = ChatRequest(member_id=member_id, question="N+1?")
+        events = agent.run(request, graph=graph, settings=tutor_settings, now=NOW)
+        return [event async for event in events][-1]
+
+    first, second = asyncio.run(answer(7)), asyncio.run(answer(8))
+
+    assert {found.post_id for found in first.sources} <= {42, 43}
+    assert second.sources == [source(99, "남의 N+1")]
     assert [member for member, _ in fake_store.searches] == [
         {"member_id": {"$eq": 7}},
         {"member_id": {"$eq": 8}},
@@ -293,9 +332,7 @@ def test_run_raises_inside_stream_when_search_fails(
 
     async def collect() -> None:
         request = ChatRequest(member_id=7, question="N+1?")
-        async for event in agent.run(
-            request, model=spy_model, resources=tutor_resources, settings=tutor_settings, now=NOW
-        ):
+        async for event in start(request, spy_model, tutor_settings, tutor_resources):
             events.append(event)
 
     with pytest.raises(ServiceError) as caught:
@@ -308,7 +345,7 @@ def test_run_raises_inside_stream_when_search_fails(
 def test_run_sends_tutor_prompt_and_question(spy_model, tutor_settings, tutor_resources):
     ask("N+1이 뭐야?", spy_model, tutor_settings, tutor_resources=tutor_resources)
 
-    assert spy_model.received == [agent.build_messages("N+1이 뭐야?", [], TODAY)]
+    assert spy_model.received == [sent_messages("N+1이 뭐야?", [])]
 
 
 def test_run_sends_history_between_prompt_and_question(spy_model, tutor_settings, tutor_resources):
@@ -319,7 +356,7 @@ def test_run_sends_history_between_prompt_and_question(spy_model, tutor_settings
 
     ask("해결법은?", spy_model, tutor_settings, history, tutor_resources=tutor_resources)
 
-    assert spy_model.received == [agent.build_messages("해결법은?", history, TODAY)]
+    assert spy_model.received == [sent_messages("해결법은?", history)]
 
 
 def test_run_accepts_question_at_max_length(spy_model, tutor_settings, tutor_resources):
@@ -340,9 +377,7 @@ def test_run_rejects_long_question_before_returning_stream(
     request = ChatRequest(member_id=7, question="가" * 11)
 
     with pytest.raises(ServiceError) as caught:
-        agent.run(
-            request, model=spy_model, resources=tutor_resources, settings=tutor_settings, now=NOW
-        )
+        start(request, spy_model, tutor_settings, tutor_resources)
 
     assert caught.value.code is ErrorCode.QUESTION_TOO_LONG
     assert "10자" in caught.value.message
@@ -419,7 +454,7 @@ def test_run_sends_only_recent_history(spy_model, tutor_resources):
         tutor_resources=tutor_resources,
     )
 
-    assert spy_model.received == [agent.build_messages("해결법은?", turns("질문2", "답2"), TODAY)]
+    assert spy_model.received == [sent_messages("해결법은?", turns("질문2", "답2"))]
 
 
 _run_collector: ContextVar[RunCollectorCallbackHandler | None] = ContextVar(
@@ -545,9 +580,7 @@ def test_run_raises_inside_stream_when_record_lookup_fails(
 
     async def collect() -> None:
         request = ChatRequest(member_id=7, question="최근 글?")
-        async for event in agent.run(
-            request, model=spy_model, resources=tutor_resources, settings=tutor_settings, now=NOW
-        ):
+        async for event in start(request, spy_model, tutor_settings, tutor_resources):
             events.append(event)
 
     with pytest.raises(ServiceError) as caught:
@@ -600,12 +633,8 @@ def test_run_rejects_time_without_timezone_before_returning_stream(
     request = ChatRequest(member_id=7, question="안녕")
 
     with pytest.raises(ValueError, match="시간대"):
-        agent.run(
-            request,
-            model=spy_model,
-            resources=tutor_resources,
-            settings=tutor_settings,
-            now=datetime(2026, 12, 17, 12, 0),
+        start(
+            request, spy_model, tutor_settings, tutor_resources, now=datetime(2026, 12, 17, 12, 0)
         )
 
     assert spy_model.received == []
@@ -642,10 +671,8 @@ def test_day_text_adds_korean_weekday(day, text):
     ],
     ids=["monday", "thursday", "sunday", "new-year"],
 )
-def test_build_messages_tells_monday_of_this_week(today, monday):
-    [system, _] = agent.build_messages("안녕", [], today)
-
-    assert f"이번 주 월요일은 {monday}이다." in system.content
+def test_system_prompt_tells_monday_of_this_week(today, monday):
+    assert f"이번 주 월요일은 {monday}이다." in agent.system_prompt(today).content
 
 
 def test_run_lists_only_posts_studied_in_period_as_sources(

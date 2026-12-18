@@ -12,13 +12,9 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from til_ai.agents.tutor.agent import build_graph
 from til_ai.agents.tutor.resources import TutorResources
-from til_ai.api.dependencies import (
-    get_chat_model,
-    get_chunk_table,
-    get_now,
-    get_tutor_resources,
-)
+from til_ai.api.dependencies import get_chunk_table, get_now, get_tutor_graph
 from til_ai.config import Settings, get_settings
 from til_ai.db.til_posts import TilPosts
 from til_ai.main import create_app
@@ -75,10 +71,11 @@ def build_client(
         app = create_app()
         for router in routers:
             app.include_router(router)
-        app.dependency_overrides[get_settings] = lambda: app_settings or settings
-        app.dependency_overrides[get_chat_model] = lambda: spy_model
+        used_settings = app_settings or settings
+        graph = build_graph(spy_model, resources, used_settings)
+        app.dependency_overrides[get_settings] = lambda: used_settings
         app.dependency_overrides[get_chunk_table] = lambda: fake_table
-        app.dependency_overrides[get_tutor_resources] = lambda: resources
+        app.dependency_overrides[get_tutor_graph] = lambda: graph
         app.dependency_overrides[get_now] = lambda: NOW
         return TestClient(app, raise_server_exceptions=False)
 
