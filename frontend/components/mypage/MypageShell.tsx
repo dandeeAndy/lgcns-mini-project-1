@@ -5,6 +5,7 @@ import { AppHeader } from '../common/AppHeader';
 import { Button } from '../common/Button';
 import { useMypageIntegration } from './MypageProvider';
 import { MypagePreview } from './preview/MypagePreview';
+import { MypageLoading } from './MypageLoading';
 import { errorMessage, type Member } from './types';
 import layout from '../common/styles/navigation.module.css';
 import styles from './mypage.module.css';
@@ -51,7 +52,7 @@ function MypageLoader({ initialNickname, children }: { initialNickname?: string;
       <Button onClick={() => { setLoadError(''); setRetry(value => value + 1); }}>다시 시도</Button>
     </section>;
   } else if (!member) {
-    body = <p className={styles.state} role="status">내 정보를 불러오는 중…</p>;
+    body = <MypageLoading />;
   } else {
     body = <MemberContext.Provider value={{ member, setMember: update, onLogout: integration.onLogout }}>
       {children}
