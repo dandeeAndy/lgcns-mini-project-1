@@ -1,5 +1,7 @@
 'use client';
 
+import { TilLoading } from '../TilLoading';
+
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -57,7 +59,7 @@ export function TilDetail({ id }: { id: number }) {
     catch(e){setDeleteError(errorMessage(e));setPending(false);}
   }
   if(!Number.isInteger(id)||id<1)return <p role="alert">글을 찾을 수 없습니다.</p>;
-  if(loading)return <div className={styles.loading} role="status">TIL을 불러오는 중…</div>;
+  if (loading) return <TilLoading>TIL을 불러오는 중…</TilLoading>;
   if(error||!post)return <div className={styles.state} role="alert"><p>{error||'글을 찾을 수 없습니다.'}</p><Link className={basic.button} href="/tils">목록으로 돌아가기</Link> <Button onClick={()=>{setLoading(true);setError('');setRetry(v=>v+1);}}>다시 시도</Button></div>;
   return <article className={styles.detail}>
     <Link className={styles.back} href="/tils">← 내 TIL</Link>
