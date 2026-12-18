@@ -42,18 +42,27 @@ public class ChatHistoryService {
     private final MemberRepository memberRepository;
     private final ObjectMapper objectMapper;
 
-    /** AI에게 보낼 앞 대화 글자 수 상한. 넘으면 오래된 줄부터 뺀다(토큰 비용·응답 시간 보호) */
-    static final int HISTORY_MAX_CHARS = 6000;
+    /**
+     * AI에게 보낼 앞 대화 줄 수 상한(질문·답 100번). AI 서비스로 보내는 요청이 지나치게 커지지 않게 하는 안전 상한이다.
+     * 모델이 읽을 수 있는 길이에 맞게 자르는 일은 AI 서비스가 한다(docs/api.md POST /internal/chat).
+     */
+    static final int HISTORY_MAX_MESSAGES = 200;
+
+    /**
+     * AI에게 보낼 앞 대화 글자 수 상한. 넘으면 오래된 줄부터 뺀다. 요청이 지나치게 커지지 않게 하는 안전 상한이며,
+     * AI 서비스가 모델 기준으로 고를 수 있도록 AI 서비스의 예산(60,000자)보다 크게 둔다.
+     */
+    static final int HISTORY_MAX_CHARS = 120_000;
 
     /**
      * 이어서 물을 대화방이 내 것인지 확인하고(없거나 남의 것이면 404), AI에게 보낼 앞 대화를 돌려준다.
-     * 최근 20줄(질문·답 10번)까지, 오래된 것부터. 글자 수가 많으면 오래된 줄부터 뺀다.
+     * 그 방의 질문·답을 안전 상한(최근 200줄, 120,000자) 안에서 모두, 오래된 것부터. 글자 수가 넘으면 오래된 줄부터 뺀다.
      * 질문과 답은 늘 짝으로 저장되므로 맨 앞이 답(assistant)으로 시작하면 그 줄도 뺀다.
      */
     @Transactional(readOnly = true)
     public List<AiChatRequest.HistoryMessage> loadHistory(Long memberId, Long roomId) {
         findMyRoom(memberId, roomId);
-        List<ChatMessage> recent = new ArrayList<>(chatMessageRepository.findTop20ByRoomIdOrderByCreatedAtDescIdDesc(roomId));
+        List<ChatMessage> recent = new ArrayList<>(chatMessageRepository.findByRoomIdOrderByCreatedAtDescIdDesc(roomId, PageRequest.of(0, HISTORY_MAX_MESSAGES)));
         Collections.reverse(recent); // 오래된 것부터
 
         int total = recent.stream().mapToInt(m -> m.getContent().length()).sum();

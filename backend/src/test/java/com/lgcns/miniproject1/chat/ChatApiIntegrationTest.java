@@ -142,21 +142,21 @@ class ChatApiIntegrationTest {
     }
 
     /** 가짜 AI가 progress → delta 2개 → done 을 흘려보내는 스트림 (부를 때마다 새로 만든다) */
-    static Answer<AiChatStream> done(String answer, List<Src> sources, List<String> route) {
-        return inv -> AiChatStream.fromText(sse(answer, sources, route));
+    static Answer<AiChatStream> done(String answer, List<Src> sources) {
+        return inv -> AiChatStream.fromText(sse(answer, sources));
     }
 
-    static String sse(String answer, List<Src> sources, List<String> route) {
+    /** AI 계약대로 done 은 {answer, sources} 만 담는다 */
+    static String sse(String answer, List<Src> sources) {
         String srcJson = sources.stream()
                 .map(x -> "{\"postId\":" + x.postId() + ",\"title\":\"" + x.title() + "\",\"studyDate\":\"" + x.studyDate() + "\"}")
                 .collect(java.util.stream.Collectors.joining(",", "[", "]"));
-        String routeJson = route.stream().map(r -> "\"" + r + "\"").collect(java.util.stream.Collectors.joining(",", "[", "]"));
         int half = answer.length() / 2;
         return "event: progress\ndata: {\"step\":\"generating\",\"message\":\"답을 만드는 중…\"}\n\n"
                 + ": ping\n\n"
                 + "event: delta\ndata: {\"text\":\"" + answer.substring(0, half) + "\"}\n\n"
                 + "event: delta\ndata: {\"text\":\"" + answer.substring(half) + "\"}\n\n"
-                + "event: done\ndata: {\"answer\":\"" + answer + "\",\"sources\":" + srcJson + ",\"route\":" + routeJson + "}\n\n";
+                + "event: done\ndata: {\"answer\":\"" + answer + "\",\"sources\":" + srcJson + "}\n\n";
     }
 
     @Test
@@ -164,8 +164,7 @@ class ChatApiIntegrationTest {
     void askSuccess() throws Exception {
         given(aiClient.openChat(anyLong(), anyString(), anyList())).willAnswer(done(
                 "12/03 TIL에 정리했어요",
-                List.of(src(42L, "JPA 연관관계와 N+1", "2026-12-03")),
-                List.of("rag", "tool:my_recent_tils")));
+                List.of(src(42L, "JPA 연관관계와 N+1", "2026-12-03"))));
 
         String sse = stream(me, "{\"question\":\"  내가 N+1 해결법을 뭐라고 정리했지?  \"}");
 
@@ -177,7 +176,7 @@ class ChatApiIntegrationTest {
         assertThat((Integer) JsonPath.read(done, "$.sources[0].postId")).isEqualTo(42);
         assertThat((String) JsonPath.read(done, "$.sources[0].title")).isEqualTo("JPA 연관관계와 N+1");
         assertThat((String) JsonPath.read(done, "$.sources[0].studyDate")).isEqualTo("2026-12-03");
-        assertThat((String) JsonPath.read(done, "$.toolName")).isEqualTo("내 TIL 목록 조회");
+        assertThat((Object) JsonPath.read(done, "$.toolName")).isNull(); // Tool 태그는 지금 쓰지 않는다
         assertThat(done).doesNotContain("route");
 
         verify(aiClient).openChat(me.getId(), "내가 N+1 해결법을 뭐라고 정리했지?", List.of()); // 앞뒤 공백 제거, 새 채팅은 앞 대화 없음
@@ -244,7 +243,7 @@ class ChatApiIntegrationTest {
     @Test
     @DisplayName("500자 정확히는 통과")
     void exactly500() throws Exception {
-        given(aiClient.openChat(anyLong(), anyString(), anyList())).willAnswer(done("답", List.of(), List.of("rag")));
+        given(aiClient.openChat(anyLong(), anyString(), anyList())).willAnswer(done("답", List.of()));
         ask(me, "가".repeat(500), null);
         assertThat(chatRoomRepository.findAll().get(0).getTitle()).isEqualTo("가".repeat(30) + "…");
     }
@@ -272,12 +271,12 @@ class ChatApiIntegrationTest {
     }
 
     @Test
-    @DisplayName("지난 대화: 내 것만, 오래된 것부터, 출처·Tool 이름까지 다시 보여 준다")
+    @DisplayName("지난 대화: 내 것만, 오래된 것부터, 출처까지 다시 보여 준다(Tool 이름은 늘 null)")
     void messages() throws Exception {
         given(aiClient.openChat(anyLong(), anyString(), anyList()))
-                .willAnswer(done("답1", List.of(src(42L, "글", "2026-12-03")), List.of("rag")))
-                .willAnswer(done("답2", List.of(), List.of("tool:my_til_count_by_category")))
-                .willAnswer(done("남의 답", List.of(), List.of("rag")));
+                .willAnswer(done("답1", List.of(src(42L, "글", "2026-12-03"))))
+                .willAnswer(done("답2", List.of()))
+                .willAnswer(done("남의 답", List.of()));
         long room = ask(me, "질문1", null);
         assertThat(ask(me, "질문2", room)).isEqualTo(room); // 같은 방에 이어서
         ask(other, "남의 질문", null);
@@ -290,14 +289,14 @@ class ChatApiIntegrationTest {
                 .andExpect(jsonPath("$.data.content[*].role", contains("USER", "ASSISTANT", "USER", "ASSISTANT")))
                 .andExpect(jsonPath("$.data.content[1].sources[0].postId").value(42))
                 .andExpect(jsonPath("$.data.content[0].sources").isEmpty())
-                .andExpect(jsonPath("$.data.content[3].toolName").value("과목별 TIL 개수"))
+                .andExpect(jsonPath("$.data.content[3].toolName").value(org.hamcrest.Matchers.nullValue()))
                 .andExpect(jsonPath("$.data.content[0].createdAt").exists());
     }
 
     @Test
     @DisplayName("지난 대화 페이징: page 0이 최근 것, page 1이 그 이전")
     void messagesPaging() throws Exception {
-        given(aiClient.openChat(anyLong(), anyString(), anyList())).willAnswer(done("답", List.of(), List.of()));
+        given(aiClient.openChat(anyLong(), anyString(), anyList())).willAnswer(done("답", List.of()));
         long room = ask(me, "질문1", null);
         ask(me, "질문2", room);
 
@@ -313,7 +312,7 @@ class ChatApiIntegrationTest {
     @Test
     @DisplayName("채팅 목록: 내 방만, 최근에 대화한 방이 위로, 제목은 첫 질문")
     void rooms() throws Exception {
-        given(aiClient.openChat(anyLong(), anyString(), anyList())).willAnswer(done("답", List.of(), List.of()));
+        given(aiClient.openChat(anyLong(), anyString(), anyList())).willAnswer(done("답", List.of()));
         long first = ask(me, "첫 번째 방 질문", null);
         long second = ask(me, "두 번째 방 질문", null);
         ask(other, "남의 방", null);
@@ -331,7 +330,7 @@ class ChatApiIntegrationTest {
     @Test
     @DisplayName("남의 방·없는 방으로 질문하면 AI를 부르지 않고 404, 남의 방 기록도 404")
     void otherRoom() throws Exception {
-        given(aiClient.openChat(anyLong(), anyString(), anyList())).willAnswer(done("답", List.of(), List.of()));
+        given(aiClient.openChat(anyLong(), anyString(), anyList())).willAnswer(done("답", List.of()));
         long othersRoom = ask(other, "남의 질문", null);
         org.mockito.Mockito.clearInvocations(aiClient);
 
@@ -378,10 +377,10 @@ class ChatApiIntegrationTest {
     @DisplayName("이어서 물으면 같은 방의 앞 대화(오래된 것부터, user·assistant)를 AI에 함께 보낸다. 다른 방 대화는 안 섞임")
     void sendsHistory() throws Exception {
         given(aiClient.openChat(anyLong(), anyString(), anyList()))
-                .willAnswer(done("답1", List.of(), List.of()))
-                .willAnswer(done("다른 방 답", List.of(), List.of()))
-                .willAnswer(done("답2", List.of(), List.of()))
-                .willAnswer(done("답3", List.of(), List.of()));
+                .willAnswer(done("답1", List.of()))
+                .willAnswer(done("다른 방 답", List.of()))
+                .willAnswer(done("답2", List.of()))
+                .willAnswer(done("답3", List.of()));
         long room = ask(me, "질문1", null);
         ask(me, "다른 방 질문", null);
         ask(me, "질문2", room);
@@ -398,34 +397,48 @@ class ChatApiIntegrationTest {
     }
 
     @Test
-    @DisplayName("앞 대화는 최근 20줄까지, 글자 수가 많으면 오래된 질문·답부터 뺀다")
+    @DisplayName("앞 대화: 그 방의 질문·답을 안전 상한 안에서 모두 보내고, 글자 수 상한을 넘으면 오래된 질문·답부터 뺀다")
     void historyLimits() throws Exception {
         given(aiClient.openChat(anyLong(), anyString(), anyList()))
-                .willAnswer(done("짧은 답", List.of(), List.of()));
+                .willAnswer(done("짧은 답", List.of()));
         long room = ask(me, "첫 질문", null);
         for (int i = 2; i <= 12; i++) {
-            ask(me, "질문" + i, room); // 12번 주고받아 24줄
+            ask(me, "질문" + i, room); // 12번 주고받아 24줄 (예전 상한 20줄보다 많다)
         }
         org.mockito.Mockito.clearInvocations(aiClient);
         ask(me, "마지막", room);
         org.mockito.ArgumentCaptor<List<AiChatRequest.HistoryMessage>> captor = org.mockito.ArgumentCaptor.captor();
         verify(aiClient).openChat(anyLong(), anyString(), captor.capture());
         List<AiChatRequest.HistoryMessage> sent = captor.getValue();
-        assertThat(sent).hasSize(20);
-        assertThat(sent.get(0)).isEqualTo(new AiChatRequest.HistoryMessage("user", "질문3"));
+        assertThat(sent).hasSize(24); // 24줄 모두
+        assertThat(sent.get(0)).isEqualTo(new AiChatRequest.HistoryMessage("user", "첫 질문"));
+        assertThat(sent.get(23)).isEqualTo(new AiChatRequest.HistoryMessage("assistant", "짧은 답"));
 
-        // 긴 답이 쌓이면 글자 수 상한(6000자) 안으로 줄인다
+        // 긴 답(50,000자)이 쌓여 글자 수 상한(120,000자)을 넘으면 오래된 질문·답부터 뺀다
         given(aiClient.openChat(anyLong(), anyString(), anyList()))
-                .willAnswer(done("가".repeat(2500), List.of(), List.of()));
+                .willAnswer(done("가".repeat(50_000), List.of()));
         long longRoom = ask(me, "긴 답 방", null);
         ask(me, "두 번째", longRoom);
-        ask(me, "세 번째", longRoom);
+        ask(me, "세 번째", longRoom); // 답 3개 = 150,000자
         org.mockito.Mockito.clearInvocations(aiClient);
         ask(me, "네 번째", longRoom);
         verify(aiClient).openChat(anyLong(), anyString(), captor.capture());
         List<AiChatRequest.HistoryMessage> trimmed = captor.getValue();
-        assertThat(trimmed.stream().mapToInt(h -> h.content().length()).sum()).isLessThanOrEqualTo(6000);
-        assertThat(trimmed.get(0).role()).isEqualTo("user"); // 질문부터 시작
+        assertThat(trimmed.stream().mapToInt(h -> h.content().length()).sum())
+                .isLessThanOrEqualTo(ChatHistoryService.HISTORY_MAX_CHARS);
+        assertThat(trimmed.get(0)).isEqualTo(new AiChatRequest.HistoryMessage("user", "두 번째")); // 첫 질문·답이 빠지고 질문부터
         assertThat(trimmed).hasSize(4);
+    }
+
+    @Test
+    @DisplayName("AI의 done에 모르는 칸(예: 예전 route)이 와도 무시하고 정상 처리한다")
+    void doneWithUnknownField() throws Exception {
+        given(aiClient.openChat(anyLong(), anyString(), anyList())).willAnswer(inv -> AiChatStream.fromText(
+                "event: done\ndata: {\"answer\":\"답\",\"sources\":[],\"route\":[\"tool:my_recent_tils\"]}\n\n"));
+        String sse = stream(me, "{\"question\":\"안녕\"}");
+        String done = dataOf(sse, "done");
+        assertThat((String) JsonPath.read(done, "$.answer")).isEqualTo("답");
+        assertThat((Object) JsonPath.read(done, "$.toolName")).isNull();
+        assertThat(done).doesNotContain("route");
     }
 }

@@ -108,7 +108,7 @@ data: {"roomId":1,"answer":"12/03 TIL에 정리한 해결법은 ...","sources":[
 
 - `roomId`를 비우면(새 채팅) 답이 끝나 저장될 때 대화방을 새로 만들고, `done`에 그 번호를 담아 줍니다. 같은 대화방에 이어서 물을 때는 받은 `roomId`를 보냅니다. 남의 방·없는 방이면 AI를 부르지 않고 404 `CHAT_ROOM_NOT_FOUND`(공통 응답 형식)입니다.
 - 이어서 물으면 Spring은 그 방의 지난 질문·답을 `history`로 AI 서비스에 함께 보내, AI가 앞 대화를 기억하고 답합니다(아래 내부 API 참고).
-- 화면으로 가는 `done`은 AI의 `done`에 `roomId`와 `toolName`을 더한 것입니다. `toolName`은 답에 Tool을 썼으면 화면 태그 이름(`내 TIL 목록 조회`, `과목별 TIL 개수`), 아니면 `null`입니다.
+- 화면으로 가는 `done`은 AI의 `done`에 `roomId`와 `toolName`을 더한 것입니다. `toolName`은 지금 쓰지 않아 늘 `null`입니다.
 - 채팅 목록은 `GET /chat/rooms`, 대화방 하나의 기록은 `GET /chat/messages?roomId=`로 불러옵니다(위 표). 기록을 불러오지 못해도 새 질문은 보낼 수 있습니다.
 
 - 이벤트의 종류와 순서는 아래 [POST /internal/chat](#post-internalchat)과 같습니다. `progress`는 `delta` 사이에도 올 수 있으므로, 화면은 `progress`를 받아도 이미 받은 글을 지우지 않습니다.
@@ -118,7 +118,7 @@ data: {"roomId":1,"answer":"12/03 TIL에 정리한 해결법은 ...","sources":[
 
 Spring이 지킬 것:
 
-- `done`을 받으면 질문과 `done`의 `answer`·`sources`를 그 대화방의 대화 기록에 저장한 뒤(새 채팅이면 대화방도 이때 만듦) `roomId`를 더한 `done`을 화면에 넘깁니다. 저장에 실패하면 `done` 대신 `error`(`AI_UNAVAILABLE`)를 보냅니다. `progress`는 저장하지 않습니다. AI의 `done`에 `route`(예: `["tool:my_recent_tils"]`)가 있으면 `tool_name`에 화면 태그 이름을 저장하고, 없으면 비워 둡니다.
+- `done`을 받으면 질문과 `done`의 `answer`·`sources`를 그 대화방의 대화 기록에 저장한 뒤(새 채팅이면 대화방도 이때 만듦) `roomId`를 더한 `done`을 화면에 넘깁니다. 저장에 실패하면 `done` 대신 `error`(`AI_UNAVAILABLE`)를 보냅니다. `progress`는 저장하지 않습니다.
 - 브라우저가 `done` 전에 연결을 끊으면 Spring도 AI 서비스와의 연결을 끊고 대화 기록을 저장하지 않습니다. AI 서비스는 연결이 끊기면 OpenAI 호출을 바로 멈춥니다.
 - AI 서비스가 30초 동안 아무것도 보내지 않거나, `done`·`error` 없이 스트림이 끝나면 화면에 `error`(`AI_UNAVAILABLE`)를 보냅니다.
 - `/api/chat`의 전체 시간에는 제한을 두지 않습니다. 서버가 비동기 요청에 기본으로 거는 시간 제한도 이 경로에서는 끕니다.
@@ -169,7 +169,7 @@ Spring이 지킬 것:
 | --- | --- | --- |
 | `progress` | `{"step": "...", "message": "..."}` | 처리 단계가 바뀔 때. `message`는 화면에 그대로 보여 줄 문구입니다 |
 | `delta` | `{"text": "..."}` | 답의 글자 조각. 받은 순서대로 이어 붙이면 답이 됩니다 |
-| `done` | `{"answer": "...", "sources": [...]}` (Tool을 썼으면 `"route": ["tool:..."]`를 더할 수 있음) | 마지막 이벤트. `answer`는 `delta`를 모두 이어 붙인 답입니다 |
+| `done` | `{"answer": "...", "sources": [...]}` | 마지막 이벤트. `answer`는 `delta`를 모두 이어 붙인 답입니다 |
 | `error` | `{"code": "...", "message": "..."}` | 스트림을 연 뒤 실패했을 때. `code`는 `AI_RATE_LIMITED`나 `AI_UNAVAILABLE`이고, 이 이벤트 뒤에 스트림이 닫힙니다 |
 
 ```text
