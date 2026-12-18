@@ -63,13 +63,15 @@ Claude Code가 이 저장소에서 작업할 때 읽는 파일이다. 팀 규칙
 
 | 문서 | 볼 때 |
 | --- | --- |
-| `docs/1.프로젝트계획서.md` | 일정, 역할, 최소 완성선 |
-| `docs/2.시스템_아키텍처_설계서.md` | 저장 → 색인, 질문 → 답변 흐름 |
-| `docs/3.데이터베이스_설계서.md` | 테이블, 컬럼, 연관관계, vector_store |
-| `docs/4.API_설계서.md` | URL, 요청·응답 JSON, 오류 형식 |
-| `docs/5.Backend_개발_명세서.md` | 패키지 구조, DataSource, AI 클라이언트, Security |
-| `docs/6.Frontend_개발_명세서.md` | 페이지, 컴포넌트, `lib/api` |
-| `docs/7.AI모듈연동명세서.md` | 프롬프트, RAG 필터, Tool, 평가 질문 |
+| `docs/기획서.md` | 화면, 동작, 문구, 정책 |
+| `docs/kickoff.md` | 일정, 역할, 최소 완성선 |
+| `docs/design.md` | 저장 → 색인, 질문 → 답변 흐름 |
+| `docs/database.md` | 테이블, 컬럼, 연관관계, PGvector 조각 표 |
+| `docs/api.md` | URL, 요청·응답 JSON, 오류 형식, 내부 API |
+| `docs/backend.md` | 패키지 구조, DataSource, AI 클라이언트, Security |
+| `docs/frontend.md` | 페이지, 컴포넌트, `lib/api` |
+| `docs/ai.md` | 프롬프트, RAG 필터, Tool, 평가 질문 |
+| `산출물/` | 제출용 개발 산출물 7종(강사 템플릿과 같은 파일 이름). 팀 문서가 바뀌면 제출 전에 함께 맞춘다 |
 
 ## 5. 자주 쓰는 명령
 
