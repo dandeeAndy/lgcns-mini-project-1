@@ -1,32 +1,120 @@
 # 5. Backend 개발 명세서
 
-[README](../README.md) · [강사 템플릿](https://github.com/inspirecamp7/Project_Guide/blob/main/0.%EA%B0%9C%EB%B0%9C%EC%82%B0%EC%B6%9C%EB%AC%BC%EB%AC%B8%EC%84%9C%ED%85%9C%ED%94%8C%EB%A6%BF/5.%20Backend%EA%B0%9C%EB%B0%9C%EB%AA%85%EC%84%B8%EC%84%9C.md) · **설계 초안** · A · B · C
+[README](../README.md) · 12/17 `develop` 기준 · BE1 · BE2 · 제출용 정리본은 [5. Backend개발명세서](../%EC%82%B0%EC%B6%9C%EB%AC%BC/5.%20Backend%EA%B0%9C%EB%B0%9C%EB%AA%85%EC%84%B8%EC%84%9C.md)
 
-## 서버 구조 제안
+Java 17 · Spring Boot 4.0.10 · Maven · Spring Web MVC · Spring Data JPA · Validation · Spring Security · jjwt 0.12.7 · Spring Mail · Lombok · MariaDB 드라이버 · 테스트용 H2
 
-Java 17 · Spring Boot 4.0.x · Maven · Spring Data JPA · Validation · Security 7.x · jjwt 0.12.7 · Spring AI 2.0.3
+## 구조
 
-| 담당 | 패키지와 주요 클래스 | 책임과 확인할 테스트 |
+`backend/src/main/java/com/lgcns/miniproject1/` 아래에 도메인별 패키지를 둡니다. 각 도메인은 `Controller → Service → Repository` 3계층이고, 엔티티를 응답으로 내보내지 않고 DTO로 바꿉니다. [엔티티와 관계](database.md) · [요청·응답 계약](api.md)
+
+| 패키지 | 담당 | 주요 클래스 | 책임 |
+| --- | --- | --- | --- |
+| `config` | BE1 | `SecurityConfig` | 보안 필터 체인, CORS, BCrypt |
+| `security` | BE1 | `JwtTokenProvider`, `JwtAuthenticationFilter`, `MemberPrincipal`, `SecurityUtil`, `JsonSecurityErrorHandler`, `CustomUserDetailsService` | JWT 발급·검증, 로그인 사용자 꺼내기, 401·403을 공통 오류 JSON으로 |
+| `exception` | BE1 | `ErrorCode`, `BusinessException`, `GlobalExceptionHandler` | 예외를 공통 오류 형식으로 바꾸는 단일 지점 |
+| `common` | BE1 | `ApiResponse`, `PageResponse` | 공통 응답 `{success, code, message, data}`, 페이지 응답 |
+| `member` | BE1 | `AuthController`, `AuthService`, `MemberController`, `MemberService`, `PasswordResetService`, `PasswordResetMailSender`, `Member`, `PasswordResetKey` | 가입·로그인·로그아웃, 중복 확인, 아이디 찾기, 비밀번호 재설정, 내 정보·닉네임 수정 |
+| `category` | BE1 | `CategoryController`, `CategoryService`, `CategoryInitializer`, `Category` | 과목 목록, 기본 과목 5개 넣기 |
+| `chat` | BE1 | `ChatController`, `ChatService`, `ChatHistoryService`, `ChatRoom`, `ChatMessage` | `POST /api/chat` SSE 중계, 대화방·대화 기록 저장과 조회 |
+| `aiclient` | BE1 | `AiClient`, `AiChatRequest`, `AiChatStream`, `AiChatEvent`, `AiIndexRequest` | AI 서비스 호출의 유일한 지점 |
+| `til` | BE2 | `TilController`, `TilService`, `TilPostRepository`, `TilDTO`, `TilPost`, `TilSavedEvent`, `TilDeletedEvent` | TIL CRUD, 목록 필터·검색·페이징, 작성자 확인, 색인 이벤트 발행 |
+| `til` (색인) | BE2 | `TilIndexer` | 커밋 뒤 색인·색인 삭제 요청, 기동 재색인. `feature/be2-til-index` 브랜치 |
+
+## 설정
+
+### DataSource는 MariaDB 하나
+
+강사 가이드는 DataSource 2개(업무 DB + 벡터 DB)를 권하지만, 이 프로젝트는 **AI 기능을 Python 서비스로 나눴기 때문에 Spring은 MariaDB DataSource 하나만** 씁니다. PGvector 연결, `PgVectorStore`, Spring AI 의존성은 Spring에 두지 않고 AI 서비스가 맡습니다. 그래서 별도의 `DataSourceConfig` 없이 Spring Boot 자동 설정(`spring.datasource.*`)을 씁니다.
+
+### `application.properties`
+
+비밀 값은 파일에 쓰지 않고 저장소 루트 `.env`에서 읽습니다(`spring.config.import=optional:file:../.env[.properties],optional:file:.env[.properties]`). OS 환경변수가 있으면 그 값이 먼저입니다.
+
+| 키 | 값 | 설명 |
 | --- | --- | --- |
-| A | config, security, auth · DataSourceConfig, SecurityConfig, AuthService | 가입 시 BCrypt 해시, JWT 발급·검증, 미인증 401, CORS |
-| B | study · StudyController, StudyService, StudyRepository, MembershipRepository | 운영자 CRUD, 참여 중복 409, Pageable 정렬·페이지 경계 |
-| C | meeting · MeetingController, AttendanceService, AttendanceRepository | 스터디 참여 확인, 중복 출석 방지, 계정별 집계 |
-| C · D | ai · AttendanceTools, ChatService, RuleIndexer | 로그인 정보로 Tool 조회, 문서 검색과 모델 호출, 잘못된 질문 차단 |
+| `spring.datasource.url` | `jdbc:mariadb://${TIL_DB_HOST:localhost}:${TIL_DB_PORT:3306}/${TIL_DB_NAME:til_db}` | 계정은 `TIL_DB_USERNAME`, `TIL_DB_PASSWORD` |
+| `spring.jpa.hibernate.ddl-auto` | `update` | 엔티티를 보고 테이블·컬럼을 만듦 |
+| `spring.jpa.properties.hibernate.default_batch_fetch_size` | `100` | 지연 로딩을 100개씩 묶어 N+1 완화 |
+| `spring.jpa.open-in-view` | `false` | 조회는 Service 트랜잭션 안에서 끝내고 DTO로 바꿈 |
+| `jwt.secret`, `jwt.expiration-minutes` | `JWT_SECRET`(32자 이상), `JWT_EXPIRATION_MINUTES`(기본 60) | JWT 서명 키와 수명 |
+| `spring.mail.*` | 기본 `localhost:1025`(Mailpit) | 비밀번호 재설정 메일 |
+| `app.password-reset.expiration-minutes` | `30` | 보안키 유효 시간 |
+| `ai.service-url`, `ai.internal-token` | `AI_SERVICE_URL`(기본 `http://localhost:8000`), `AI_INTERNAL_TOKEN` | AI 서비스 주소와 내부 토큰 |
+| `app.cors.allowed-origins` | `CORS_ALLOWED_ORIGINS`(기본 `http://localhost:3000`) | 허용할 화면 주소 |
 
-`backend/src/main/java` 아래에 패키지를 구성합니다. Controller가 요청 DTO를 검증하고 Service가 권한과 트랜잭션을 관리합니다. Repository에서 조회한 결과는 응답 DTO로 변환합니다. [엔티티와 관계](database.md) · [계약과 상태 코드](api.md)
+테스트는 `src/test/resources/application-test.properties`의 H2 메모리 DB(`create-drop`)와 테스트 전용 가짜 `jwt.secret`을 씁니다.
 
-## 설정과 인증
+## 인증·인가
 
-1. `pom.xml`에는 Web, JPA, Validation, Security, MariaDB 드라이버, jjwt와 [AI 의존성](ai.md)을 포함합니다.
-2. `spring.datasource`는 MariaDB `appdb`를 가리키는 기본 DataSource로, `vector.datasource`는 PostgreSQL `vectordb` 전용으로 구성합니다. 두 번째 연결을 명시해 JdbcTemplate과 PgVectorStore를 생성합니다. 강사 가이드 2.7절의 빈 이름과 반환 형식을 확인합니다.
-3. 가입과 로그인만 공개하고 업무 요청은 SecurityFilterChain에서 JWT를 검증합니다. 운영자 여부와 본인 여부는 Service와 Tool에서 검사합니다.
-4. 요청 DTO에 `@Valid`, `@NotBlank`, `@Size`를 적용합니다. `@RestControllerAdvice`와 보안 오류 응답 형식을 맞추고 내부 경로, 쿼리, 스택 트레이스를 응답에서 제외합니다.
-5. 목록은 `Pageable`로 기본 10개씩 생성일 내림차순으로 조회합니다. 동률이면 ID 내림차순으로 정렬합니다.
+1. **공개 API**는 POST `/api/auth/signup`, `login`, `find-id`, `check-username`, `check-email`, `check-nickname`, `password-reset/request`, `password-reset/confirm`과 `/actuator/health`입니다. 나머지는 모두 인증이 필요합니다.
+2. **로그인**하면 `JwtTokenProvider`가 회원 번호·아이디·권한을 담고 `JWT_SECRET`으로 HMAC 서명한 토큰을 발급합니다. 비밀번호는 BCrypt 해시로만 저장하고 비교합니다.
+3. **요청마다** `JwtAuthenticationFilter`가 `Authorization: Bearer` 토큰을 검증하고 `MemberPrincipal`을 SecurityContext에 넣습니다. 세션은 만들지 않습니다(STATELESS). 토큰을 헤더로만 받으므로 CSRF는 끕니다.
+4. **로그인 사용자**는 컨트롤러에서 `SecurityUtil.currentMemberId()`로만 얻습니다. 화면이 보낸 회원 번호는 받지 않습니다.
+5. **작성자 확인**은 서비스가 합니다. TIL은 `getOwnedPost()`가 없는 글이면 404 `TIL_NOT_FOUND`, 남의 글이면 403 `TIL_FORBIDDEN`을 던집니다. 목록 쿼리에는 항상 `member_id` 조건이 들어갑니다. 대화방도 남의 방이면 404 `CHAT_ROOM_NOT_FOUND`입니다.
+6. **오류 응답**은 인증 실패(401)·권한 없음(403)을 `JsonSecurityErrorHandler`가, 나머지는 `GlobalExceptionHandler`가 공통 형식으로 바꿉니다. 스택 트레이스와 SQL은 응답에 넣지 않습니다. 새 예외는 `ErrorCode`에 추가합니다.
+7. **CORS**는 `CORS_ALLOWED_ORIGINS`의 주소만, 메서드 GET·POST·PUT·PATCH·DELETE·OPTIONS와 헤더 `Authorization`·`Content-Type`만 허용합니다.
+
+## TIL 글 (BE2)
+
+| 기능 | 구현 |
+| --- | --- |
+| 목록 | `GET /api/tils?categoryId=&q=&page=`. 요청의 `sort`·`size`는 쓰지 않고 학습 날짜 최신순(같은 날짜면 나중 글 먼저) 10개로 고정. 과목·검색어 조합마다 Repository 메서드 4개 |
+| 검색 | 제목에 대소문자를 무시하고 포함 검색. `%`·`_`는 `ESCAPE '!'`로 글자 그대로 찾음 |
+| N+1 방지 | 목록·상세 쿼리에 `JOIN FETCH t.category`, COUNT 쿼리는 JOIN 없이 따로 지정 |
+| 작성 | `memberRepository.getReferenceById()`로 회원 SELECT 없이 FK만 저장 |
+| 수정 | 변경 감지(Dirty Checking). `TilPost.update()` 한 곳에서 값을 바꾸고 `indexed_at`을 비움 |
+| 응답 | 상세는 `TilDTO.Response`, 목록 카드는 본문 대신 100자 `preview`를 담은 `TilDTO.SimpleResponse` |
+| 색인 연결 | 저장·수정·삭제마다 `TilSavedEvent`·`TilDeletedEvent`를 발행. 받는 쪽은 아래 `TilIndexer` |
+
+## AI 서비스 호출
+
+Spring은 AI 서비스를 `AiClient` 한 곳에서만 부릅니다. 모든 요청에 `X-Internal-Token: {AI_INTERNAL_TOKEN}`을 붙입니다. 연결 제한은 2초입니다.
+
+| 메서드 | 내부 API | 읽기 제한 | 실패하면 |
+| --- | --- | --- | --- |
+| `openChat(memberId, question, history)` | `POST /internal/chat` (SSE) | 이벤트 사이 30초 | 스트림을 열기 전이면 503 `AI_UNAVAILABLE`·429 `AI_RATE_LIMITED`, 연 뒤면 `error` 이벤트 |
+| `index(AiIndexRequest)` | `POST /internal/index` | 10초 | `RestClientException` |
+| `deleteIndex(postId)` | `DELETE /internal/index/{postId}` | 10초 | `RestClientException` |
+| `isHealthy()` | `GET /health` | 2초 | `false` (예외 없음) |
+
+### 학습 튜터 중계 (BE1)
+
+- `ChatController`는 `@Valid`로 질문을 검사합니다. 공백만 있거나 500자를 넘으면 AI 서비스를 부르지 않고 400입니다.
+- `ChatService`는 `roomId`가 있으면 그 방의 지난 질문·답을 `history`로 붙여 AI 서비스를 부르고(`ChatHistoryService`: 최근 20줄, 합쳐 6,000자까지), 받은 `progress`·`delta`·`done`·`error`를 `SseEmitter`로 화면에 그대로 넘깁니다.
+- `done`을 받으면 질문과 답·출처를 저장하고(새 채팅이면 대화방도 이때 만듦), `roomId`·`toolName`을 더한 `done`을 화면에 보냅니다.
+
+### 색인 (BE2, `feature/be2-til-index`)
+
+- `TilIndexer`는 `@TransactionalEventListener(AFTER_COMMIT)`로 이벤트를 받아 커밋이 끝난 뒤에만 `AiClient.index()`·`deleteIndex()`를 부릅니다. 롤백된 요청(403·404 등)은 AI를 부르지 않습니다.
+- 204를 받으면 `TilService.markIndexed()`가 새 트랜잭션(`REQUIRES_NEW`)에서 `indexed_at`만 UPDATE합니다.
+- 실패하면 예외를 잡아 경고 로그(postId만)만 남깁니다. 글 저장은 되돌리지 않고 TIL API 응답도 바꾸지 않습니다.
+- 서버가 요청을 받을 준비가 되면(`ApplicationReadyEvent`) `indexed_at`이 빈 글을 모두 다시 색인합니다.
+
+## 테스트
+
+테스트는 실제 AI 서비스를 부르지 않습니다. AI 클라이언트는 `@MockitoBean`으로 바꿉니다.
+
+| 테스트 | 종류 | 확인하는 것 |
+| --- | --- | --- |
+| `TilPostRepositoryTest` | `@DataJpaTest` + H2 | 내 글만 조회, 필터·검색·페이징, `JOIN FETCH` |
+| `TilServiceTest` | `@SpringBootTest` + H2 | 작성자 확인 403·404, 정렬·크기 고정, 검색어 이스케이프, 이벤트 발행 |
+| `TilControllerTest` | `@WebMvcTest` | 주소·상태 코드·JSON, 입력 검증 400, 401 |
+| `TilIndexerTest`, `TilIndexIntegrationTest` | Mockito / 실제 커밋 | 커밋 뒤 색인 요청, 실패해도 저장 유지, 기동 재색인 (색인 브랜치) |
+| `AuthApiIntegrationTest`, `DuplicateCheckApiIntegrationTest`, `PasswordResetApiIntegrationTest`, `MemberNicknameApiIntegrationTest` 등 | 통합 | 가입·로그인·중복·재설정·닉네임 |
+| `ChatApiIntegrationTest`, `AiClientTest` | 통합 | SSE 중계, 대화 기록 저장, AI 오류 변환 |
+| `JwtTokenProviderTest` | 단위 | 토큰 발급·검증·만료 |
 
 ## 실행 검증 기록
 
-초기 코드가 들어오면 [실행 준비](../README.md#실행-준비)에 실제 명령과 활성 프로필을 추가합니다. 별도 PC에서 아래 항목을 확인하고 PR에 결과를 기록합니다.
+```bash
+docker compose up -d mariadb        # DB만 (AI 서비스까지면 docker compose up -d --build)
+cd backend
+./mvnw test                         # 실행 권한이 없으면 sh mvnw test
+./mvnw spring-boot:run              # http://localhost:8080
+```
 
-- [ ] DB 두 개 연결 후 기동, 가입·로그인, 토큰 없는 요청과 만료 토큰 거부
-- [ ] 운영자 외 수정·삭제 실패, 미가입자 출석 실패, 중복 출석 방지
-- [ ] 목록 마지막 페이지와 빈 목록, 잘못된 질문에서 모델 미호출, 외부 오류 응답 확인
+- [ ] 새 PC에서 MariaDB 연결 후 기동, 가입·로그인, 토큰 없는 요청 401
+- [ ] 다른 계정의 TIL 조회·수정·삭제 403, 없는 글 404
+- [ ] 목록 마지막 페이지와 빈 목록, 빈 질문·500자 초과 질문이 LLM 호출 없이 400
+- [ ] AI 서비스를 끈 채로 글 작성 → 저장 성공·`indexed: false` → AI를 켜고 Spring 재시작 → `indexed: true`
