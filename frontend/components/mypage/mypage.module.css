@@ -69,6 +69,7 @@
 .actions {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
   margin-top: 16px;
 }
 
@@ -116,4 +117,9 @@
     margin-top: 0;
     width: 100%;
   }
+}
+
+/* 탈퇴 확인 창: 안내 문구와 비밀번호 칸 사이 간격 */
+.withdrawField {
+  margin-top: 12px;
 }
