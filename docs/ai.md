@@ -1,6 +1,6 @@
 # 7. AI 모듈 연동 명세서
 
-[README](../README.md) · 12/17 `develop` 기준 · AI · BE1·BE2 검토 · 제출용 정리본은 [7. AI모듈연동명세서](../%EC%82%B0%EC%B6%9C%EB%AC%BC/7.%20AI%EB%AA%A8%EB%93%88%EC%97%B0%EB%8F%99%EB%AA%85%EC%84%B8%EC%84%9C.md)
+[README](../README.md) · 12/18 `develop` 기준 · AI · BE1·BE2 검토 · 제출용 정리본은 [7. AI모듈연동명세서](../%EC%82%B0%EC%B6%9C%EB%AC%BC/7.%20AI%EB%AA%A8%EB%93%88%EC%97%B0%EB%8F%99%EB%AA%85%EC%84%B8%EC%84%9C.md)
 
 AI 기능은 Spring 안의 Spring AI가 아니라 **Python 3.12 + FastAPI 서비스 `ai/`**(포트 8000)가 맡습니다. Spring은 [내부 API](api.md#내부-api-spring--ai-서비스)로만 AI 서비스를 부르고, 화면은 AI 서비스를 직접 부르지 않습니다. [구성도](design.md)
 
