@@ -89,6 +89,12 @@
   border-color: #2f3f86;
 }
 
+/* TIL 입력란은 테두리 색으로 포커스를 표시한다. */
+.input[id^="til-"]:focus-visible,
+.textArea[id^="til-"]:focus-visible {
+  outline: none;
+}
+
 .textArea[aria-invalid='true'],
 .input[aria-invalid='true'] {
   border-color: #e5483f;
