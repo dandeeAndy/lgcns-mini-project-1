@@ -10,7 +10,7 @@ import java.util.List;
  *
  * @param role     USER(내 질문, 오른쪽) / ASSISTANT(튜터 답, 왼쪽)
  * @param sources  튜터 답의 출처. 질문이면 빈 배열
- * @param toolName 튜터 답에 쓴 Tool 표시 이름, 없으면 null
+ * @param toolName Tool 표시 이름 자리. 지금은 쓰지 않아 늘 null (이슈 #24)
  */
 public record ChatMessageResponse(Long id, ChatRole role, String content, List<SourceResponse> sources,
                                   String toolName, LocalDateTime createdAt) {

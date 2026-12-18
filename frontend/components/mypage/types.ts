@@ -7,7 +7,7 @@ export interface Member {
 }
 
 /**
- * 마이페이지 백엔드 호출. 실제 연결은 FE1의 lib/api로 만들어 MypageProvider에 넘겨 주세요.
+ * 마이페이지 백엔드 호출. 실제 연결은 AuthenticatedMypage가 FE1의 lib/api로 만들어 MypageProvider에 넘긴다.
  * - me(): GET /api/members/me
  * - changeNickname(nickname): PATCH /api/members/me/nickname {nickname} → 바뀐 내 정보
  * - withdraw(password): POST /api/members/me/withdraw {password} → 204 (비밀번호가 틀리면 400, fields.password)

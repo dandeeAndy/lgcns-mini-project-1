@@ -12,7 +12,8 @@ import java.time.LocalDateTime;
 /**
  * 회원 테이블(member).
  * 비밀번호는 원문이 아니라 BCrypt로 암호화한 값만 저장한다.
- * TIL 글(til_post, BE2)과 대화기록(chat_message)이 member_id(외래키)로 이 회원을 가리킨다 → 회원 1 : N.
+ * TIL 글(til_post, BE2), 대화방(chat_room), 대화기록(chat_message), 비밀번호 보안키(password_reset_key)가
+ * member_id(외래키)로 이 회원을 가리킨다 → 회원 1 : N.
  * 관계는 "N 쪽에서만" 거는 단방향(@ManyToOne)이라 여기에는 목록 필드가 없다.
  */
 @Entity
