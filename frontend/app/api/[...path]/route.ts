@@ -17,6 +17,7 @@ export async function POST(request: Request, context: Context) {
   }
   if (path === "auth/logout") return endSession(request);
   if (path === "chat") return forward(request, "/api/chat", true);
+  if (path === "members/me/withdraw") return forward(request, "/api/members/me/withdraw", true);
   if (path === "tils") return forward(request, "/api/tils", true);
   return apiFailure(404, "요청한 API가 없어요.");
 }
