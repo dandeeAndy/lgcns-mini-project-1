@@ -1,31 +1,32 @@
 import logging
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import aclosing
+from datetime import date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from langchain_core.callbacks.manager import atrace_as_chain_group
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, HumanMessage
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.runnables import RunnableConfig
-from langchain_core.tools import BaseTool
 
 from til_ai.agentkit.chat_model import stream_model_call
 from til_ai.agentkit.tool_calls import check_tool_call, reject_tool_call
+from til_ai.agents.tutor.resources import TutorResources
 from til_ai.agents.tutor.schemas import (
+    GENERATING,
     ChatRequest,
     ChatTurn,
     Delta,
     Done,
-    Progress,
     Source,
     TutorEvent,
 )
-from til_ai.agents.tutor.tools import SEARCH_TOOL, build_tools, found_chunks
+from til_ai.agents.tutor.tools.registry import build_tools
+from til_ai.agents.tutor.tools.spec import BuiltTool, ToolContext
 from til_ai.config import Settings, TutorSettings
 from til_ai.errors import UNAVAILABLE_MESSAGE, ErrorCode, ServiceError
-from til_ai.retrieval.search import FoundChunk
-from til_ai.retrieval.vector_store import ChunkTable
 
 logger = logging.getLogger(__name__)
 
@@ -39,17 +40,32 @@ TUTOR_PROMPT = ChatPromptTemplate.from_messages(
     ]
 )
 
-GENERATING = Progress(step="generating", message="답을 만드는 중…")
-SEARCHING = Progress(step="searching", message="내 TIL에서 찾는 중…")
-
-PROGRESS_BY_TOOL = {SEARCH_TOOL: SEARCHING}
-"""Tool을 실행하기 직전에 보내는 진행 표시. 여기 없는 Tool은 진행 표시 없이 실행한다."""
+WEEKDAYS = "월화수목금토일"
 
 
-def build_messages(question: str, history: Sequence[ChatTurn]) -> list[BaseMessage]:
+def build_messages(question: str, history: Sequence[ChatTurn], today: date) -> list[BaseMessage]:
+    """프롬프트, 앞 대화, 질문 순서로 메시지를 만든다.
+
+    모델이 "이번 주" 같은 기간을 날 수로 바꿀 수 있게 오늘의 요일과 이번 주 월요일을 코드가
+    계산해 프롬프트에 적는다.
+    """
     return TUTOR_PROMPT.format_messages(
-        history=[_history_message(turn) for turn in history], question=question
+        history=[_history_message(turn) for turn in history],
+        question=question,
+        today=day_text(today),
+        week_start=day_text(today - timedelta(days=today.weekday())),
     )
+
+
+def day_text(day: date) -> str:
+    return f"{day.isoformat()}({WEEKDAYS[day.weekday()]}요일)"
+
+
+def tutor_today(now: datetime, timezone: str) -> date:
+    """`now`를 튜터 시간대의 날짜로 바꾼다. 시간대 없는 시각은 어느 날인지 알 수 없어 거절한다."""
+    if now.tzinfo is None:
+        raise ValueError("now는 시간대가 있는 시각이어야 합니다.")
+    return now.astimezone(ZoneInfo(timezone)).date()
 
 
 def _history_message(turn: ChatTurn) -> BaseMessage:
@@ -79,18 +95,30 @@ def recent_history(history: Sequence[ChatTurn], limits: TutorSettings) -> list[C
 
 
 def run(
-    request: ChatRequest, *, model: BaseChatModel, table: ChunkTable, settings: Settings
+    request: ChatRequest,
+    *,
+    model: BaseChatModel,
+    resources: TutorResources,
+    settings: Settings,
+    now: datetime,
 ) -> AsyncGenerator[TutorEvent, None]:
     """질문을 바로 검사하고, 통과하면 답 이벤트 스트림을 돌려준다.
 
     검사에 실패하면 스트림을 돌려주기 전에 ServiceError를 낸다.
     스트림 안의 실패는 스트림을 읽을 때 ServiceError로 나온다.
+    오늘은 `now`로 한 번만 정해, 프롬프트와 Tool이 같은 날을 쓴다.
     """
     limit = settings.tutor.max_question_length
     if len(request.question) > limit:
         raise ServiceError(ErrorCode.QUESTION_TOO_LONG, f"질문은 {limit}자 이하로 입력해 주세요.")
-    messages = build_messages(request.question, recent_history(request.history, settings.tutor))
-    tools = build_tools(table, member_id=request.member_id, settings=settings)
+    today = tutor_today(now, settings.tutor.timezone)
+    history = recent_history(request.history, settings.tutor)
+    messages = build_messages(request.question, history, today)
+    tools = build_tools(
+        ToolContext(
+            member_id=request.member_id, today=today, resources=resources, settings=settings
+        )
+    )
     return _answer(
         request.question,
         messages,
@@ -105,7 +133,7 @@ async def _answer(
     messages: list[BaseMessage],
     *,
     model: BaseChatModel,
-    tools: Sequence[BaseTool],
+    tools: Sequence[BuiltTool],
     max_model_calls: int,
 ) -> AsyncGenerator[TutorEvent, None]:
     """모델이 Tool을 그만 요청할 때까지 모델 호출과 Tool 실행을 되풀이한다.
@@ -114,11 +142,13 @@ async def _answer(
     실행하지 않으므로, 모델 호출은 `max_model_calls`번을 넘지 않는다.
     질문 하나의 호출들은 한 기록으로 묶는다.
     """
-    tools_by_name = {tool.name: tool for tool in tools}
-    with_tools = model.bind_tools(tools)
-    answer_only = model.bind_tools(tools, tool_choice="none")
+    built_by_name = {built.spec.name: built for built in tools}
+    tools_by_name = {name: built.tool for name, built in built_by_name.items()}
+    offered = [built.tool for built in tools]
+    with_tools = model.bind_tools(offered)
+    answer_only = model.bind_tools(offered, tool_choice="none")
     parts: list[str] = []
-    found: list[FoundChunk] = []
+    sources: list[Source] = []
     async with atrace_as_chain_group("tutor", inputs={"question": question}) as group:
         config = RunnableConfig(callbacks=group)
         for call_no in range(1, max_model_calls + 1):
@@ -143,27 +173,24 @@ async def _answer(
                 if rejected is not None:
                     messages.append(rejected)
                     continue
-                if progress := PROGRESS_BY_TOOL.get(call["name"]):
-                    yield progress
-                result = await tools_by_name[call["name"]].ainvoke(call, config=config)
+                built = built_by_name[call["name"]]
+                yield built.spec.progress
+                result = await built.tool.ainvoke(call, config=config)
                 messages.append(result)
-                found.extend(found_chunks(result))
+                sources.extend(built.spec.sources(result))
             messages.extend(reject_tool_call(call) for call in reply.invalid_tool_calls)
         answer = "".join(parts)
         if not answer.strip():
             logger.warning("OpenAI가 빈 답을 돌려줬습니다.")
             raise ServiceError(ErrorCode.AI_UNAVAILABLE, UNAVAILABLE_MESSAGE)
-        done = Done(answer=answer, sources=_sources(found))
+        done = Done(answer=answer, sources=_unique_sources(sources))
         await group.on_chain_end(done.model_dump(mode="json"))
     yield done
 
 
-def _sources(found: Sequence[FoundChunk]) -> list[Source]:
-    """찾은 순서대로, 같은 글은 한 번만 출처로 만든다."""
-    sources: dict[int, Source] = {}
-    for chunk in found:
-        sources.setdefault(
-            chunk.post_id,
-            Source(post_id=chunk.post_id, title=chunk.title, study_date=chunk.study_date),
-        )
-    return list(sources.values())
+def _unique_sources(sources: Sequence[Source]) -> list[Source]:
+    """찾은 순서대로, 같은 글은 처음 찾은 것 하나만 남긴다."""
+    unique: dict[int, Source] = {}
+    for source in sources:
+        unique.setdefault(source.post_id, source)
+    return list(unique.values())

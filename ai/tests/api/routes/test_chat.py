@@ -1,5 +1,5 @@
 import json
-from datetime import date
+from datetime import UTC, date, datetime
 
 import fastapi.routing
 import httpx
@@ -8,6 +8,7 @@ from langchain_core.exceptions import ModelRateLimitError
 from sqlalchemy.exc import OperationalError
 
 from til_ai.agents.tutor import agent
+from til_ai.api.dependencies import get_now
 from til_ai.retrieval.chunking import TilPost
 
 QUESTION = "N+1이 뭐야?"
@@ -52,7 +53,7 @@ def test_streams_progress_then_deltas_then_done(post_chat, spy_model):
         ("delta", {"text": "문제입니다."}),
         ("done", {"answer": "N+1은 문제입니다.", "sources": []}),
     ]
-    assert spy_model.received == [agent.build_messages(QUESTION, [])]
+    assert spy_model.received == [agent.build_messages(QUESTION, [], date(2026, 12, 17))]
 
 
 def test_streams_search_progress_and_camel_case_sources_once(post_chat, spy_model, fake_store):
@@ -84,6 +85,43 @@ def test_streams_search_progress_and_camel_case_sources_once(post_chat, spy_mode
             },
         ),
     ]
+
+
+def test_reads_recent_tils_of_requested_member_on_request_day(post_chat, spy_model, fake_til_posts):
+    call = {"name": "my_recent_tils", "args": {"days": 7}, "id": "call_1"}
+    spy_model.replies = [[call], ["2개를 썼어요."]]
+
+    res = post_chat({"memberId": 8, "question": "최근 7일 동안 뭐 썼어?"})
+
+    assert read_events(res) == [
+        GENERATING,
+        ("progress", {"step": "searching", "message": "내 TIL에서 찾는 중…"}),
+        GENERATING,
+        ("delta", {"text": "2개를 썼어요."}),
+        ("done", {"answer": "2개를 썼어요.", "sources": []}),
+    ]
+    [(_, args)] = fake_til_posts.calls
+    assert (args["member_id"], args["since"], args["until"]) == (
+        8,
+        date(2026, 12, 11),
+        date(2026, 12, 17),
+    )
+
+
+def test_counts_days_on_seoul_date_of_request_time(
+    client, internal_token, spy_model, fake_til_posts
+):
+    client.app.dependency_overrides[get_now] = lambda: datetime(2025, 2, 28, 16, 30, tzinfo=UTC)
+    spy_model.replies = [[{"name": "my_recent_tils", "args": {"days": 7}, "id": "call_1"}], ["답"]]
+
+    client.post(
+        "/internal/chat",
+        json={"memberId": 7, "question": "최근 7일 동안 뭐 썼어?"},
+        headers={"X-Internal-Token": internal_token},
+    )
+
+    [(_, args)] = fake_til_posts.calls
+    assert (args["since"], args["until"]) == (date(2025, 2, 23), date(2025, 3, 1))
 
 
 def test_ends_with_error_event_when_search_fails(post_chat, spy_model, fake_store):

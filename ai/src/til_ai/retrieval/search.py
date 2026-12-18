@@ -35,6 +35,7 @@ class MemberChunkRetriever(BaseRetriever):
     member_id: int
     k: int
     score_threshold: float
+    studied_between: tuple[date, date] | None = None
 
     def _get_relevant_documents(
         self, query: str, *, run_manager: CallbackManagerForRetrieverRun
@@ -45,16 +46,31 @@ class MemberChunkRetriever(BaseRetriever):
         self, query: str, *, run_manager: AsyncCallbackManagerForRetrieverRun
     ) -> list[Document]:
         vector = await embed_query(self.table.embeddings, query)
-        found = await self.table.search(vector, member_id=self.member_id, k=self.k)
+        found = await self.table.search(
+            vector, member_id=self.member_id, k=self.k, studied_between=self.studied_between
+        )
         return [chunk for chunk, score in found if score >= self.score_threshold]
 
 
 async def search_chunks(
-    table: ChunkTable, query: str, *, member_id: int, k: int, score_threshold: float
+    table: ChunkTable,
+    query: str,
+    *,
+    member_id: int,
+    k: int,
+    score_threshold: float,
+    studied_between: tuple[date, date] | None = None,
 ) -> list[FoundChunk]:
-    """`member_id` 회원의 조각에서 `query`와 관련된 것을 가까운 순서로 돌려준다."""
+    """`member_id` 회원의 조각에서 `query`와 관련된 것을 가까운 순서로 돌려준다.
+
+    `studied_between`을 주면 공부한 날이 그 기간(둘 다 포함)인 조각에서만 찾는다.
+    """
     retriever = MemberChunkRetriever(
-        table=table, member_id=member_id, k=k, score_threshold=score_threshold
+        table=table,
+        member_id=member_id,
+        k=k,
+        score_threshold=score_threshold,
+        studied_between=studied_between,
     )
     return [_found(chunk) for chunk in await retriever.ainvoke(query)]
 

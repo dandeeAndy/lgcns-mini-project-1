@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 from typing import Self
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import (
     BaseModel,
@@ -10,6 +11,7 @@ from pydantic import (
     PositiveFloat,
     PositiveInt,
     SecretStr,
+    field_validator,
     model_validator,
 )
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -25,6 +27,18 @@ class TutorSettings(BaseModel):
     max_question_length: PositiveInt = 500
     max_model_calls: int = Field(default=4, ge=2)
     max_history_chars: NonNegativeInt = 60_000
+    timezone: str = Field(default="Asia/Seoul", validate_default=True)
+    recent_tils_max_days: PositiveInt = 90
+    recent_tils_limit: PositiveInt = 50
+
+    @field_validator("timezone")
+    @classmethod
+    def _known_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(f"TUTOR__TIMEZONE의 시간대 {value!r}를 찾을 수 없습니다.") from exc
+        return value
 
 
 class Settings(BaseSettings):
@@ -68,6 +82,7 @@ class Settings(BaseSettings):
     til_db_name: str = "til_db"
     til_db_readonly_username: str = ""
     til_db_readonly_password: SecretStr = SecretStr("")
+    til_db_timeout_seconds: PositiveFloat = 3.0
 
     tutor: TutorSettings = TutorSettings()
 

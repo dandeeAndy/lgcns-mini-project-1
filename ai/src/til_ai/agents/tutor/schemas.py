@@ -46,3 +46,7 @@ class Done(CamelModel):
 
 
 TutorEvent = Progress | Delta | Done
+
+
+GENERATING = Progress(step="generating", message="답을 만드는 중…")
+SEARCHING = Progress(step="searching", message="내 TIL에서 찾는 중…")

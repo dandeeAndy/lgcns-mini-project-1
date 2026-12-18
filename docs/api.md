@@ -157,7 +157,7 @@ Spring이 지킬 것:
 }
 ```
 
-- `memberId`는 1 이상의 정수입니다. AI 서비스는 이 값으로만 검색할 글을 거릅니다.
+- `memberId`는 1 이상의 정수입니다. AI 서비스는 이 값으로만 검색하거나 읽을 글을 거릅니다.
 - `history`는 같은 채팅방의 지난 질문·답입니다(오래된 것부터). `role`은 `user`(질문)·`assistant`(튜터 답)이고, 항상 `user`로 시작합니다. 새 채팅이면 빈 배열입니다.
 - Spring은 그 방의 지난 질문·답을 모두 보냅니다. 요청이 지나치게 커지지 않게 넉넉한 안전 상한은 둘 수 있지만, 모델에 맞게 자르지는 않습니다. 이번 질문(`question`)은 `history`에 넣지 않습니다.
 - AI 서비스는 모델이 한 번에 읽을 수 있는 길이 안에서 앞 대화를 씁니다. 넘치면 오래된 질문·답부터 버립니다.
@@ -185,11 +185,11 @@ data: {"answer":"12/03 TIL에 ...","sources":[{"postId":42,"title":"JPA 연관�
 
 - 스트림은 `progress`와 `delta`가 0번 이상 오고, `done`이나 `error` 가운데 하나로 끝납니다. `progress`는 `delta` 사이에도 올 수 있습니다. `done`이나 `error` 없이 끝난 스트림은 실패로 봅니다.
 - `step`은 영문 코드이고, Spring은 모르는 `step`도 그대로 넘깁니다. 지금 `step`은 `searching`(내 TIL에서 찾는 중…)과 `generating`(답을 만드는 중…) 두 가지입니다.
-- 검색할지, 검색어를 바꿔 몇 번 다시 찾을지는 튜터(모델)가 정하므로 `progress`의 순서와 횟수는 질문마다 다릅니다. AI 서비스는 모델을 부를 때마다 `generating`을, 검색 Tool을 부를 때마다 `searching`을 보냅니다. 예를 들어 내 글 내용을 물으면 `generating` → `searching` → `generating` → `delta` … 순서이고, 인사처럼 검색하지 않는 질문은 `generating` → `delta` … 순서입니다. 화면은 마지막으로 받은 `progress`만 보여 주면 됩니다.
+- 어느 Tool을 부를지, 검색어를 바꿔 몇 번 다시 찾을지는 튜터(모델)가 정하므로 `progress`의 순서와 횟수는 질문마다 다릅니다. AI 서비스는 모델을 부를 때마다 `generating`을, Tool(내 TIL 검색, 최근 N일 글 목록, 과목별 글 개수)을 하나 부를 때마다 `searching`을 보냅니다. 예를 들어 내 글 내용이나 최근 글 목록을 물으면 `generating` → `searching` → `generating` → `delta` … 순서이고, 인사처럼 Tool을 부르지 않는 질문은 `generating` → `delta` … 순서입니다. 화면은 마지막으로 받은 `progress`만 보여 주면 됩니다.
 - 보낼 이벤트가 15초 동안 없으면 AI 서비스는 `: ping` 주석 줄을 보냅니다. Spring은 이 줄을 무시합니다.
 - `sources`는 답의 근거가 된 글 목록이고, 같은 postId는 한 번만 들어갑니다. 기록 조회 Tool(`my_recent_tils`, `my_til_count_by_category`)로만 답했으면 빈 배열입니다.
 - 다시 찾아도 TIL에서 근거를 찾지 못하면 튜터는 "TIL에 관련 기록이 없어요"라고 답하고, 일반 지식으로 설명하지 않습니다. 이때 `sources`는 빈 배열입니다.
-- Spring은 이벤트(`: ping` 포함) 사이를 30초까지 기다립니다. 요청 전체 시간에는 제한을 두지 않습니다. 대신 AI 서비스가 OpenAI 호출, DB 조회, Tool 호출마다 시간 제한을 따로 둡니다.
+- Spring은 이벤트(`: ping` 포함) 사이를 30초까지 기다립니다. 요청 전체 시간에는 제한을 두지 않습니다. 대신 AI 서비스가 OpenAI 호출과 DB 조회(PGvector, MariaDB)마다 시간 제한을 따로 둡니다.
 
 ### POST /internal/index
 
