@@ -151,6 +151,7 @@ html:has(.listPage) {
 
 /* 과목 필터와 제목·날짜 검색 */
 .filters {
+  container-type: inline-size;
   flex-wrap: wrap;
 }
 
@@ -163,6 +164,13 @@ html:has(.listPage) {
   width: 326px;
   max-width: 100%;
   margin-left: auto;
+}
+
+@container (max-width: 684px) {
+  .searchGroup {
+    width: 100%;
+    margin-left: 0;
+  }
 }
 
 .searchGroup > div:first-child > span {
@@ -470,10 +478,6 @@ html:has(.listPage) {
   .filters,
   .footer {
     flex-wrap: wrap;
-  }
-
-  .searchGroup {
-    width: 100%;
   }
 
   .metaFields {
