@@ -25,6 +25,7 @@ import com.lgcns.miniproject1.member.Member;
 import com.lgcns.miniproject1.member.MemberRepository;
 import com.lgcns.miniproject1.til.entity.TilPost;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.EntityManager;
 
 /**
@@ -250,6 +251,33 @@ class TilPostRepositoryTest {
         @DisplayName("없는 글이면 0건 ( 색인 도중 삭제된 경우 )")
         void markIndexed_deleted() {
             assertThat(tilPostRepository.markIndexed(9999L, LocalDateTime.now())).isZero();
+        }
+    }
+
+    // =====================================================================
+    @Nested
+    @DisplayName("본문 컬럼 content")
+    class Content {
+
+        @Test
+        @DisplayName("본문 컬럼은 MEDIUMTEXT 로 만든다 ( 타입을 비우면 MariaDB 에서 TINYTEXT 255바이트가 된다 )")
+        void contentColumnIsMediumText() throws NoSuchFieldException {
+            Column column = TilPost.class.getDeclaredField("content").getAnnotation(Column.class);
+
+            assertThat(column.columnDefinition()).isEqualTo("MEDIUMTEXT");
+            assertThat(column.nullable()).isFalse();
+        }
+
+        @Test
+        @DisplayName("한글 20,000자 본문을 저장하고 그대로 다시 읽는다")
+        void saveMaxKoreanContent() {
+            String content = "가".repeat(20_000);
+            TilPost saved = tilPostRepository.save(TilPost.builder()
+                    .member(me).category(db).title("긴 글").content(content)
+                    .studyDate(LocalDate.of(2026, 12, 18)).build());
+            flushAndClear();
+
+            assertThat(tilPostRepository.findById(saved.getId()).orElseThrow().getContent()).isEqualTo(content);
         }
     }
 
