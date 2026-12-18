@@ -158,6 +158,18 @@ Java 17, Docker Compose, Node.js와 npm을 준비합니다. 저장소 루트에�
 | 3 | AI 기록 조회 권한(처음 한 번) | 서버가 테이블을 만든 뒤 `docker exec til-mariadb sh /scripts/grant-readonly.sh` | "읽기 전용 계정 준비 완료" 출력 |
 | 4 | 화면 시작 | `cd frontend` 후 처음에 `npm install`, 이어서 `npm run dev` | `http://localhost:3000/login` 접속 |
 
+**12/18 이전에 MariaDB를 만든 PC는 한 번만** 본문 컬럼을 넓힙니다. 예전 표는 본문이 TINYTEXT(255바이트)라 한글 약 85자가 넘는 글이 저장되지 않고, `ddl-auto=update`는 이미 있는 컬럼의 타입을 바꾸지 않습니다. 컨테이너 안의 DB 계정 정보를 쓰므로 비밀번호를 입력하지 않습니다. 이미 바꿨다면 다시 실행해도 그대로입니다.
+
+```bash
+# macOS (터미널)
+echo "ALTER TABLE til_post MODIFY content MEDIUMTEXT NOT NULL;" | docker exec -i til-mariadb sh -c 'mariadb -u$MARIADB_USER -p$MARIADB_PASSWORD $MARIADB_DATABASE'
+```
+
+```powershell
+# Windows (PowerShell)
+"ALTER TABLE til_post MODIFY content MEDIUMTEXT NOT NULL;" | docker exec -i til-mariadb sh -c 'mariadb -u$MARIADB_USER -p$MARIADB_PASSWORD $MARIADB_DATABASE'
+```
+
 Windows PowerShell에서는 `./mvnw` 대신 `.\mvnw.cmd`를 사용합니다. 로컬 CORS 허용 주소는 `http://localhost:3000`입니다. 첫 실행 후 테스트 계정으로 TIL을 한 건 작성하고 목록의 “반영 완료” 표시와 튜터 출처를 확인합니다.
 
 ## Git 협업

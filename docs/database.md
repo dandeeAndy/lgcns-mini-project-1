@@ -63,7 +63,7 @@ erDiagram
 | member_id | BIGINT | FK → member, NOT NULL | 작성자. 모든 조회의 기준 |
 | category_id | BIGINT | FK → category, NOT NULL | 과목 |
 | title | VARCHAR(100) | NOT NULL | 1~100자, 앞뒤 공백을 빼고 저장 |
-| content | `@Lob` 문자열 | NOT NULL | 마크다운 본문 1~20,000자 |
+| content | MEDIUMTEXT (`@Lob`, `columnDefinition`) | NOT NULL | 마크다운 본문 1~20,000자. 타입을 비우면 TINYTEXT(255바이트)가 되어 한글 약 85자에서 저장이 실패함 |
 | study_date | DATE | NOT NULL | 학습 날짜. 오늘 이후 날짜는 안 됨 |
 | indexed_at | DATETIME | NULL | 색인이 끝난 시각. NULL이면 색인 전이거나 실패한 글 |
 | created_at | DATETIME | NOT NULL | 작성 시각(`@CreationTimestamp`) |
