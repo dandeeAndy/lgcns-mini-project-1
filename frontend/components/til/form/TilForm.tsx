@@ -63,7 +63,7 @@ export function TilForm({ id }: { id?: number }) {
     }
   }
   if(id!==undefined&&(!Number.isInteger(id)||id<1))return <p role="alert">글을 찾을 수 없습니다.</p>;
-  if(loading)return <div role="status" className={styles.state}>입력 화면을 불러오는 중…</div>;
+  if(loading)return <div role="status" className={styles.loading}>입력 화면을 불러오는 중…</div>;
   if(loadError)return <div role="alert" className={styles.state}><p>{loadError}</p><Button onClick={()=>{setLoading(true);setLoadError('');setRetry(v=>v+1);}}>다시 시도</Button></div>;
   return <form ref={formRef} className={styles.form} onSubmit={submit} noValidate aria-busy={pending}>
     <h1>{id===undefined?'새 TIL 쓰기':'TIL 수정'}</h1>
@@ -77,12 +77,32 @@ export function TilForm({ id }: { id?: number }) {
           <div className={input.selectControl}><select className={input.input} id="til-category" value={value.categoryId} required data-placeholder={!value.categoryId} aria-invalid={!!errors.categoryId} aria-describedby="category-error" onChange={e=>change('categoryId',Number(e.target.value))}><option value={0} disabled>과목 선택</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><span aria-hidden="true">▾</span></div>
         </FormField>
         <FormField htmlFor="til-date" label="학습 날짜" errorId="date-error" error={errors.studyDate}>
-          <Input id="til-date" type="date" value={value.studyDate} max={localToday()} placeholder="YYYY-MM-DD" required aria-invalid={!!errors.studyDate} aria-describedby="date-error" onChange={e=>change('studyDate',e.target.value)}/>
+          <Input id="til-date" type="date" value={value.studyDate} max={localToday()}
+            required aria-invalid={!!errors.studyDate} aria-describedby="date-error"
+            inputMode="none"
+            onClick={event => {
+              if (event.currentTarget.showPicker) {
+                event.preventDefault();
+                event.currentTarget.showPicker();
+              }
+            }}
+            onKeyDown={event => {
+              if (event.key === 'Tab' || event.key === 'Escape') return;
+              if (['Enter', ' ', 'ArrowDown'].includes(event.key)) {
+                if (!event.currentTarget.showPicker) return;
+                event.currentTarget.showPicker();
+              }
+              event.preventDefault();
+            }}
+            onPaste={event => event.preventDefault()}
+            onDrop={event => event.preventDefault()}
+            onChange={event => change('studyDate', event.target.value)}
+          />
         </FormField>
       </div>
       <div className={styles.editor}>
         <div className={styles.editorPane}><label className={input.paneLabel + ' ' + styles.paneLabel} htmlFor="til-content">작성</label><div className={styles.writeBox}><textarea className={input.textArea} id="til-content" required aria-invalid={!!errors.content} aria-describedby={errors.content?'content-error':'content-count'} maxLength={20000} value={value.content} placeholder={errors.content?'':'오늘의 TIL을 적어보세요'} onChange={e=>change('content',e.target.value)}/>{errors.content&&<span id="content-error" role="alert" className={input.fieldError + ' ' + styles.contentError}>{errors.content}</span>}</div></div>
-        <section className={styles.editorPane} aria-labelledby="preview-label"><h2 id="preview-label" className={input.paneLabel + ' ' + styles.paneLabel}>미리보기</h2><div className={styles.preview}><MarkdownView preview content={value.content}/></div></section>
+        <section className={styles.editorPane} aria-labelledby="preview-label"><h2 id="preview-label" className={input.paneLabel + ' ' + styles.paneLabel}>미리보기</h2><div className={styles.preview}><MarkdownView preview content={value.content} disabled={pending} onContentChange={next => change('content', next)} /></div></section>
       </div>
       <div className={styles.footer}><p id="content-count">{value.content.length.toLocaleString('ko-KR')} / 20,000자 · 저장한 TIL은 학습 튜터가 찾아볼 수 있어요.</p><div className={styles.actions}><Button onClick={()=>dirty?setLeave(true):cancel()}>취소</Button><Button type="submit" variant="primary">{pending?'저장 중…':'저장'}</Button></div></div>
     </fieldset>
