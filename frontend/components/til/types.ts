@@ -33,7 +33,7 @@ export interface TilPage {
 /** FE1이 lib/api 클라이언트로 구현합니다. 화면 페이지 번호는 1부터, 이 계약은 0부터입니다. */
 export interface TilGateway {
   categories(): Promise<Category[]>;
-  list(query: { categoryId?: number; q: string; page: number }): Promise<TilPage>;
+  list(query: { categoryId?: number; q: string; page: number; from?: string; to?: string }): Promise<TilPage>;
   detail(id: number): Promise<TilPost>;
   create(input: TilInput): Promise<TilPost>;
   update(id: number, input: TilInput): Promise<TilPost>;

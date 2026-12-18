@@ -143,7 +143,47 @@
   font-size: 13px;
 }
 
-/* 과목 필터와 제목 검색 */
+/* 과목 필터와 제목·날짜 검색 */
+.filters {
+  flex-wrap: wrap;
+}
+
+.searchGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 326px;
+  max-width: 100%;
+  margin-left: auto;
+}
+
+.searchGroup:has(.dateField) {
+  width: 590px;
+  justify-content: flex-end;
+}
+
+.searchGroup > div {
+  width: 88px;
+}
+
+.searchGroup > span {
+  flex-basis: 100%;
+  text-align: right;
+}
+
+.dateField {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.dateField input {
+  width: 150px;
+}
+
 .chips {
   display: flex;
   gap: 6px;
@@ -151,6 +191,8 @@
 }
 
 .search {
+  flex: 1 1 0px;
+  width: 230px;
   max-width: 230px;
 }
 
@@ -362,6 +404,30 @@
   .filters,
   .footer {
     flex-wrap: wrap;
+  }
+
+  .searchGroup, .searchGroup:has(.dateField) {
+    width: 100%;
+  }
+
+  .searchGroup:has(.dateField) {
+    justify-content: space-between;
+  }
+
+  .searchGroup > button {
+    order: -1;
+  }
+
+  .searchGroup:has(.dateField) > div {
+    order: -2;
+  }
+
+  .dateField {
+    flex: 1 1 100%;
+  }
+
+  .dateField input {
+    flex: 1;
   }
 
   .search {
