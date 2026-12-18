@@ -34,14 +34,20 @@
 }
 
 /* 게시글 카드와 튜터 반영 상태 */
+.card,
+.skeleton {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 72px;
+  border-radius: 12px;
+}
+
 .card {
   display: flex;
   align-items: center;
   gap: 14px;
-  min-height: 72px;
   padding: 1px 16px;
   border: 1px solid #e3e6f0;
-  border-radius: 12px;
   color: #18203a;
   text-decoration: none;
 }
@@ -80,9 +86,7 @@
 
 .card p {
   margin: 2px 0 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   color: #667092;
   font-size: 10px;
   line-height: 1.5;
@@ -181,6 +185,15 @@
 }
 
 /* 로딩 및 오류 상태 */
+.loading {
+  display: grid;
+  place-items: center;
+  min-height: 456px;
+  margin: 0;
+  color: #667092;
+  font-size: 16px;
+}
+
 .state {
   padding: 48px 16px;
   text-align: center;
@@ -189,8 +202,6 @@
 }
 
 .skeleton {
-  height: 72px;
-  border-radius: 12px;
   background: linear-gradient(100deg,#f6f7fb 30%,#eef0fa 50%,#f6f7fb 70%);
   background-size: 200% 100%;
   animation: pulse 1.5s infinite;
