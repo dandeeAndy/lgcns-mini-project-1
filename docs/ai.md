@@ -18,7 +18,7 @@ AI 기능은 Spring 안의 Spring AI가 아니라 **Python 3.12 + FastAPI 서비
 | 패키지 | 하는 일 |
 | --- | --- |
 | `api/` | 내부 API 라우터(`/internal/chat`, `/internal/index`, `/health`), `X-Internal-Token` 검사, SSE 응답, 오류를 `{code, message}`로 변환 |
-| `agents/tutor/` | 학습 튜터: `agent.py`(모델 호출과 Tool 반복), `prompt.md`(시스템 프롬프트), `tools.py`(Tool 정의), `schemas.py` |
+| `agents/tutor/` | 학습 튜터: `agent.py`(모델 호출과 Tool 반복), `prompt.md`(시스템 프롬프트), `tools/`(Tool마다 파일 하나, `registry.py`가 묶음), `schemas.py` |
 | `agentkit/` | ChatOpenAI 생성, Tool 호출 실행 같은 공통 부품 |
 | `indexing/` | 색인 요청 검증, 글 단위 잠금, 조각 교체·삭제 |
 | `retrieval/` | 조각 나누기(`chunking.py`), 임베딩(`embeddings.py`), PGvector 표(`vector_store.py`), 회원 필터 검색(`search.py`) |
