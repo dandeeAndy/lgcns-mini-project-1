@@ -230,10 +230,32 @@
 .loading {
   display: grid;
   place-items: center;
+  place-content: center;
+  gap: 14px;
   min-height: 456px;
   margin: 0;
   color: #667092;
   font-size: 16px;
+}
+
+.spinner {
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  border: 3px solid #e3e6f0;
+  border-top-color: #2f3f86;
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
 }
 
 .state {
