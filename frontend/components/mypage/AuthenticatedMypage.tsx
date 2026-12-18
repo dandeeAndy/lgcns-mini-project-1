@@ -13,7 +13,7 @@ const mypageGateway: MypageGateway = {
   changeNickname: nickname => updateNickname(nickname),
 };
 
-export function AuthenticatedMypage({ children }: { children: ReactNode }) {
+export function AuthenticatedMypage({ nickname, children }: { nickname: string; children: ReactNode }) {
   const [error, setError] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
   async function signOut() {
@@ -29,6 +29,6 @@ export function AuthenticatedMypage({ children }: { children: ReactNode }) {
     }
   }
   return <MypageProvider api={mypageGateway} onLogout={signOut}>
-    <MypageShell>{error && <p role="alert">{error}</p>}{children}</MypageShell>
+    <MypageShell initialNickname={nickname}>{error && <p role="alert">{error}</p>}{children}</MypageShell>
   </MypageProvider>;
 }
