@@ -78,7 +78,7 @@ RAG 전(#20 이전)의 프롬프트는 "검색 블록이 비어 있으면 일반
 | `my_recent_tils(days)` | 최근 N일(1~90) | MariaDB 읽기 전용 계정 (`til_post`, `category`) | `develop`에 있음 (#28) |
 | `my_til_count_by_category()` | 없음 | MariaDB 읽기 전용 계정 | `develop`에 있음 (#28) |
 
-- AI 서비스는 요청마다 회원 번호를 묶은 Tool을 새로 만듭니다(`build_tools(table, member_id=...)`). **LLM이 채우는 Tool 인자에는 회원 번호가 없어서** 모델이 다른 회원을 고를 수 없습니다.
+- AI 서비스는 요청마다 회원 번호와 오늘 날짜를 담은 `ToolContext`로 Tool을 새로 만듭니다(`build_tools(context)`). **LLM이 채우는 Tool 인자에는 회원 번호가 없어서** 모델이 다른 회원을 고를 수 없습니다.
 - 기록 조회 Tool로만 답하면 `sources`는 빈 배열입니다. 내부 API 계약상 Tool을 쓴 답은 `done`에 `route`(예: `["tool:my_recent_tils"]`)를 더할 수 있고, Spring은 이를 화면 태그 이름(`내 TIL 목록 조회`, `과목별 TIL 개수`)으로 바꿔 저장합니다. 지금 `done`에는 아직 `route`가 없습니다.
 - MCP는 쓰지 않습니다. Tool은 AI 서비스 안의 LangChain `@tool`입니다.
 
