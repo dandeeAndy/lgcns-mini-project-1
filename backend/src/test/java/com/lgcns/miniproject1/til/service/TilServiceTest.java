@@ -241,7 +241,7 @@ class TilServiceTest {
         @Test
         @DisplayName("조건이 없으면 내 글만 학습 날짜 최신순으로 조회한다")
         void getMyTils_all() {
-            Page<TilDTO.SimpleResponse> page = tilService.getMyTils(me.getId(), null, null, FIRST_PAGE);
+            Page<TilDTO.SimpleResponse> page = tilService.getMyTils(me.getId(), null, null, null, null, FIRST_PAGE);
 
             assertThat(page.getTotalElements()).isEqualTo(3);
             assertThat(page.getContent()).extracting(TilDTO.SimpleResponse::getTitle)
@@ -251,7 +251,7 @@ class TilServiceTest {
         @Test
         @DisplayName("공백만 있는 검색어는 검색하지 않은 것으로 본다")
         void getMyTils_blankKeyword() {
-            Page<TilDTO.SimpleResponse> page = tilService.getMyTils(me.getId(), null, "   ", FIRST_PAGE);
+            Page<TilDTO.SimpleResponse> page = tilService.getMyTils(me.getId(), null, "   ", null, null, FIRST_PAGE);
 
             assertThat(page.getTotalElements()).isEqualTo(3);
         }
@@ -259,7 +259,7 @@ class TilServiceTest {
         @Test
         @DisplayName("과목으로 거른다")
         void getMyTils_category() {
-            Page<TilDTO.SimpleResponse> page = tilService.getMyTils(me.getId(), db.getId(), null, FIRST_PAGE);
+            Page<TilDTO.SimpleResponse> page = tilService.getMyTils(me.getId(), db.getId(), null, null, null, FIRST_PAGE);
 
             assertThat(page.getContent()).extracting(TilDTO.SimpleResponse::getTitle)
                     .containsExactly("인덱스 정리", "JPA 연관관계와 N+1");
@@ -268,7 +268,7 @@ class TilServiceTest {
         @Test
         @DisplayName("제목 검색은 대소문자를 무시하고, 남의 글은 나오지 않는다")
         void getMyTils_keyword() {
-            Page<TilDTO.SimpleResponse> page = tilService.getMyTils(me.getId(), null, " jpa ", FIRST_PAGE);
+            Page<TilDTO.SimpleResponse> page = tilService.getMyTils(me.getId(), null, " jpa ", null, null, FIRST_PAGE);
 
             assertThat(page.getContent()).extracting(TilDTO.SimpleResponse::getTitle)
                     .containsExactly("JPA 연관관계와 N+1");
@@ -279,7 +279,7 @@ class TilServiceTest {
         void getMyTils_ignoresSortAndSize() {
             Pageable requested = PageRequest.of(0, 2000, Sort.by("member.password"));
 
-            Page<TilDTO.SimpleResponse> page = tilService.getMyTils(me.getId(), null, null, requested);
+            Page<TilDTO.SimpleResponse> page = tilService.getMyTils(me.getId(), null, null, null, null, requested);
 
             assertThat(page.getSize()).isEqualTo(10);
             assertThat(page.getContent()).extracting(TilDTO.SimpleResponse::getTitle)
@@ -289,7 +289,7 @@ class TilServiceTest {
         @Test
         @DisplayName("페이지 번호는 그대로 쓴다 ( 범위를 넘으면 빈 목록 )")
         void getMyTils_pageOutOfRange() {
-            Page<TilDTO.SimpleResponse> page = tilService.getMyTils(me.getId(), null, null, PageRequest.of(5, 10));
+            Page<TilDTO.SimpleResponse> page = tilService.getMyTils(me.getId(), null, null, null, null, PageRequest.of(5, 10));
 
             assertThat(page.getContent()).isEmpty();
             assertThat(page.getTotalElements()).isEqualTo(3);
@@ -301,19 +301,51 @@ class TilServiceTest {
             savePost(me, db, "snake_case 와 100% 정리", LocalDate.of(2026, 12, 1));
             flushAndClear();
 
-            assertThat(titles(tilService.getMyTils(me.getId(), null, "_", FIRST_PAGE)))
+            assertThat(titles(tilService.getMyTils(me.getId(), null, "_", null, null, FIRST_PAGE)))
                     .containsExactly("snake_case 와 100% 정리");
-            assertThat(titles(tilService.getMyTils(me.getId(), null, "%", FIRST_PAGE)))
+            assertThat(titles(tilService.getMyTils(me.getId(), null, "%", null, null, FIRST_PAGE)))
                     .containsExactly("snake_case 와 100% 정리");
-            assertThat(titles(tilService.getMyTils(me.getId(), null, "!", FIRST_PAGE))).isEmpty();
+            assertThat(titles(tilService.getMyTils(me.getId(), null, "!", null, null, FIRST_PAGE))).isEmpty();
         }
 
         @Test
         @DisplayName("과목 + 제목 검색을 함께 건다")
         void getMyTils_categoryAndKeyword() {
-            Page<TilDTO.SimpleResponse> page = tilService.getMyTils(me.getId(), spring.getId(), "JPA", FIRST_PAGE);
+            Page<TilDTO.SimpleResponse> page = tilService.getMyTils(me.getId(), spring.getId(), "JPA", null, null, FIRST_PAGE);
 
             assertThat(page.getContent()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("학습 날짜 범위로 거르고, 시작·끝 날짜도 포함한다")
+        void getMyTils_dateRange() {
+            Page<TilDTO.SimpleResponse> page = tilService.getMyTils(me.getId(), null, null,
+                    LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 15), FIRST_PAGE);
+
+            assertThat(page.getContent()).extracting(TilDTO.SimpleResponse::getTitle)
+                    .containsExactly("Security 필터 체인", "인덱스 정리");
+        }
+
+        @Test
+        @DisplayName("시작 날짜와 끝 날짜가 같으면 그날 쓴 글만 나온다")
+        void getMyTils_sameDay() {
+            Page<TilDTO.SimpleResponse> page = tilService.getMyTils(me.getId(), null, null,
+                    LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 3), FIRST_PAGE);
+
+            assertThat(page.getContent()).extracting(TilDTO.SimpleResponse::getTitle)
+                    .containsExactly("JPA 연관관계와 N+1");
+        }
+
+        @Test
+        @DisplayName("시작 날짜가 끝 날짜보다 늦으면 끝 날짜(to) 칸의 400 이다")
+        void getMyTils_fromAfterTo() {
+            assertThatThrownBy(() -> tilService.getMyTils(me.getId(), null, null,
+                    LocalDate.of(2026, 12, 15), LocalDate.of(2026, 12, 3), FIRST_PAGE))
+                    .isInstanceOf(BusinessException.class)
+                    .satisfies(e -> {
+                        assertThat(((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT);
+                        assertThat(((BusinessException) e).getField()).isEqualTo("to");
+                    });
         }
     }
 
