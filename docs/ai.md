@@ -22,6 +22,7 @@ AI 기능은 Spring 안의 Spring AI가 아니라 **Python 3.12 + FastAPI 서비
 | `agentkit/` | ChatOpenAI 생성, Tool 호출 실행 같은 공통 부품 |
 | `indexing/` | 색인 요청 검증, 글 단위 잠금, 조각 교체·삭제 |
 | `retrieval/` | 조각 나누기(`chunking.py`), 임베딩(`embeddings.py`), PGvector 표(`vector_store.py`), 회원 필터 검색(`search.py`) |
+| `db/` | Spring의 MariaDB(`til_db`)를 읽기 전용 계정으로 읽는 연결 풀과 기록 조회 SQL(`til_posts.py`). 모든 조회는 `member_id`로 거름 |
 | `config.py` | 모델 이름과 옵션(`Settings`). 값은 `.env`로만 바꿈 |
 
 ## Chat (프롬프트)
