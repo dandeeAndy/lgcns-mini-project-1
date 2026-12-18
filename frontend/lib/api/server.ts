@@ -66,11 +66,16 @@ export async function forward(request: Request, path: string, authenticated: boo
     return apiFailure(502, "백엔드에 연결하지 못했어요.");
   }
 
+  if (authenticated && upstream.status === 401) jar.delete(SESSION_COOKIE);
+  if (path === "/api/members/me/withdraw" && upstream.ok) jar.delete(SESSION_COOKIE);
   if (existenceOnly) {
+    if (upstream.status === 404) {
+      const failure = await upstream.json().catch(() => undefined);
+      return new Response(null, { status: failure?.code === "TIL_NOT_FOUND" ? 404 : 502, headers: noStore });
+    }
     await upstream.body?.cancel();
     return new Response(null, { status: upstream.status, headers: noStore });
   }
-  if (authenticated && upstream.status === 401) jar.delete(SESSION_COOKIE);
   if (upstream.status === 204) return new Response(null, { status: 204, headers: noStore });
   if (path === "/api/chat" && upstream.ok && upstream.headers.get("content-type")?.toLowerCase().includes("text/event-stream")) {
     return new Response(upstream.body, {
@@ -100,6 +105,16 @@ export async function endSession(request: Request) {
   if (request.headers.get("sec-fetch-site") === "cross-site") {
     return apiFailure(403, "허용되지 않은 요청이에요.");
   }
-  (await cookies()).delete(SESSION_COOKIE);
+  const jar = await cookies();
+  const token = jar.get(SESSION_COOKIE)?.value;
+  if (token) {
+    try {
+      const response = await fetchSpring("/api/auth/logout", {
+        method: "POST", headers: { Authorization: "Bearer " + token },
+      });
+      await response.body?.cancel();
+    } catch { /* 백엔드 장애나 만료 여부와 관계없이 로컬 세션은 종료한다. */ }
+  }
+  jar.delete(SESSION_COOKIE);
   return new Response(null, { status: 204, headers: noStore });
 }

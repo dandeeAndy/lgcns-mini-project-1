@@ -1,5 +1,17 @@
 import { request } from "./client";
 
+export type AvailabilityField = "username" | "email" | "nickname";
+
+export function checkAvailability(field: AvailabilityField, value: string, signal?: AbortSignal) {
+  return request<{ available: boolean }>("auth/check-" + field, {
+    method: "POST", body: { [field]: value }, signal,
+  });
+}
+
+export function withdraw(password: string) {
+  return request<void>("members/me/withdraw", { method: "POST", body: { password } });
+}
+
 export function login(credentials: { username: string; password: string }) {
   return request<{ nickname?: string }>("auth/login", { method: "POST", body: credentials });
 }

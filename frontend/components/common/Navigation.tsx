@@ -9,7 +9,7 @@ export function Logo({ href = '/' }: { href?: string }) {
 }
 
 export function AuthHeader({ href }: { href?: string }) {
-  return <header className={styles.header}><Logo href={href} /></header>;
+  return <header className={styles.authHeader}><Logo href={href} /></header>;
 }
 
 export function NavItem({ href, active, children, title, onNavigate }: {
