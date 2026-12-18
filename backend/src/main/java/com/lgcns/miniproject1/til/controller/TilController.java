@@ -1,9 +1,12 @@
 package com.lgcns.miniproject1.til.controller;
 
+import java.time.LocalDate;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -36,15 +39,18 @@ public class TilController {
 
     private final TilService tilService;
 
-    // 내 TIL 목록 : GET /api/tils?categoryId=&q=&page=  ( page 는 0부터, 학습 날짜 최신순 10개씩 )
+    // 내 TIL 목록 : GET /api/tils?categoryId=&q=&from=&to=&page=  ( page 는 0부터, 학습 날짜 최신순 10개씩 )
+    // from·to 는 학습 날짜 범위(YYYY-MM-DD, 그날 포함). 형식이 틀리면 400
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<TilDTO.SimpleResponse>>> getMyTils(
             @RequestParam(name = "categoryId", required = false) Long categoryId,
             @RequestParam(name = "q", required = false) String q,
+            @RequestParam(name = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(name = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @PageableDefault(size = 10, sort = {"studyDate", "id"}, direction = Sort.Direction.DESC)
             Pageable pageable) {
         Page<TilDTO.SimpleResponse> tils =
-                tilService.getMyTils(SecurityUtil.currentMemberId(), categoryId, q, pageable);
+                tilService.getMyTils(SecurityUtil.currentMemberId(), categoryId, q, from, to, pageable);
         return ResponseEntity.ok(ApiResponse.ok(PageResponse.from(tils)));
     }
 

@@ -101,7 +101,7 @@ class TilControllerTest {
             TilDTO.SimpleResponse card = TilDTO.SimpleResponse.builder()
                     .id(10L).categoryId(3L).categoryName("DB").title("JPA 연관관계와 N+1")
                     .preview("## 문제").studyDate(LocalDate.of(2026, 12, 3)).build();
-            given(tilService.getMyTils(eq(1L), eq(3L), eq("JPA"), any(Pageable.class)))
+            given(tilService.getMyTils(eq(1L), eq(3L), eq("JPA"), isNull(), isNull(), any(Pageable.class)))
                     .willReturn(new PageImpl<>(List.of(card), PageRequest.of(1, 10), 11));
 
             mockMvc.perform(get("/api/tils").with(loginAs(1L))
@@ -117,14 +117,14 @@ class TilControllerTest {
                     .andExpect(jsonPath("$.data.totalPages").value(2));
 
             ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
-            verify(tilService).getMyTils(eq(1L), eq(3L), eq("JPA"), captor.capture());
+            verify(tilService).getMyTils(eq(1L), eq(3L), eq("JPA"), isNull(), isNull(), captor.capture());
             assertPageable(captor.getValue(), 1);
         }
 
         @Test
         @DisplayName("조건이 없으면 0페이지부터 조회한다")
         void getMyTils_default() throws Exception {
-            given(tilService.getMyTils(eq(1L), isNull(), isNull(), any(Pageable.class)))
+            given(tilService.getMyTils(eq(1L), isNull(), isNull(), isNull(), isNull(), any(Pageable.class)))
                     .willReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
 
             mockMvc.perform(get("/api/tils").with(loginAs(1L)))
@@ -132,8 +132,47 @@ class TilControllerTest {
                     .andExpect(jsonPath("$.data.content", hasSize(0)));
 
             ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
-            verify(tilService).getMyTils(eq(1L), isNull(), isNull(), captor.capture());
+            verify(tilService).getMyTils(eq(1L), isNull(), isNull(), isNull(), isNull(), captor.capture());
             assertPageable(captor.getValue(), 0);
+        }
+
+        @Test
+        @DisplayName("학습 날짜 범위 from·to 를 LocalDate 로 바꿔 넘긴다")
+        void getMyTils_dateRange() throws Exception {
+            given(tilService.getMyTils(eq(1L), isNull(), isNull(),
+                    eq(LocalDate.of(2026, 12, 1)), eq(LocalDate.of(2026, 12, 7)), any(Pageable.class)))
+                    .willReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
+
+            mockMvc.perform(get("/api/tils").with(loginAs(1L))
+                            .param("from", "2026-12-01").param("to", "2026-12-07"))
+                    .andExpect(status().isOk());
+
+            verify(tilService).getMyTils(eq(1L), isNull(), isNull(),
+                    eq(LocalDate.of(2026, 12, 1)), eq(LocalDate.of(2026, 12, 7)), any(Pageable.class));
+        }
+
+        @Test
+        @DisplayName("날짜 형식이 틀리면 Service 를 부르지 않고 400 INVALID_INPUT")
+        void getMyTils_badDate() throws Exception {
+            mockMvc.perform(get("/api/tils").with(loginAs(1L)).param("from", "2026/12/01"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.success").value(false))
+                    .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+            verify(tilService, never()).getMyTils(any(), any(), any(), any(), any(), any());
+        }
+
+        @Test
+        @DisplayName("시작 날짜가 끝 날짜보다 늦으면 400 이고 data.errors.to 에 문구가 담긴다")
+        void getMyTils_fromAfterTo() throws Exception {
+            given(tilService.getMyTils(eq(1L), isNull(), isNull(), any(), any(), any(Pageable.class)))
+                    .willThrow(BusinessException.ofField(ErrorCode.INVALID_INPUT, "to"));
+
+            mockMvc.perform(get("/api/tils").with(loginAs(1L))
+                            .param("from", "2026-12-15").param("to", "2026-12-03"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+                    .andExpect(jsonPath("$.data.errors.to").exists());
         }
 
         private void assertPageable(Pageable pageable, int expectedPage) {
