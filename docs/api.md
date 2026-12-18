@@ -18,10 +18,12 @@
 
 | 상태 | 화면 처리 |
 | --- | --- |
-| 200 / 201 / 204 | 조회·변경 성공 / 신규 생성 / 삭제 성공(본문 없음) |
+| 200 / 201 / 204 | 조회·변경 성공 / 신규 생성 / 삭제·회원 탈퇴 성공(본문 없음) |
 | 400 / 401 / 403 | 입력 오류 표시 / 로그인으로 이동 / 권한 안내 |
 | 404 / 409 | 대상 없음 / 중복 가입이나 삭제 불가 안내 |
 | 429 / 503 | 요청 제한·외부 서비스 오류 시 재시도 안내 |
+
+회원 탈퇴의 비밀번호 불일치는 401이 아니라 400 `WRONG_PASSWORD`입니다. 401이면 화면이 로그인이 끝난 줄 알고 로그아웃시키기 때문입니다.
 
 ## 인증과 업무
 
@@ -36,6 +38,7 @@
 | BE1 | POST `/auth/logout` | 본문 없음, 토큰 필요 | 204. 서버는 기록만 남기고, 화면이 토큰을 지우면 로그아웃이 끝남. 현재 화면은 호출하지 않고 Next.js가 쿠키만 지움 |
 | BE1 | GET `/members/me` | 토큰 필요 | id, username, email, nickname |
 | BE1 | PATCH `/members/me/nickname` | `{nickname}`, 토큰 필요. 가입과 같은 규칙(앞뒤 공백 빼고 2~20자) | 바뀐 내 정보 id, username, email, nickname. 다른 회원이 쓰는 닉네임은 409 `DUPLICATE_NICKNAME`(대소문자 무시, 내 지금 닉네임은 중복 아님) |
+| BE1 | POST `/members/me/withdraw` | `{password}`, 토큰 필요 | 204(본문 없음). 내 회원·TIL·대화방·대화 기록·비밀번호 재설정 보안키를 지우고, 커밋 뒤 글마다 AI 색인 삭제를 요청함. 비밀번호가 틀리면 400 `WRONG_PASSWORD` "비밀번호가 맞지 않습니다."(`data.errors.password`), 비우면 400 `INVALID_INPUT` "비밀번호를 입력해 주세요.", 토큰이 없거나 이미 탈퇴한 계정의 토큰이면 401. 비밀번호를 본문으로 받아야 해서 DELETE 대신 POST를 씀 |
 | BE1 | GET `/chat/rooms?page=0&size=20` | 토큰 필요. size 1~100 | 내 채팅 목록(사이드). content는 `[{id, title, lastMessageAt}]`, 최근에 대화한 방부터. title은 첫 질문 앞 30자 |
 | BE1 | GET `/chat/messages?roomId=1&page=0&size=50` | 토큰 필요. roomId 필수, size 1~100 | 그 대화방의 기록. 남의 방·없는 방은 404 `CHAT_ROOM_NOT_FOUND`. content는 말풍선 배열 `[{id, role(USER·ASSISTANT), content, sources, toolName, createdAt}]`, page·size·totalElements·totalPages·first·last. page 0이 가장 최근이고, 한 페이지 안은 오래된 것부터 |
 | BE1 | GET `/categories` | 토큰 필요 | 과목 배열 `[{id, name}]`, 정해 둔 순서(Java, Spring, DB, Frontend, AI). 페이징 없음 |
@@ -139,7 +142,7 @@ Spring이 지킬 것:
 | --- | --- | --- | --- | --- | --- |
 | POST | `/internal/chat` | memberId, question, history | 200 SSE 스트림 (progress, delta, done) | `/api/chat` 요청마다 | 이벤트 사이 30초 |
 | POST | `/internal/index` | postId, memberId, title, category, studyDate, content | 204 | TIL 작성·수정 커밋 뒤 | 10초 |
-| DELETE | `/internal/index/{postId}` | 없음 | 204 (없는 글도 204) | TIL 삭제 커밋 뒤 | 10초 |
+| DELETE | `/internal/index/{postId}` | 없음 | 204 (없는 글도 204) | TIL 삭제 또는 회원 탈퇴 커밋 뒤(글마다) | 10초 |
 | GET | `/health` | 없음, 토큰 불필요 | 200 `{"status":"ok"}` | 기동 확인 | 2초 |
 
 ### POST /internal/chat
