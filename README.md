@@ -131,7 +131,7 @@ git clone --branch develop https://github.com/dandeeAndy/lgcns-mini-project-1.gi
 cd lgcns-mini-project-1
 ```
 
-Java 17, Docker Compose, Node.js와 npm을 준비합니다. [환경변수 양식](.env.example)의 키 이름을 기준으로 각자 IDE 실행 설정이나 백엔드 프로세스 환경변수에 값을 넣습니다.
+Java 17, Docker Compose, Node.js와 npm을 준비합니다. 저장소 루트에서 [환경변수 양식](.env.example)을 복사해 `.env`를 만들고 값을 채웁니다(`cp .env.example .env`). `docker compose`, 백엔드, AI 서비스가 모두 이 파일 하나를 읽습니다.
 
 | 환경변수 | 사용처 |
 | --- | --- |
