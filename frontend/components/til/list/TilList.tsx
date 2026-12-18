@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../common/Button';
 import { TilListItem } from './TilListItem';
+import { TilLoading } from '../TilLoading';
 import { TilFilterBar } from './TilFilterBar';
 import { TilPagination } from './TilPagination';
 import basic from '../../common/styles/basic.module.css';
@@ -15,12 +16,16 @@ import { errorMessage, type Category, type TilPage } from '../types';
 export function TilList() {
   const params = useSearchParams();
   const [rangeOpen, setRangeOpen] = useState(false);
+  const [initialLoad, setInitialLoad] = useState(true);
   const filters = new URLSearchParams(params.toString());
   filters.delete('mode');
-  return <TilListContent key={filters.toString()} rangeOpen={rangeOpen} setRangeOpen={setRangeOpen} />;
+  return <TilListContent key={filters.toString()} rangeOpen={rangeOpen} setRangeOpen={setRangeOpen}
+    initialLoad={initialLoad} setInitialLoad={setInitialLoad} />;
 }
 
-function TilListContent({ rangeOpen, setRangeOpen }: {
+function TilListContent({ rangeOpen, setRangeOpen, initialLoad, setInitialLoad }: {
+  initialLoad: boolean;
+  setInitialLoad: (loading: boolean) => void;
   rangeOpen: boolean;
   setRangeOpen: (open: boolean) => void;
 }) {
@@ -75,9 +80,14 @@ function TilListContent({ rangeOpen, setRangeOpen }: {
         if ((from || to) && e?.fields?.to) setServerDateError(e.fields.to);
         else setError(errorMessage(e));
       })
-      .finally(() => { if(current) setLoading(false); });
+      .finally(() => {
+        if (!current) return;
+        setLoading(false);
+        setInitialLoad(false);
+      });
     return () => { current=false; };
-  },[api,category,query,page,retry,from,to,invalidRange]);
+  },[api,category,query,page,retry,from,to,invalidRange,setInitialLoad]);
+  if (initialLoad && loading) return <TilLoading>TIL 목록을 불러오는 중⋯</TilLoading>;
   return <div className={styles.listPage}>
     <div className={styles.heading}><div><h1>내 TIL</h1><span>총 {data?.totalElements ?? 0}개</span></div><Link className={`${basic.button} ${basic.primary}`} href="/tils/new">+ 새 TIL 쓰기</Link></div>
     <TilFilterBar categories={categories} category={category} search={search}

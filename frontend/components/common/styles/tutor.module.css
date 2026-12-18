@@ -1,107 +1,66 @@
-/* 질문과 답변 */
 .bubble {
-  box-sizing: border-box;
-  width: fit-content;
-  max-width: 100%;
+  min-width: 0;
   padding: 10px 14px;
-  background: #f6f7fb;
-  color: #18203a;
-  border-radius: 12px 12px 12px 3px;
-  font-size: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px 14px 14px 4px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13.5px;
   line-height: 20px;
   overflow-wrap: anywhere;
 }
-
 .bubble[data-sender='me'] {
-  max-width: min(380px, 90%);
-  margin-left: auto;
-  background: #2f3f86;
+  border: 0;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--primary);
   color: white;
-  border-radius: 12px 12px 3px;
   white-space: pre-wrap;
+  font-family: "Noto Sans KR Variable", sans-serif;
 }
-
-.source, .tag {
-  display: inline-block;
-  padding: 3px 10px;
-  background: #eef0fa;
-  border-radius: 999px;
-  color: #2f3f86;
-  font: 12px/18px Inter, 'Noto Sans KR', sans-serif;
-  overflow-wrap: anywhere;
-  text-decoration: none;
-}
-
+/* Match the extra space below questions spanning three or more lines. */
+.bubble[data-sender='me'] > p { height: calc-size(auto, size + clamp(0px, size - 40px, 10px)); }
+.source, .tag { display: inline-block; font-size: 12px; line-height: 18px; }
+.source { padding: 3px 10px; border-radius: 999px; text-decoration: none; color: #b3332c; background: #fdeceb; font-weight: 600; }
+.source::before { content: ""; display: inline-block; width: 11px; height: 13px; vertical-align: -2px; margin-right: 6px; border: 2px solid currentColor; border-radius: 2px; }
 .source:hover { text-decoration: underline; }
+.tag { border-radius: 5px; padding: 2px 8px; background: #f0f2f8; color: var(--muted); }
 
-.tag {
-  padding: 2px 8px;
-  border-radius: 6px;
-  line-height: 17px;
+.typing, .steps { font-size: 13px; line-height: 16px; color: #576180; }
+.steps { margin-bottom: 3px; }
+.steps summary { width: fit-content; cursor: pointer; }
+.steps summary::marker { font-size: 9px; }
+.steps::details-content { overflow: clip; }
+@media (prefers-reduced-motion: no-preference) {
+  .steps::details-content { interpolate-size: allow-keywords; block-size: 0; transition: block-size 250ms ease-in-out, content-visibility 250ms allow-discrete; }
+  .steps[open]::details-content { block-size: auto; }
 }
 
-.typing, .steps {
-  font-size: 13px;
-  color: #566080;
-}
-
-.steps summary { cursor: pointer; }
-
-/* 질문 선택과 입력 */
-.question, .history, .toggle {
-  padding: 8px 10px;
-  border: 1px solid #e3e6f0;
-  border-radius: 10px;
-  background: white;
-  color: #2f3f86;
-  min-height: 40px;
-  font: inherit;
-  cursor: pointer;
-}
-
-.history {
+.question { min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; color: var(--primary); background: var(--surface); font: inherit; }
+.question:hover { background: var(--active); }
+button.history {
   display: block;
   width: 100%;
   min-height: 52px;
-  padding: 6px 10px;
-  border-color: transparent;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
   border-radius: 7px;
-  text-align: left;
-  overflow-wrap: anywhere;
+  text-align: start;
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 17px;
 }
+.history span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; max-height: 34px; overflow: hidden; overflow-wrap: anywhere; }
+.history[aria-current='true'], .history:hover:not(:disabled) { background: var(--background); }
+.history[aria-current='true'] { font-weight: 700; }
 
-.toggle {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  min-height: 28px;
-  padding: 0;
-  border-radius: 5px;
-}
+button.iconButton { width: 44px; min-height: 32px; padding: 0; border: 0; border-radius: 5px; background: var(--background); }
+.iconButton:hover:not(:disabled) { background: var(--active); }
+.listIcon, .newChatIcon { width: 24px; height: 24px; background-position: center; background-size: contain; background-repeat: no-repeat; }
+.listIcon { background-image: url('/history-list.svg'); }
+.newChatIcon { background-image: url('/new-chat.svg'); }
 
-.question:hover, .history:hover, .history[aria-current='true'], .toggle:hover {
-  background: #eef0fa;
-}
-
-.composer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px;
-  border: 1px solid #d9dde9;
-  border-radius: 10px;
-  background: white;
-}
-
-.composer input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  padding: 6px;
-  font: inherit;
-}
-
-.composer span {
-  color: #667092;
-  font-size: 12px;
-}
+.composer { min-height: 50px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
+.composer textarea { width: 100%; height: 42px; padding: 10px 12px; resize: none; border: 1px solid var(--input-line); border-radius: 9px; background: var(--surface); color: var(--text); font-size: 14px; }
+.composer textarea::placeholder, .composer span { color: var(--placeholder, #9aa1ba); }
+.composer span { min-width: 41px; text-align: center; font-size: 12px; white-space: nowrap; }
+.composer button { font-size: 14px; }

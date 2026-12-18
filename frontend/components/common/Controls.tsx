@@ -11,20 +11,27 @@ type FieldProps = {
   htmlFor: string;
   error?: string;
   errorId?: string;
+  hint?: string;
+  labelNote?: ReactNode;
+  compact?: boolean;
   className?: string;
   children: ReactNode;
 };
 
-export function FormField({ label, htmlFor, error, errorId, className = '', children }: FieldProps) {
+export function FormField({ label, htmlFor, error, errorId, hint, labelNote, compact, className = '', children }: FieldProps) {
+  const fieldLabel = <label htmlFor={htmlFor}>{label}</label>;
   return (
-    <div className={`${styles.field} ${className}`}>
-      <label htmlFor={htmlFor}>{label}</label>
+    <div className={`${styles.field} ${className}`} data-compact={compact || undefined}>
+      {labelNote ? <div className={styles.fieldLabel}>{fieldLabel}<small>{labelNote}</small></div> : fieldLabel}
       {children}
-      <span id={errorId ?? htmlFor + '-error'} className={styles.fieldMessage} aria-live="polite">
-        {error}
-      </span>
+      {(!compact || error || hint) && <span id={errorId ?? htmlFor + '-error'} className={styles.fieldMessage}
+        data-hint={!error && hint ? true : undefined} aria-live="polite">{error ?? hint}</span>}
     </div>
   );
+}
+
+export function Checkbox({ children, ...props }: Omit<ComponentProps<'input'>, 'type'> & { children: ReactNode }) {
+  return <label className={styles.checkbox}><input {...props} type="checkbox" />{children}</label>;
 }
 
 type ButtonProps = ComponentProps<'button'>;
