@@ -39,11 +39,6 @@ import java.util.stream.Collectors;
 @Service
 public class ChatService {
 
-    /** AI 서비스의 Tool 이름 → 화면에 붙일 회색 태그 이름 (기획서 6.6) */
-    private static final Map<String, String> TOOL_LABELS = Map.of(
-            "my_recent_tils", "내 TIL 목록 조회",
-            "my_til_count_by_category", "과목별 TIL 개수");
-
     private final AiClient aiClient;
     private final ChatHistoryService chatHistoryService;
     private final ObjectMapper objectMapper;
@@ -125,20 +120,19 @@ public class ChatService {
             return;
         }
         List<SourceResponse> sources = toSources(done.sources());
-        String toolName = toToolName(done);
 
         Long savedRoomId;
         try {
-            savedRoomId = chatHistoryService.saveExchange(memberId, roomId, question, done.answer(), sources, toolName);
+            savedRoomId = chatHistoryService.saveExchange(memberId, roomId, question, done.answer(), sources, null);
         } catch (RuntimeException e) {
             log.error("[Chat] 대화 저장 실패", e);
             sendErrorAndClose(emitter, ErrorCode.AI_UNAVAILABLE, "대화 저장 실패");
             return;
         }
-        log.info("[Chat] 답 완료 memberId={} roomId={} sources={} tool={}", memberId, savedRoomId, sources.size(), toolName);
+        log.info("[Chat] 답 완료 memberId={} roomId={} sources={}", memberId, savedRoomId, sources.size());
         try {
             send(emitter, AiChatEvent.DONE, objectMapper.writeValueAsString(
-                    new ChatResponse(savedRoomId, done.answer(), sources, toolName)));
+                    new ChatResponse(savedRoomId, done.answer(), sources, null)));
             emitter.complete();
         } catch (ClientGoneException e) {
             log.info("[Chat] 저장 뒤 화면 연결이 끊김 memberId={} roomId={}", memberId, savedRoomId);
@@ -195,29 +189,8 @@ public class ChatService {
                 .stream().toList();
     }
 
-    /**
-     * 화면 태그용 Tool 이름. 지금 AI 계약의 done에는 도구 정보가 없어 null이다.
-     * AI 서비스가 done에 route(예: ["rag","tool:my_recent_tils"])를 넣어 주면 태그 이름으로 바꿔 쓴다.
-     */
-    private static String toToolName(AiDone done) {
-        if (done.route() == null) {
-            return null;
-        }
-        List<String> labels = done.route().stream()
-                .filter(r -> r != null && r.startsWith("tool:"))
-                .map(r -> r.substring("tool:".length()))
-                .map(t -> TOOL_LABELS.getOrDefault(t, t))
-                .distinct()
-                .toList();
-        if (labels.isEmpty()) {
-            return null;
-        }
-        String joined = String.join(", ", labels);
-        return joined.length() > 50 ? joined.substring(0, 50) : joined; // tool_name 칸은 50자
-    }
-
-    /** AI done 이벤트의 data */
-    record AiDone(String answer, List<Source> sources, List<String> route) {
+    /** AI done 이벤트의 data. 계약은 {answer, sources}뿐이다(toolName은 지금 쓰지 않아 늘 null) */
+    record AiDone(String answer, List<Source> sources) {
         record Source(Long postId, String title, String studyDate) {
         }
     }
