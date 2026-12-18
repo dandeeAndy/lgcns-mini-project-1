@@ -1,6 +1,6 @@
 # 4. API 설계서
 
-[README](../README.md) · [강사 템플릿](https://github.com/inspirecamp7/Project_Guide/blob/main/0.%EA%B0%9C%EB%B0%9C%EC%82%B0%EC%B6%9C%EB%AC%BC%EB%AC%B8%EC%84%9C%ED%85%9C%ED%94%8C%EB%A6%BF/4.%20API%EC%84%A4%EA%B3%84%EC%84%9C.md) · 12/17 `develop` 기준 · BE1·BE2 취합, AI·FE1·FE2 검토 · 제출용 정리본은 [4. API설계서](../%EC%82%B0%EC%B6%9C%EB%AC%BC/4.%20API%EC%84%A4%EA%B3%84%EC%84%9C.md)
+[README](../README.md) · [강사 템플릿](https://github.com/inspirecamp7/Project_Guide/blob/main/0.%EA%B0%9C%EB%B0%9C%EC%82%B0%EC%B6%9C%EB%AC%BC%EB%AC%B8%EC%84%9C%ED%85%9C%ED%94%8C%EB%A6%BF/4.%20API%EC%84%A4%EA%B3%84%EC%84%9C.md) · 12/18 `develop` 기준 · BE1·BE2 취합, AI·FE1·FE2 검토 · 제출용 정리본은 [4. API설계서](../%EC%82%B0%EC%B6%9C%EB%AC%BC/4.%20API%EC%84%A4%EA%B3%84%EC%84%9C.md)
 
 ## 공통 계약
 
@@ -233,4 +233,4 @@ AI 서비스는 본문을 조각으로 나누고 조각마다 앞에 `[제목 / 
 ### 색인 상태 (`indexed_at`)
 
 - Spring은 TIL을 작성·수정하는 트랜잭션에서 `indexed_at`을 비웁니다. 커밋 뒤 색인 API가 204를 돌려주면 Spring이 `indexed_at`을 채웁니다.
-- Spring은 기동할 때 `indexed_at`이 빈 글을 색인 API로 다시 보냅니다.
+- Spring은 기동할 때 `indexed_at`이 빈 글이 있으면 먼저 AI 서비스 `GET /health`를 확인하고, 응답하면 그 글들을 색인 API로 다시 보냅니다. AI 서비스가 꺼져 있으면 건너뛰고, `indexed_at`이 비어 있으니 다음 기동 때 다시 보냅니다.
