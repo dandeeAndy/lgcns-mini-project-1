@@ -61,9 +61,15 @@ public class TilPost {
     @Column(nullable = false, length = 100)
     private String title;
 
-    //마크다운 본문 (최대 20,000자)
+    /*
+     * 마크다운 본문 (최대 20,000자)
+     *  - 타입을 정하지 않으면 MariaDB 에 TINYTEXT(255바이트)로 만들어져 한글 약 85자에서 저장이 실패한다.
+     *  - utf8mb4 는 한 글자가 최대 4바이트라 20,000자 = 최대 80,000바이트 → TEXT(65,535바이트)도 모자라 MEDIUMTEXT 를 쓴다.
+     *  - 이미 TINYTEXT 로 만들어진 DB 는 이 엔티티로 서버를 한 번 켜면 ddl-auto=update 가 컬럼 타입을 MEDIUMTEXT 로 바꾼다
+     *    ( Hibernate 7 은 엔티티와 DB 의 컬럼 타입이 다르면 alter table ... modify column 을 실행한다 ). 직접 ALTER 할 필요 없음.
+     */
     @Lob
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "MEDIUMTEXT")
     private String content;
 
     @Column(name = "study_date", nullable = false)

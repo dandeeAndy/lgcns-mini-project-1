@@ -275,13 +275,25 @@ class TilControllerTest {
         }
 
         @Test
-        @DisplayName("본문이 20,000자를 넘으면 400")
+        @DisplayName("한글 본문 20,000자는 검사를 통과해 201")
+        void createTil_maxKoreanContent() throws Exception {
+            given(tilService.createTil(eq(1L), any(TilDTO.Request.class))).willReturn(jpaResponse());
+
+            mockMvc.perform(post("/api/tils").with(loginAs(1L))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body("제목", "가".repeat(20_000), 3, "2026-12-03")))
+                    .andExpect(status().isCreated());
+        }
+
+        @Test
+        @DisplayName("본문이 20,000자를 넘으면 400 이고 서비스를 부르지 않는다")
         void createTil_tooLongContent() throws Exception {
             mockMvc.perform(post("/api/tils").with(loginAs(1L))
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(body("제목", "a".repeat(20001), 3, "2026-12-03")))
+                            .content(body("제목", "가".repeat(20_001), 3, "2026-12-03")))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.data.errors.content").exists());
+                    .andExpect(jsonPath("$.data.errors.content").value("본문은 1자 이상 20,000자 이하로 입력하세요."));
+            verify(tilService, never()).createTil(any(), any());
         }
 
         @Test
