@@ -4,10 +4,9 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from til_ai.agents.tutor.agent import PROMPT_PATH, TUTOR_PROMPT, build_messages
 from til_ai.agents.tutor.schemas import ChatTurn
-from til_ai.agents.tutor.tools.category_count import NO_TILS_YET
-from til_ai.agents.tutor.tools.recent_tils import CATEGORY_LINE, NO_TILS
-from til_ai.agents.tutor.tools.registry import TOOL_SPECS
-from til_ai.agents.tutor.tools.search import CHUNK_TAG, NO_CHUNKS_FOUND
+from til_ai.agents.tutor.tools.category_count import CATEGORY_COUNT_TOOL, NO_TILS_YET
+from til_ai.agents.tutor.tools.recent_tils import CATEGORY_LINE, NO_TILS, RECENT_TILS_TOOL
+from til_ai.agents.tutor.tools.search import CHUNK_TAG, NO_CHUNKS_FOUND, SEARCH_TOOL
 
 TODAY = date(2026, 12, 17)
 
@@ -65,8 +64,8 @@ def test_build_messages_keeps_braces_in_history():
 def test_prompt_tells_when_to_use_every_tool():
     prompt = PROMPT_PATH.read_text(encoding="utf-8")
 
-    for spec in TOOL_SPECS:
-        assert f"`{spec.name}`" in prompt
+    for name in (SEARCH_TOOL, RECENT_TILS_TOOL, CATEGORY_COUNT_TOOL):
+        assert f"`{name}`" in prompt
 
 
 def test_prompt_leaves_tool_result_wording_to_tools():

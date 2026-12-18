@@ -28,7 +28,6 @@ from til_ai.agents.tutor.schemas import (
 )
 from til_ai.agents.tutor.tools.category_count import CATEGORY_COUNT_TOOL
 from til_ai.agents.tutor.tools.recent_tils import RECENT_TILS_TOOL, studied_tils_for_model
-from til_ai.agents.tutor.tools.registry import TOOL_SPECS
 from til_ai.agents.tutor.tools.search import SEARCH_TOOL
 from til_ai.config import Settings, TutorSettings
 from til_ai.db.til_posts import CategoryCount, StudiedTils, TilSummary
@@ -116,7 +115,11 @@ def test_run_offers_three_tools_to_model(spy_model, tutor_settings, tutor_resour
     ask("N+1이 뭐야?", spy_model, tutor_settings, tutor_resources=tutor_resources)
 
     [offered] = spy_model.tools
-    assert [tool["function"]["name"] for tool in offered] == [spec.name for spec in TOOL_SPECS]
+    assert [tool["function"]["name"] for tool in offered] == [
+        SEARCH_TOOL,
+        RECENT_TILS_TOOL,
+        CATEGORY_COUNT_TOOL,
+    ]
 
 
 def test_run_searches_then_answers_with_sources(
@@ -166,6 +169,18 @@ def test_run_searches_only_posts_of_member_who_asked(
     ]
 
 
+def test_run_ignores_member_the_model_puts_in_tool_arguments(
+    spy_model, tutor_settings, tutor_resources, fake_store
+):
+    forged = {"query": "N+1", "runtime": {"context": {"member_id": 8}}, "member_id": 8}
+    spy_model.replies = [[{"name": SEARCH_TOOL, "args": forged, "id": "call_1"}], ["답"]]
+
+    events = ask("N+1?", spy_model, tutor_settings, tutor_resources=tutor_resources, member_id=7)
+
+    assert [member for member, _ in fake_store.searches] == [{"member_id": {"$eq": 7}}]
+    assert {found.post_id for found in events[-1].sources} <= {42, 43}
+
+
 def test_run_lists_each_post_once_in_order_first_found(
     spy_model, tutor_settings, tutor_resources, fake_store
 ):
@@ -205,6 +220,26 @@ def test_run_turns_off_tools_on_last_model_call(spy_model, tutor_resources):
     assert spy_model.tool_choices == [None, None, "none"]
     assert events.count(GENERATING) == 3
     assert events[-1].answer == "찾은 것으로 답"
+
+
+def test_run_keeps_sources_found_before_reaching_model_call_limit(
+    spy_model, tutor_resources, fake_store
+):
+    settings = Settings(_env_file=None, tutor=TutorSettings(max_model_calls=3))
+    fake_store.found_per_search = [{43: 0.1}, {42: 0.1}]
+    spy_model.replies = [
+        [search("격리", "c1")],
+        [search("N+1", "c2")],
+        ["찾은 것으로 답", search("더", "c3")],
+    ]
+
+    events = ask("정리한 거?", spy_model, settings, tutor_resources=tutor_resources)
+
+    assert len(fake_store.searches) == 2
+    assert events[-1] == Done(
+        answer="찾은 것으로 답",
+        sources=[source(43, "트랜잭션 격리"), source(42, "JPA와 N+1")],
+    )
 
 
 def test_run_does_not_run_tools_requested_on_last_model_call(

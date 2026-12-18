@@ -5,16 +5,17 @@ fixture는 conftest.py가 만들고, 가짜의 모양이나 값이 필요한 테
 
 import asyncio
 import json
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Callable, Sequence
 from datetime import UTC, date, datetime
 from typing import Any
 
+from langchain.tools import ToolRuntime
 from langchain_core.documents import Document
 from langchain_core.embeddings import DeterministicFakeEmbedding, Embeddings
 from langchain_core.language_models import BaseChatModel, LanguageModelInput
 from langchain_core.language_models.chat_models import agenerate_from_stream
 from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, ToolMessage
-from langchain_core.messages.tool import tool_call_chunk
+from langchain_core.messages.tool import ToolCall, tool_call, tool_call_chunk
 from langchain_core.outputs import ChatGenerationChunk, ChatResult
 from langchain_core.runnables import Runnable
 from langchain_core.utils.function_calling import convert_to_openai_tool
@@ -225,3 +226,29 @@ class FakeTilPosts:
         self.calls.append((name, args))
         if self.error is not None:
             raise self.error
+
+
+def tool_call_with_context(
+    name: str,
+    args: dict[str, Any],
+    context: object,
+    *,
+    call_id: str = "call_1",
+    stream_writer: Callable[[Any], None] = lambda _: None,
+) -> ToolCall:
+    """그래프의 Tool 실행기가 넣어 주는 실행 정보(`runtime`)를 직접 넣은 Tool 요청.
+
+    그래프 밖에서 Tool을 부르는 테스트가 쓴다. 이 요청으로 부른 Tool은 그래프에서처럼
+    `runtime.context`로 `context`를, `runtime.tool_call_id`로 `call_id`를 읽고, 진행 표시는
+    `stream_writer`로 내보낸다. 그래프 실행기가 하는 검사(Tool 답의 요청 id 확인 등)는 거치지
+    않으므로, 그 검사는 그래프로 도는 테스트가 맡는다.
+    """
+    runtime = ToolRuntime(
+        state={},
+        context=context,
+        config={},
+        stream_writer=stream_writer,
+        tool_call_id=call_id,
+        store=None,
+    )
+    return tool_call(name=name, args={**args, "runtime": runtime}, id=call_id)

@@ -3,13 +3,15 @@
 from datetime import date
 from typing import Annotated
 
+from langchain.tools import ToolRuntime
 from langchain_core.tools import BaseTool, tool
 from pydantic import Field
 
+from til_ai.agents.tutor.context import TutorContext
 from til_ai.agents.tutor.schemas import SEARCHING
 from til_ai.agents.tutor.tools.formatting import one_line
-from til_ai.agents.tutor.tools.spec import ToolContext, ToolSpec
-from til_ai.db.til_posts import StudiedTils
+from til_ai.config import TutorSettings
+from til_ai.db.til_posts import StudiedTils, TilPosts
 
 RECENT_TILS_TOOL = "my_recent_tils"
 
@@ -28,16 +30,21 @@ CATEGORY_LINE = "과목별 개수"
 """기간 전체의 과목별 개수를 적는 줄의 머리."""
 
 
-def make_recent_tils_tool(context: ToolContext) -> BaseTool:
-    """`context.member_id` 회원이 `context.today`까지 최근 며칠 동안 쓴 글을 읽는 Tool을 만든다.
+def make_recent_tils_tool(til_posts: TilPosts, limits: TutorSettings) -> BaseTool:
+    """질문한 회원이 오늘까지 최근 며칠 동안 쓴 글을 읽는 Tool을 만든다.
 
-    일수의 범위는 Tool 인자 스키마에 넣어, 범위 밖의 요청은 조회 전에 모델에게 되돌아간다.
+    Tool은 실행할 때마다 회원 번호와 오늘을 실행 문맥(`TutorContext`)에서 읽고, 읽기 전에
+    진행 표시를 내보낸다. 일수의 범위는 Tool 인자 스키마에 넣어, 범위 밖의 요청은 조회 전에
+    모델에게 되돌아간다.
     """
-    limits = context.settings.tutor
     max_days = limits.recent_tils_max_days
 
     @tool(RECENT_TILS_TOOL, parse_docstring=True)
-    async def my_recent_tils(days: Annotated[int, Field(ge=1, le=max_days)]) -> str:
+    async def my_recent_tils(
+        days: Annotated[int, Field(ge=1, le=max_days)],
+        *,
+        runtime: ToolRuntime[TutorContext],
+    ) -> str:
         """사용자가 최근 며칠 동안 쓴 TIL의 개수, 과목별 개수, 날짜·과목·제목 목록을 읽는다.
         날짜는 사용자가 글에 적은 공부한 날이다. 목록은 최신순이고, 길면 최근 글만 보여 준다.
         결과에 적힌 개수를 그대로 쓰고, 일부 날짜만 셀 때는 목록의 줄만 센다.
@@ -49,8 +56,10 @@ def make_recent_tils_tool(context: ToolContext) -> BaseTool:
                 오늘까지를 덮는 값으로 읽고, 목록에서 그 기간의 날짜인 글만 골라 센다.
                 최댓값보다 긴 기간은 최댓값으로 읽고, 그만큼만 보았다고 답에서 밝힌다.
         """
+        runtime.stream_writer(SEARCHING)
+        context = runtime.context
         since, until = context.recent_period(days)
-        studied = await context.resources.til_posts.studied_between(
+        studied = await til_posts.studied_between(
             member_id=context.member_id,
             since=since,
             until=until,
@@ -76,6 +85,3 @@ def studied_tils_for_model(since: date, until: date, studied: StudiedTils) -> st
         for item in studied.items
     ]
     return "\n".join([f"{period}에 쓴 TIL {count}", f"{CATEGORY_LINE}: {by_category}", *lines])
-
-
-SPEC = ToolSpec(name=RECENT_TILS_TOOL, make=make_recent_tils_tool, progress=SEARCHING)
