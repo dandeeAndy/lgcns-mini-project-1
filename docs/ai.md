@@ -127,4 +127,4 @@ uv run uvicorn til_ai.main:app --reload --port 8000
 uv run pytest && uv run ruff check . && uv run ruff format --check .
 ```
 
-테스트는 실제 OpenAI를 부르지 않습니다. 진짜 PGvector가 필요한 통합 테스트는 PGvector가 없으면 건너뜁니다(`VECTOR_DB_PASSWORD`가 비어 있을 때 6개 건너뜀).
+테스트는 실제 OpenAI를 부르지 않습니다. 진짜 PGvector나 MariaDB가 필요한 통합 테스트는 그 DB에 닿지 않으면 건너뜁니다.
