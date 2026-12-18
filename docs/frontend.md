@@ -35,11 +35,11 @@ Next.js 16(App Router) · React 19 · TypeScript · `react-markdown` 10 · 글�
 
 | 폴더 | 컴포넌트 | 하는 일 |
 | --- | --- | --- |
-| `components/auth` | `AuthForm`, `RecoveryForm`, `AuthShell`, `SignedInHeader`, `AuthenticatedTils` | 로그인·가입·찾기 폼, 로그인 후 TIL 화면에 API·닉네임을 넘김 |
+| `components/auth` | `AuthForm`, `RecoveryForm`, `useAvailability`, `validation`, `AuthenticatedTils` | 로그인·가입·찾기 폼, 로그인 후 TIL 화면에 API·닉네임을 넘김 |
 | `components/chat` | `ChatScreen`, `ChatMessage` | 대화방 목록, 질문 입력(0 / 500자), SSE 진행 표시, 답과 출처 칩, 다시 보내기 |
 | `components/til` | `TilProvider`, `TilShell`, `list/TilList`·`TilFilterBar`·`TilPagination`·`TilListItem`, `detail/TilDetail`, `form/TilForm`·`formValidation`, `preview/TilPreview`·`previewGateway`, `types` | TIL 화면. `TilProvider`로 받은 `TilGateway`만 써서 서버를 부름 |
 | `components/mypage` | `MypageScreen`, `MypageShell`, `MypageProvider`, `AuthenticatedMypage` | 마이페이지. 내 정보 조회, 닉네임 수정, 로그아웃 |
-| `components/common` | `AppHeader`, `AppLayout`, `Navigation`, `Brand`, `Button`, `Controls`, `Feedback`, `ConfirmDialog`, `CategoryBadge`, `MarkdownView`, `TilCard`, `Chat` | 헤더·버튼·입력·확인 창·과목 배지·마크다운 보기 등 공통 UI |
+| `components/common` | `AppHeader`, `AppLayout`, `Navigation`, `AuthShell`, `PasswordInput`, `Button`, `Controls`, `Feedback`, `ConfirmDialog`, `CategoryBadge`, `MarkdownView`, `TilCard`, `Chat` | 헤더·버튼·입력·확인 창·과목 배지·마크다운 보기 등 공통 UI |
 
 ## 상태 관리
 

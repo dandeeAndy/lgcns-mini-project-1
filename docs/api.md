@@ -35,7 +35,7 @@
 | BE1 | POST `/auth/password-reset/request` | email (로그인 불필요) | maskedEmail, expiresInMinutes(30). 보안키 10자를 메일로 보냄(이전 보안키는 무효). 없으면 404 `ACCOUNT_NOT_FOUND`, 메일 실패 503 `MAIL_UNAVAILABLE` |
 | BE1 | POST `/auth/password-reset/confirm` | resetKey, newPassword, newPasswordConfirm(선택) | 204. 보안키가 틀리거나 만료(30분)·사용됐으면 400 `INVALID_RESET_KEY`. 새 비밀번호 규칙은 가입과 같음 |
 | BE1 | POST `/auth/find-id` | email (로그인 불필요) | maskedUsername(예: `st*****23`), maskedEmail(예: `s***@example.com`). 없으면 404 `ACCOUNT_NOT_FOUND` |
-| BE1 | POST `/auth/logout` | 본문 없음, 토큰 필요 | 204. 서버는 기록만 남기고, 화면이 토큰을 지우면 로그아웃이 끝남. 현재 화면은 호출하지 않고 Next.js가 쿠키만 지움 |
+| BE1 | POST `/auth/logout` | 본문 없음, 토큰 필요 | 204. 서버는 기록만 남기고, 화면이 토큰을 지우면 로그아웃이 끝남 |
 | BE1 | GET `/members/me` | 토큰 필요 | id, username, email, nickname |
 | BE1 | PATCH `/members/me/nickname` | `{nickname}`, 토큰 필요. 가입과 같은 규칙(앞뒤 공백 빼고 2~20자) | 바뀐 내 정보 id, username, email, nickname. 다른 회원이 쓰는 닉네임은 409 `DUPLICATE_NICKNAME`(대소문자 무시, 내 지금 닉네임은 중복 아님) |
 | BE1 | POST `/members/me/withdraw` | `{password}`, 토큰 필요 | 204(본문 없음). 내 회원·TIL·대화방·대화 기록·비밀번호 재설정 보안키를 지우고, 커밋 뒤 글마다 AI 색인 삭제를 요청함. 비밀번호가 틀리면 400 `WRONG_PASSWORD` "비밀번호가 맞지 않습니다."(`data.errors.password`), 비우면 400 `INVALID_INPUT` "비밀번호를 입력해 주세요.", 토큰이 없거나 이미 탈퇴한 계정의 토큰이면 401. 비밀번호를 본문으로 받아야 해서 DELETE 대신 POST를 씀 |
@@ -43,7 +43,7 @@
 | BE1 | GET `/chat/messages?roomId=1&page=0&size=50` | 토큰 필요. roomId 필수, size 1~100 | 그 대화방의 기록. 남의 방·없는 방은 404 `CHAT_ROOM_NOT_FOUND`. content는 말풍선 배열 `[{id, role(USER·ASSISTANT), content, sources, toolName, createdAt}]`, page·size·totalElements·totalPages·first·last. page 0이 가장 최근이고, 한 페이지 안은 오래된 것부터 |
 | BE1 | GET `/categories` | 토큰 필요 | 과목 배열 `[{id, name}]`, 정해 둔 순서(Java, Spring, DB, Frontend, AI). 페이징 없음 |
 | BE1 | POST `/chat` | question(1~500자, 공백만은 안 됨), roomId(선택, 새 채팅이면 생략) | 200 `text/event-stream`. 이벤트는 아래 [챗봇](#챗봇) 절. 스트림을 열기 전 오류는 공통 오류 JSON |
-| BE2 | GET `/tils?categoryId=3&q=JPA&page=0` | 토큰 필요. categoryId·q는 선택, page는 0부터. sort·size는 받지 않음 | 내 TIL 목록. 학습 날짜 최신순(같은 날짜는 나중에 쓴 글부터) 10개. content는 카드 배열 `[{id, categoryId, categoryName, title, preview, studyDate, indexed}]`, page·size·totalElements·totalPages·first·last |
+| BE2 | GET `/tils?categoryId=3&q=JPA&from=2026-12-01&to=2026-12-18&page=0` | 토큰 필요. categoryId·q는 선택, page는 0부터. `from`·`to`(선택, `YYYY-MM-DD`, 그날 포함)는 학습 날짜 범위. 둘 중 하나만 줘도 됨. `from`이 `to`보다 늦으면 400 `INVALID_INPUT`(`data.errors.to`), 날짜 형식이 틀리면 400 `INVALID_INPUT`. sort·size는 받지 않음 | 내 TIL 목록. 학습 날짜 최신순(같은 날짜는 나중에 쓴 글부터) 10개. content는 카드 배열 `[{id, categoryId, categoryName, title, preview, studyDate, indexed}]`, page·size·totalElements·totalPages·first·last |
 | BE2 | GET `/tils/{id}` | 토큰 필요 | id, categoryId, categoryName, title, content, studyDate, indexed, createdAt, updatedAt. 남의 글은 403 `TIL_FORBIDDEN`, 없는 글은 404 `TIL_NOT_FOUND` |
 | BE2 | POST `/tils` | title, content, categoryId, studyDate | 201 · 상세와 같은 형식. 없는 과목은 404 `CATEGORY_NOT_FOUND` |
 | BE2 | PUT `/tils/{id}` | 작성과 같음(네 칸 모두 보냄) | 상세와 같은 형식. 남의 글은 403 `TIL_FORBIDDEN`, 없는 글·과목은 404 |

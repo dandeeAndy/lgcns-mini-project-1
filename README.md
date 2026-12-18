@@ -78,14 +78,14 @@
 | BE1 | POST | `/api/auth/check-username` · `check-email` · `check-nickname` | 가입 화면 중복 확인 |
 | BE1 | POST | `/api/auth/find-id` | 아이디 찾기 (가려진 아이디 안내) |
 | BE1 | POST | `/api/auth/password-reset/request` · `confirm` | 비밀번호 찾기 (메일 보안키 → 재설정) |
-| BE1 | POST | `/api/auth/logout` | 로그아웃 기록 (현재 화면은 호출하지 않음) |
+| BE1 | POST | `/api/auth/logout` | 로그아웃 기록 |
 | BE1 | GET | `/api/members/me` | 내 정보와 로그인 상태 |
 | BE1 | PATCH | `/api/members/me/nickname` | 마이페이지 닉네임 수정 |
 | BE1 | POST | `/api/members/me/withdraw` | 마이페이지 회원 탈퇴 |
 | BE1 | GET | `/api/categories` | 과목 목록 |
 | BE1 | GET | `/api/chat/rooms` | 내 채팅 목록 |
 | BE1 | GET | `/api/chat/messages?roomId=` | 대화방 하나의 기록 |
-| BE2 | GET | `/api/tils?categoryId=&q=&page=0` | 내 글 필터·검색·페이징 |
+| BE2 | GET | `/api/tils?categoryId=&q=&from=&to=&page=0` | 내 글 필터·검색·학습 날짜 범위·페이징 |
 | BE2 | GET | `/api/tils/{id}` | 원문 조회 |
 | BE2 | POST | `/api/tils` | 글 작성과 색인 |
 | BE2 | PUT | `/api/tils/{id}` | 글 수정과 재색인 |
@@ -219,7 +219,7 @@ Rebase merge, 자동 병합, 병합 후 브랜치 자동 삭제는 꺼져 있습
 | 변경 범위 | PR을 열기 전에 확인할 내용 |
 | --- | --- |
 | Backend | `backend/`에서 `./mvnw test` 실행. 가능하면 서버 기동과 대표 API도 확인 |
-| Frontend | `frontend/`에서 `npm run lint && npm run build` 실행. 로그인, 로딩·빈 목록·오류 화면 확인 |
+| Frontend | `frontend/`에서 `npm run lint && npm run build` 실행. 로그인, 로딩·빈 목록·오류 화면 확인. Next.js→Spring 연동은 `npm run test:api`(14묶음, 먼저 `backend/`에서 `./mvnw -Dspring.profiles.active=test package`)로 확인 |
 | AI | **13문항** 실행. RAG 4개, Tool 4개, 혼합 2개, 범위 밖 3개의 기대 동작과 실제 결과 기록 |
 | 문서 | 상대 링크, 명령, 경로, 명세와 실제 설정의 일치 여부 확인 |
 
@@ -263,6 +263,7 @@ Rebase merge, 자동 병합, 병합 후 브랜치 자동 삭제는 꺼져 있습
 | [backend.md](docs/backend.md) | 패키지, 설정, 인증·인가, AI 서비스 호출, 테스트 |
 | [frontend.md](docs/frontend.md) | 페이지, 컴포넌트, 상태 관리, API 연동, 화면 문구 |
 | [ai.md](docs/ai.md) | 프롬프트, RAG, Tool, Vector DB, 평가 질문 |
+| [fe1-api-verification.md](docs/fe1-api-verification.md) | 화면별 Next.js→Spring API 연결 현황과 `npm run test:api` 검증 결과 (#39) |
 
 <details>
 <summary>팀 참고 자료를 적용한 범위</summary>
