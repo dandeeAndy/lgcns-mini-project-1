@@ -64,7 +64,7 @@ RAG 전(#20 이전)의 프롬프트는 "검색 블록이 비어 있으면 일반
 
 ### 검색
 
-1. 모델이 `search_my_tils(query)`를 부르면, AI 서비스가 질문을 임베딩하고 PGvector에서 **`member_id`가 요청의 회원 번호인 조각만** 찾습니다. 필터 없는 검색 코드는 없습니다.
+1. 모델이 `search_my_tils(query, days)`를 부르면, AI 서비스가 질문을 임베딩하고 PGvector에서 **`member_id`가 요청의 회원 번호인 조각만** 찾습니다. `days`(선택, 1~90)를 주면 오늘을 포함한 최근 N일에 공부한 글의 조각만 찾습니다. 필터 없는 검색 코드는 없습니다.
 2. 코사인 점수가 0.3(`RETRIEVAL_SCORE_THRESHOLD`) 이상인 조각을 4개(`RETRIEVAL_K`)까지 모델에 넘깁니다. 조각은 `<til>` 태그로 감쌉니다.
 3. 결과가 없으면 "찾은 조각 없음"을 돌려주고, 모델이 검색어를 바꿔 다시 찾습니다. 모델 호출 상한(4번)에서 멈춥니다.
 4. 응답의 `sources`는 검색된 조각의 `post_id`·`title`·`study_date`로 만들고, 같은 글은 한 번만 넣습니다.
@@ -73,7 +73,7 @@ RAG 전(#20 이전)의 프롬프트는 "검색 블록이 비어 있으면 일반
 
 | Tool | 인자 | 읽는 곳 | 상태 |
 | --- | --- | --- | --- |
-| `search_my_tils(query)` | 검색어 | PGvector | `develop`에 있음 (#20) |
+| `search_my_tils(query, days)` | 검색어, 기간(선택) | PGvector | `develop`에 있음 (#20, `days`는 #28) |
 | `my_recent_tils(days)` | 최근 N일 | MariaDB 읽기 전용 계정 (`til_post`, `category`) | 4단계 예정 |
 | `my_til_count_by_category()` | 없음 | MariaDB 읽기 전용 계정 | 4단계 예정 |
 
