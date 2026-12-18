@@ -197,3 +197,6 @@
     padding: 16px;
   }
 }
+
+.authHeader { height: 56px; display: flex; align-items: center; padding-inline: 20px; background: white; }
+.authHeader .logo { font-size: 18px; }

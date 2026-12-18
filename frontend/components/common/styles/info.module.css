@@ -29,3 +29,5 @@
 
 .row dt { color: #667092; }
 .row dd { margin: 0 0 0 16px; }
+
+.notice { padding: 8px 12px; border-radius: 7px; background: var(--active); color: var(--primary); font-size: 13px; overflow-wrap: anywhere; }

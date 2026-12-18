@@ -1,8 +1,11 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { AuthShell } from "./AuthShell";
+import { Button, ButtonLink } from "@/components/common/Button";
+import { FormField, Input, Checkbox } from "@/components/common/Controls";
+import { PasswordInput } from "@/components/common/PasswordInput";
+import { AlertBanner, Toast } from "@/components/common/Feedback";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { AuthShell } from "@/components/common/AuthShell";
 import { login, signup } from "@/lib/api/auth";
 import { ApiError, errorText } from "@/lib/api/client";
 import styles from "./auth.module.css";
@@ -45,7 +48,6 @@ export function AuthForm({ mode, notice }: {
   const [serverErrors, setServerErrors] = useState<Errors>({});
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
-  const [showPassword, setShowPassword] = useState<Partial<Record<Field, boolean>>>({});
   const submitting = useRef(false);
   const [remember, setRemember] = useState(false);
   const [registered, setRegistered] = useState("");
@@ -133,83 +135,65 @@ export function AuthForm({ mode, notice }: {
   };
 
   if (registered) return (
-    <AuthShell wide>
-      <h1>가입했어요. 로그인해 주세요.</h1>
+    <AuthShell wide title="가입했어요. 로그인해 주세요.">
       <strong>{registered} 님, 환영해요.</strong>
-      <Link className={styles.primary} href="/login">로그인 화면으로</Link>
+      <ButtonLink size="large" variant="primary" href="/login">로그인 화면으로</ButtonLink>
     </AuthShell>
   );
   return (
-    <AuthShell wide={joining}>
-          <div className={styles.heading}>
-            <h1 id="auth-title">{title}</h1>
-            {!joining && <p>TIL 학습 도우미에 로그인하세요.</p>}
-          </div>
-          {notice && !message && <p className={styles.notice} role="status">{notice}</p>}
-          {message && <p className={styles.alert} role="alert">{message}</p>}
-          <form className={joining ? styles.signupForm : styles.form} onSubmit={submit} noValidate>
-            {fields.map(field => {
-              const secret = field === "password" || field === "confirmation";
-              const error = serverErrors[field] ?? (touched[field] ? errors[field] : undefined);
-              const hint = hints[field];
-              const statusId = field + "-description";
-              return (
-                <div className={field === "nickname" ? styles.fullField : styles.field} key={field}>
-                  <div className={styles.labelRow}>
-                    <label htmlFor={field}>{labels[field]}</label>
-                    {joining && field === "username" && <small>&lt;{values.username.trim().toLowerCase() || "username"}&gt;으로 사용될 예정입니다</small>}
-                  </div>
-                  <div className={styles.inputRow}>
-                    <input
-                      autoComplete={completion[field]}
-                      id={field}
-                      name={field}
-                      type={secret && !showPassword[field] ? "password" : field === "email" ? "email" : "text"}
-                      placeholder={placeholders[field]}
-                      value={values[field]}
-                      disabled={pending}
-                      required
-                      aria-invalid={Boolean(error)}
-                      aria-describedby={error || hint ? statusId : undefined}
-                      className={secret ? styles.secret : undefined}
-                      onBlur={joining ? () => setTouched(previous => ({ ...previous, [field]: true })) : undefined}
-                      onChange={event => {
-                        const value = event.target.value;
-                        setValues(previous => ({ ...previous, [field]: value }));
-                        if (joining) setServerErrors(previous => ({ ...previous, [field]: undefined }));
-                      }}
-                    />
-                    {secret && (
-                      <button className={styles.toggle} type="button" aria-controls={field}
-                        aria-label={labels[field] + (showPassword[field] ? " 숨기기" : " 보기")}
-                        aria-pressed={Boolean(showPassword[field])}
-                        onClick={() => setShowPassword(previous => ({ ...previous, [field]: !previous[field] }))}>
-                        {showPassword[field] ? "숨기기" : "보기"}
-                      </button>
-                    )}
-                  </div>
-                  {(error || hint) && <p id={statusId} className={error ? styles.error : styles.help} aria-live="polite">{error ?? hint}</p>}
-                </div>
-              );
-            })}
-            {joining ? <div className={styles.fullField}>
-              <label htmlFor="interests">관심사 (선택)</label>
-              <input id="interests" disabled placeholder="관심사 등록 준비 중" />
-            </div> : <>
-              <label className={styles.remember}><input type="checkbox" checked={remember} onChange={event => {
-                setRemember(event.target.checked);
-                if (!event.target.checked) localStorage.removeItem("til.rememberedUsername");
-              }} />아이디 기억하기</label>
-              <nav className={styles.links}><Link href="/find-id">아이디 찾기</Link><Link href="/find-password">비밀번호 찾기</Link></nav>
-            </>}
-            <div className={styles.actions}>
-              {joining && <Link className={styles.secondary} href="/login">로그인으로</Link>}
-              <button className={styles.primary} type="submit" disabled={!canSubmit}>
-                {pending ? (joining ? "가입하는 중…" : "로그인하는 중…") : joining ? "가입하기" : "로그인"}
-              </button>
-              {!joining && <Link className={styles.secondary} href="/signup">회원가입</Link>}
-            </div>
-          </form>
+    <AuthShell wide={joining} title={title} description={joining ? undefined : "TIL 학습 도우미에 로그인하세요."}>
+      {notice && !message && <Toast inline>{notice}</Toast>}
+      {message && <AlertBanner>{message}</AlertBanner>}
+      <form className={joining ? styles.signupForm : styles.form} onSubmit={submit} noValidate>
+        {fields.map(field => {
+          const secret = field === "password" || field === "confirmation";
+          const error = serverErrors[field] ?? (touched[field] ? errors[field] : undefined);
+          const hint = hints[field];
+          const descriptionId = field + "-description";
+          const inputProps = {
+            id: field,
+            name: field,
+            autoComplete: completion[field],
+            placeholder: placeholders[field],
+            value: values[field],
+            disabled: pending,
+            required: true,
+            "aria-invalid": Boolean(error),
+            "aria-describedby": error || hint ? descriptionId : undefined,
+            onBlur: joining ? () => setTouched(previous => ({ ...previous, [field]: true })) : undefined,
+            onChange: (event: ChangeEvent<HTMLInputElement>) => {
+              const value = event.target.value;
+              setValues(previous => ({ ...previous, [field]: value }));
+              if (joining) setServerErrors(previous => ({ ...previous, [field]: undefined }));
+            },
+          };
+          return <FormField compact key={field} htmlFor={field} label={labels[field]} error={error}
+            errorId={descriptionId} hint={hint} className={field === "nickname" ? styles.fullField : undefined}
+            labelNote={joining && field === "username" && `<${values.username.trim().toLowerCase() || "username"}>으로 사용될 예정입니다`}>
+            {secret ? <PasswordInput {...inputProps} label={labels[field]} /> :
+              <Input {...inputProps} type={field === "email" ? "email" : "text"} />}
+          </FormField>;
+        })}
+        {joining ? <FormField compact className={styles.fullField} htmlFor="interests" label="관심사 (선택)">
+          <Input id="interests" disabled placeholder="관심사 등록 준비 중" />
+        </FormField> : <>
+          <Checkbox checked={remember} onChange={event => {
+            setRemember(event.target.checked);
+            if (!event.target.checked) localStorage.removeItem("til.rememberedUsername");
+          }}>아이디 기억하기</Checkbox>
+          <nav className={styles.links}>
+            <ButtonLink variant="text" href="/find-id">아이디 찾기</ButtonLink>
+            <ButtonLink variant="text" href="/find-password">비밀번호 찾기</ButtonLink>
+          </nav>
+        </>}
+        <div className={styles.actions}>
+          {joining && <ButtonLink size="large" href="/login">로그인으로</ButtonLink>}
+          <Button size="large" variant="primary" type="submit" disabled={!canSubmit}>
+            {pending ? (joining ? "가입하는 중…" : "로그인하는 중…") : joining ? "가입하기" : "로그인"}
+          </Button>
+          {!joining && <ButtonLink size="large" href="/signup">회원가입</ButtonLink>}
+        </div>
+      </form>
     </AuthShell>
   );
 }

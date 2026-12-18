@@ -10,26 +10,14 @@
   border-bottom: 1px solid var(--line);
   background: var(--surface);
 }
-.header > a { font-family: "Outfit Variable", "Noto Sans KR Variable", sans-serif; font-size: 15px; font-weight: 700; }
+.header > a:first-child { font-family: "Outfit Variable", "Noto Sans KR Variable", sans-serif; font-size: 15px; font-weight: 700; }
 .header > a > span { background: var(--primary); box-shadow: inset -6px -6px #e5483f; }
 .header > a > span::before { content: none; }
 .nav { display: flex; gap: 4px; }
 .nav a { padding: 6px 10px; border-radius: 8px; font-size: 14px; font-weight: 700; color: var(--muted); text-decoration: none; white-space: nowrap; }
 .nav a[aria-current], .nav a:hover { color: var(--primary); background: var(--active); }
-.account { position: relative; margin-inline-start: auto; min-width: 0; color: var(--muted); font-size: 13px; }
-.account summary { list-style: none; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.accountMenu { position: absolute; top: 100%; right: 0; z-index: 2; display: grid; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
-.accountMenu button { padding: 6px 12px; border: 0; border-radius: 4px; background: var(--surface); color: var(--primary); white-space: nowrap; }
-.accountMenu button:hover { background: var(--active); }
-<<<<<<< HEAD
-=======
-/* 닉네임 → 마이페이지 링크 */
-a.account { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
-a.account:hover, a.account[aria-current] { color: var(--primary); }
-.accountMenu a { padding: 6px 12px; border-radius: 4px; color: var(--primary); font-size: 13px; text-decoration: none; white-space: nowrap; }
-.accountMenu a:hover { background: var(--active); }
-.alert { background: var(--danger-bg); color: var(--danger); padding: 7px 10px; font-size: 13px; }
->>>>>>> 410cfd92e66cc3fa081f8fad034189a558c64538
+.account { margin-inline-start: auto; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; color: var(--muted); }
+.account:hover, .account[aria-current] { color: var(--primary); }
 
 @media (max-width: 700px) {
   .header { flex-wrap: wrap; column-gap: 12px; padding-inline: 14px; }
