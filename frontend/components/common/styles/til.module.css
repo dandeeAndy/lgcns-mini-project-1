@@ -116,10 +116,6 @@
 .card[data-compact='false'] p { font-size: 13px; }
 
 /* TIL 목록과 제목 영역 */
-html:has(.listPage) {
-  scrollbar-gutter: stable;
-}
-
 .listPage {
   display: flex;
   flex-direction: column;
@@ -279,6 +275,10 @@ html:has(.listPage) {
 }
 
 /* 로딩 및 오류 상태 */
+.empty > .loading {
+  min-height: 0;
+}
+
 .loading {
   display: grid;
   place-items: center;
