@@ -12,6 +12,7 @@ from typing import Any
 from langchain_core.documents import Document
 from langchain_core.embeddings import DeterministicFakeEmbedding, Embeddings
 from langchain_core.language_models import BaseChatModel, LanguageModelInput
+from langchain_core.language_models.chat_models import agenerate_from_stream
 from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, ToolMessage
 from langchain_core.messages.tool import tool_call_chunk
 from langchain_core.outputs import ChatGenerationChunk, ChatResult
@@ -62,6 +63,12 @@ class SpyChatModel(BaseChatModel):
 
     def _generate(self, messages: list[BaseMessage], *_: Any, **__: Any) -> ChatResult:
         raise NotImplementedError("SpyChatModel은 스트림으로만 부른다.")
+
+    async def _agenerate(
+        self, messages: list[BaseMessage], *args: Any, **kwargs: Any
+    ) -> ChatResult:
+        """`streaming=True`인 OpenAI 모델처럼, 스트림을 받지 않는 호출도 스트림으로 답한다."""
+        return await agenerate_from_stream(self._astream(messages, *args, **kwargs))
 
     async def _astream(
         self, messages: list[BaseMessage], *_: Any, **kwargs: Any

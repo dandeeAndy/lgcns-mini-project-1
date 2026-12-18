@@ -1,11 +1,9 @@
 import logging
-from collections.abc import AsyncIterator, Sequence
-from typing import cast
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from langchain_core.exceptions import ModelError, ModelRateLimitError
-from langchain_core.language_models import LanguageModelInput
-from langchain_core.messages import AIMessageChunk, BaseMessage
-from langchain_core.runnables import Runnable, RunnableConfig
+from langchain_core.messages import BaseMessage
 from langchain_openai import ChatOpenAI
 
 from til_ai.config import Settings, require_openai_api_key
@@ -21,6 +19,7 @@ def build_chat_model(settings: Settings) -> ChatOpenAI:
         max_tokens=settings.chat_max_tokens,
         timeout=settings.chat_timeout_seconds,
         max_retries=settings.chat_max_retries,
+        streaming=True,
         stream_chunk_timeout=settings.chat_stream_chunk_timeout_seconds,
         stream_usage=True,
         api_key=require_openai_api_key(settings),
@@ -32,22 +31,11 @@ async def close_chat_model(model: ChatOpenAI) -> None:
         await model.root_async_client.close()
 
 
-async def stream_model_call(
-    model: Runnable[LanguageModelInput, BaseMessage],
-    messages: Sequence[BaseMessage],
-    *,
-    config: RunnableConfig | None = None,
-) -> AsyncIterator[AIMessageChunk]:
-    """모델을 한 차례 불러 스트림 조각을 받은 그대로 내보낸다.
-
-    글이 없는 조각(Tool 요청만 담긴 응답 등)도 그대로 내보낸다. 빈 답인지는 부른 쪽이 판단한다.
-    OpenAI 실패와 조각 사이 시간 초과는 ServiceError로 바꾼다.
-    """
-    finish_reason = None
+@contextmanager
+def model_call_errors() -> Iterator[None]:
+    """모델 호출 한 차례를 감싸, OpenAI 실패와 조각 사이 시간 초과를 ServiceError로 바꾼다."""
     try:
-        async for chunk in model.astream(list(messages), config=config):
-            finish_reason = chunk.response_metadata.get("normalized_finish_reason", finish_reason)
-            yield cast(AIMessageChunk, chunk)
+        yield
     except ModelRateLimitError as exc:
         if getattr(exc, "code", None) == "insufficient_quota":
             _log_model_error("OpenAI 크레딧 소진", exc)
@@ -64,7 +52,11 @@ async def stream_model_call(
             getattr(exc, "chunks_received", None),
         )
         raise ServiceError(ErrorCode.AI_UNAVAILABLE, UNAVAILABLE_MESSAGE) from exc
-    if finish_reason == "length":
+
+
+def warn_if_cut(reply: BaseMessage) -> None:
+    """답이 최대 토큰 수에서 잘렸으면 경고 로그를 남긴다."""
+    if reply.response_metadata.get("normalized_finish_reason") == "length":
         logger.warning("답이 최대 토큰 수(chat_max_tokens)에서 잘렸습니다.")
 
 

@@ -1,5 +1,8 @@
 import asyncio
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import UTC, date, datetime, timedelta, timezone
 from typing import Any
 
@@ -7,7 +10,9 @@ import pytest
 from fakes import NOW
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, ToolMessage
-from langchain_core.tracers.context import collect_runs
+from langchain_core.tracers.context import register_configure_hook
+from langchain_core.tracers.run_collector import RunCollectorCallbackHandler
+from langchain_core.tracers.schemas import Run
 from sqlalchemy.exc import OperationalError
 
 from til_ai.agents.tutor import agent
@@ -382,20 +387,45 @@ def test_run_sends_only_recent_history(spy_model, tutor_resources):
     assert spy_model.received == [agent.build_messages("해결법은?", turns("질문2", "답2"), TODAY)]
 
 
+_run_collector: ContextVar[RunCollectorCallbackHandler | None] = ContextVar(
+    "tutor_test_run_collector", default=None
+)
+register_configure_hook(_run_collector, inheritable=True)
+
+
+@contextmanager
+def collect_run_tree() -> Iterator[RunCollectorCallbackHandler]:
+    """LangSmith 추적기처럼 하위 실행까지 물려받는 수집기로 실행 기록을 모은다.
+
+    `collect_runs`의 수집기는 물려받지 않아, 그래프 노드 아래의 실행이 따로 떨어진 기록으로 보인다.
+    """
+    collector = RunCollectorCallbackHandler()
+    token = _run_collector.set(collector)
+    try:
+        yield collector
+    finally:
+        _run_collector.reset(token)
+
+
+def descendants(run: Run) -> Iterator[Run]:
+    for child in run.child_runs:
+        yield child
+        yield from descendants(child)
+
+
 def test_run_groups_model_tool_and_retriever_calls_under_one_run(
     spy_model, tutor_settings, tutor_resources
 ):
     spy_model.replies = [[search("N+1")], ["답"]]
 
-    with collect_runs() as collected:
+    with collect_run_tree() as collected:
         ask("N+1?", spy_model, tutor_settings, tutor_resources=tutor_resources)
 
     [root] = collected.traced_runs
-    [tool_run] = [run for run in root.child_runs if run.run_type == "tool"]
     assert root.name == "tutor"
-    assert root.outputs is not None and root.outputs["answer"] == "답"
-    assert [run.run_type for run in root.child_runs] == ["llm", "tool", "llm"]
-    assert [run.run_type for run in tool_run.child_runs] == ["retriever"]
+    assert root.outputs is not None and root.outputs["messages"][-1].content == "답"
+    calls = [run.run_type for run in descendants(root) if run.run_type != "chain"]
+    assert calls == ["llm", "tool", "retriever", "llm"]
 
 
 def recent(days: Any, call_id: str = "call_1") -> dict[str, Any]:

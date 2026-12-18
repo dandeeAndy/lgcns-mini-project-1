@@ -1,18 +1,27 @@
 import logging
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator, Mapping, Sequence
 from contextlib import aclosing
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from typing import Any, cast
 from zoneinfo import ZoneInfo
 
-from langchain_core.callbacks.manager import atrace_as_chain_group
+from langchain.agents import create_agent
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, HumanMessage
+from langchain_core.messages import (
+    AIMessage,
+    BaseMessage,
+    HumanMessage,
+    SystemMessage,
+    ToolMessage,
+)
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.runnables import RunnableConfig
 
-from til_ai.agentkit.chat_model import stream_model_call
-from til_ai.agentkit.tool_calls import check_tool_call, reject_tool_call
+from til_ai.agentkit.middleware.model_call_budget import ModelCallBudgetMiddleware
+from til_ai.agentkit.middleware.model_errors import ModelErrorMiddleware
+from til_ai.agentkit.middleware.progress import ProgressMiddleware
+from til_ai.agentkit.middleware.tool_call_check import ToolCallCheckMiddleware
 from til_ai.agents.tutor.resources import TutorResources
 from til_ai.agents.tutor.schemas import (
     GENERATING,
@@ -41,6 +50,13 @@ TUTOR_PROMPT = ChatPromptTemplate.from_messages(
 )
 
 WEEKDAYS = "월화수목금토일"
+
+RUN_NAME = "tutor"
+"""질문 하나를 처리한 실행 기록의 이름."""
+
+MODEL_NODE = "model"
+TOOLS_NODE = "tools"
+"""`create_agent`가 만든 그래프에서 모델을 부르는 노드와 Tool을 실행하는 노드의 이름."""
 
 
 def build_messages(question: str, history: Sequence[ChatTurn], today: date) -> list[BaseMessage]:
@@ -120,7 +136,6 @@ def run(
         )
     )
     return _answer(
-        request.question,
         messages,
         model=model,
         tools=tools,
@@ -129,63 +144,67 @@ def run(
 
 
 async def _answer(
-    question: str,
     messages: list[BaseMessage],
     *,
     model: BaseChatModel,
     tools: Sequence[BuiltTool],
     max_model_calls: int,
 ) -> AsyncGenerator[TutorEvent, None]:
-    """모델이 Tool을 그만 요청할 때까지 모델 호출과 Tool 실행을 되풀이한다.
+    """모델이 Tool을 그만 요청할 때까지 모델 호출과 Tool 실행을 되풀이하는 그래프를 돌린다.
 
-    글은 오는 대로 내보낸다. 마지막 호출은 Tool을 끄고 부르고 그 답의 Tool 요청은
-    실행하지 않으므로, 모델 호출은 `max_model_calls`번을 넘지 않는다.
-    질문 하나의 호출들은 한 기록으로 묶는다.
+    `messages`는 시스템 프롬프트로 시작한다. 글은 모델이 쓰는 대로 내보내고, 진행 표시는
+    `ProgressMiddleware`가 그래프 스트림에 넣은 것을 그대로 내보낸다. 출처는 Tool 답에서 꺼낸다.
     """
-    built_by_name = {built.spec.name: built for built in tools}
-    tools_by_name = {name: built.tool for name, built in built_by_name.items()}
-    offered = [built.tool for built in tools]
-    with_tools = model.bind_tools(offered)
-    answer_only = model.bind_tools(offered, tool_choice="none")
+    system, *conversation = messages
+    graph = create_agent(
+        model,
+        [built.tool for built in tools],
+        system_prompt=cast(SystemMessage, system),
+        middleware=[
+            ModelCallBudgetMiddleware(max_model_calls=max_model_calls),
+            ModelErrorMiddleware(),
+            ToolCallCheckMiddleware(),
+            ProgressMiddleware(
+                model_call_event=GENERATING,
+                tool_call_events={built.spec.name: built.spec.progress for built in tools},
+            ),
+        ],
+    )
+    sources_by_tool = {built.spec.name: built.spec.sources for built in tools}
     parts: list[str] = []
     sources: list[Source] = []
-    async with atrace_as_chain_group("tutor", inputs={"question": question}) as group:
-        config = RunnableConfig(callbacks=group)
-        for call_no in range(1, max_model_calls + 1):
-            last_call = call_no == max_model_calls
-            if last_call and call_no > 1:
-                logger.warning("모델 호출 상한(%s번)에 닿아 Tool 없이 답하게 합니다.", call_no)
-            yield GENERATING
-            chunks: list[AIMessageChunk] = []
-            llm = answer_only if last_call else with_tools
-            async with aclosing(stream_model_call(llm, messages, config=config)) as stream:
-                async for chunk in stream:
-                    if chunk.text:
-                        parts.append(chunk.text)
-                        yield Delta(text=chunk.text)
-                    chunks.append(chunk)
-            reply = chunks[0] + chunks[1:]
-            if last_call or not (reply.tool_calls or reply.invalid_tool_calls):
-                break
-            messages.append(reply)
-            for call in reply.tool_calls:
-                rejected = check_tool_call(call, tools_by_name)
-                if rejected is not None:
-                    messages.append(rejected)
-                    continue
-                built = built_by_name[call["name"]]
-                yield built.spec.progress
-                result = await built.tool.ainvoke(call, config=config)
-                messages.append(result)
-                sources.extend(built.spec.sources(result))
-            messages.extend(reject_tool_call(call) for call in reply.invalid_tool_calls)
-        answer = "".join(parts)
-        if not answer.strip():
-            logger.warning("OpenAI가 빈 답을 돌려줬습니다.")
-            raise ServiceError(ErrorCode.AI_UNAVAILABLE, UNAVAILABLE_MESSAGE)
-        done = Done(answer=answer, sources=_unique_sources(sources))
-        await group.on_chain_end(done.model_dump(mode="json"))
-    yield done
+    stream = graph.astream(
+        {"messages": conversation},
+        config=RunnableConfig(run_name=RUN_NAME),
+        stream_mode=["custom", "messages", "updates"],
+    )
+    async with aclosing(stream) as graph_stream:
+        async for mode, payload in graph_stream:
+            if mode == "custom":
+                yield cast(TutorEvent, payload)
+            elif mode == "messages":
+                chunk, metadata = payload
+                if metadata.get("langgraph_node") == MODEL_NODE and chunk.text:
+                    parts.append(chunk.text)
+                    yield Delta(text=chunk.text)
+            else:
+                for result in _tool_results(payload):
+                    sources_of = sources_by_tool.get(result.name or "")
+                    if sources_of is not None:
+                        sources.extend(sources_of(result))
+    answer = "".join(parts)
+    if not answer.strip():
+        logger.warning("OpenAI가 빈 답을 돌려줬습니다.")
+        raise ServiceError(ErrorCode.AI_UNAVAILABLE, UNAVAILABLE_MESSAGE)
+    yield Done(answer=answer, sources=_unique_sources(sources))
+
+
+def _tool_results(update: Mapping[str, Any]) -> list[ToolMessage]:
+    """그래프 한 단계의 상태 변경에서 Tool 실행기가 만든 Tool 답을 꺼낸다."""
+    found = update.get(TOOLS_NODE)
+    if not isinstance(found, Mapping):
+        return []
+    return [message for message in found.get("messages", []) if isinstance(message, ToolMessage)]
 
 
 def _unique_sources(sources: Sequence[Source]) -> list[Source]:
