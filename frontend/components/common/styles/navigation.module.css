@@ -5,7 +5,9 @@
   --line: #e3e6f0;
   color: #18203a;
   background: #f6f7fb;
-  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
   font-family: Inter,'Noto Sans KR',sans-serif;
   font-size: 14px;
 }
@@ -121,10 +123,21 @@
 
 /* 본문 레이아웃 */
 .main {
-  padding: 22px 26px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  --page-inset: 26px;
+  padding: 22px var(--page-inset);
+}
+
+/* 스크롤바는 패널 오른쪽 여백 안에 표시한다. */
+.main:has(> .surface) {
+  padding-inline-end: 0;
+  scrollbar-width: thin;
 }
 
 .surface {
+  width: min(100%, calc(100vw - 2 * var(--page-inset)));
   min-height: 490px;
   padding: 16px;
   border: 1px solid var(--line, #e3e6f0);
@@ -194,6 +207,7 @@
   }
 
   .main {
+    --page-inset: 16px;
     padding: 16px;
   }
 }
