@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../common/Button';
 import { TilListItem } from './TilListItem';
-import { TilLoading } from '../TilLoading';
+import { PageLoading } from '../../common/PageLoading';
 import { TilFilterBar } from './TilFilterBar';
 import { TilPagination } from './TilPagination';
 import basic from '../../common/styles/basic.module.css';
@@ -87,7 +87,7 @@ function TilListContent({ rangeOpen, setRangeOpen, initialLoad, setInitialLoad }
       });
     return () => { current=false; };
   },[api,category,query,page,retry,from,to,invalidRange,setInitialLoad]);
-  if (initialLoad && loading) return <TilLoading>TIL 목록을 불러오는 중⋯</TilLoading>;
+  if (initialLoad && loading) return <PageLoading>TIL 목록을 불러오는 중⋯</PageLoading>;
   return <div className={styles.listPage}>
     <div className={styles.heading}><div><h1>내 TIL</h1><span>총 {data?.totalElements ?? 0}개</span></div><Link className={`${basic.button} ${basic.primary}`} href="/tils/new">+ 새 TIL 쓰기</Link></div>
     <TilFilterBar categories={categories} category={category} search={search}
