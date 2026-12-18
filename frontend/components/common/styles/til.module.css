@@ -86,7 +86,9 @@
 
 .card p {
   margin: 2px 0 0;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: #667092;
   font-size: 10px;
   line-height: 1.5;
@@ -114,6 +116,10 @@
 .card[data-compact='false'] p { font-size: 13px; }
 
 /* TIL 목록과 제목 영역 */
+html:has(.listPage) {
+  scrollbar-gutter: stable;
+}
+
 .listPage {
   display: flex;
   flex-direction: column;
@@ -149,8 +155,9 @@
 }
 
 .searchGroup {
-  display: flex;
-  flex-wrap: wrap;
+  position: relative;
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   width: 326px;
@@ -158,30 +165,71 @@
   margin-left: auto;
 }
 
-.searchGroup:has(.dateField) {
-  width: 590px;
-  justify-content: flex-end;
-}
-
-.searchGroup > div {
-  width: 88px;
+.searchGroup > div:first-child > span {
+  font-size: 34px;
 }
 
 .searchGroup > span {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
   text-align: right;
 }
 
-.dateField {
+.rangeTrigger {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  background: white;
+  border: 1px solid #d9dde9;
+  border-radius: 9px;
+  font: inherit;
   font-size: 13px;
-  white-space: nowrap;
+  color: #566080;
+  cursor: pointer;
 }
 
-.dateField input {
-  width: 150px;
+.rangeTrigger span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rangeTrigger svg {
+  flex: none;
+}
+
+.rangeTrigger[aria-expanded='true'] {
+  border-color: #2f3f86;
+}
+
+.rangePanel:not([hidden]) {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 5;
+  display: grid;
+  gap: 10px;
+  width: min(284px, 100%);
+  box-sizing: border-box;
+  padding: 14px;
+  background: white;
+  border: 1px solid #d9dde9;
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgb(24 32 58 / 12%);
+}
+
+.rangePanel button {
+  justify-self: end;
+}
+
+.dateField {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
 }
 
 .chips {
@@ -190,11 +238,7 @@
   flex-wrap: wrap;
 }
 
-.search {
-  flex: 1 1 0px;
-  width: 230px;
-  max-width: 230px;
-}
+
 
 /* 목록과 빈 화면 */
 .cards {
@@ -428,32 +472,8 @@
     flex-wrap: wrap;
   }
 
-  .searchGroup, .searchGroup:has(.dateField) {
+  .searchGroup {
     width: 100%;
-  }
-
-  .searchGroup:has(.dateField) {
-    justify-content: space-between;
-  }
-
-  .searchGroup > button {
-    order: -1;
-  }
-
-  .searchGroup:has(.dateField) > div {
-    order: -2;
-  }
-
-  .dateField {
-    flex: 1 1 100%;
-  }
-
-  .dateField input {
-    flex: 1;
-  }
-
-  .search {
-    max-width: none;
   }
 
   .metaFields {
