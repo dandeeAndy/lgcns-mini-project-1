@@ -6,9 +6,6 @@ import styles from "./appHeader.module.css";
 export type AppHeaderProps = {
   nickname: string;
   active: "tils" | "write" | "chat";
-  onLogout?: () => void;
-  loggingOut?: boolean;
-  error?: string;
   onNewChat?: () => void;
   newChatDisabled?: boolean;
 };
@@ -19,8 +16,8 @@ const navigation = [
   { key: "chat", href: "/chat", label: "학습 튜터" },
 ] as const;
 
-export function AppHeader({ nickname, active, onLogout, loggingOut, error, onNewChat, newChatDisabled }: AppHeaderProps) {
-  return <>
+export function AppHeader({ nickname, active, onNewChat, newChatDisabled }: AppHeaderProps) {
+  return (
     <header className={styles.header}>
       <Logo href="/tils" />
       <nav className={styles.nav} aria-label="주 메뉴">
@@ -35,7 +32,7 @@ export function AppHeader({ nickname, active, onLogout, loggingOut, error, onNew
           } : undefined}
         >{item.label}</NavItem>)}
       </nav>
-      {onLogout || onNewChat ? <details className={styles.account} onBlur={event => {
+      {onNewChat ? <details className={styles.account} onBlur={event => {
         if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
       }} onKeyDown={event => {
         if (event.key === "Escape") {
@@ -45,17 +42,12 @@ export function AppHeader({ nickname, active, onLogout, loggingOut, error, onNew
       }}>
         <summary aria-label={nickname + " 계정 메뉴"}>{nickname}</summary>
         <div className={styles.accountMenu}>
-          {onNewChat && <button type="button" disabled={newChatDisabled} onClick={event => {
+          <button type="button" disabled={newChatDisabled} onClick={event => {
             event.currentTarget.closest("details")?.removeAttribute("open");
             onNewChat();
-          }}>새 대화</button>}
-          {onLogout && <button type="button" disabled={loggingOut} onClick={event => {
-            event.currentTarget.closest("details")?.removeAttribute("open");
-            onLogout();
-          }}>로그아웃</button>}
+          }}>새 대화</button>
         </div>
       </details> : <span className={styles.account}>{nickname}</span>}
     </header>
-    {error && <p className={styles.alert} role="alert">{error}</p>}
-  </>;
+  );
 }
