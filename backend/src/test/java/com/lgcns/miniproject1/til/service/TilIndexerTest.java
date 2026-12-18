@@ -1,5 +1,6 @@
 package com.lgcns.miniproject1.til.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -11,6 +12,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -21,6 +23,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 
 import com.lgcns.miniproject1.aiclient.AiClient;
@@ -32,6 +36,7 @@ import com.lgcns.miniproject1.til.event.TilSavedEvent;
  * TilIndexer 단위 테스트 ( Mockito )
  *  - AiClient, TilService 는 가짜(Mock) 객체다. DB 와 AI 서비스를 띄우지 않는다.
  *  - 규칙 : 색인이 실패해도 예외를 밖으로 던지지 않고(글 저장·응답에 영향 없음), indexed_at 을 채우지 않는다.
+ *  - 기동 재색인은 AI 서비스가 꺼져 있으면(isHealthy() 가 false) 건너뛴다.
  */
 @ExtendWith(MockitoExtension.class)
 class TilIndexerTest {
@@ -105,6 +110,7 @@ class TilIndexerTest {
         @DisplayName("미색인 글을 하나씩 보내고, 하나가 실패해도 나머지는 계속한다")
         void reindex_continuesAfterFailure() {
             given(tilService.findNotIndexed()).willReturn(List.of(savedEvent(1L), savedEvent(2L), savedEvent(3L)));
+            given(aiClient.isHealthy()).willReturn(true);
             //2번 글만 AI 서비스가 실패한다
             willAnswer(invocation -> {
                 AiIndexRequest request = invocation.getArgument(0);
@@ -130,6 +136,42 @@ class TilIndexerTest {
             tilIndexer.reindexOnStartup();
 
             verifyNoInteractions(aiClient);
+        }
+
+        @Test
+        @DisplayName("AI 서비스가 꺼져 있으면 색인을 요청하지 않고 indexed_at 도 채우지 않는다")
+        void reindex_skipsWhenAiDown() {
+            given(tilService.findNotIndexed()).willReturn(List.of(savedEvent(1L), savedEvent(2L)));
+            given(aiClient.isHealthy()).willReturn(false);
+
+            assertThatCode(() -> tilIndexer.reindexOnStartup()).doesNotThrowAnyException();
+
+            verify(aiClient, never()).index(any());
+            verify(tilService, never()).markIndexed(anyLong());
+        }
+    }
+
+    // =====================================================================
+    @Nested
+    @DisplayName("실패 로그에 남기는 이유 failureReason()")
+    class FailureReason {
+
+        @Test
+        @DisplayName("AI 서비스가 오류로 응답하면 상태 코드만 남기고 응답 본문은 남기지 않는다")
+        void failureReason_httpError() {
+            HttpServerErrorException error = new HttpServerErrorException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Service Unavailable", "{\"code\":\"AI_UNAVAILABLE\",\"message\":\"내부 오류\"}".getBytes(StandardCharsets.UTF_8),
+                    StandardCharsets.UTF_8);
+
+            assertThat(TilIndexer.failureReason(error)).isEqualTo("HTTP 503");
+        }
+
+        @Test
+        @DisplayName("연결 실패·시간 초과면 예외 종류만 남긴다")
+        void failureReason_connectionError() {
+            ResourceAccessException error = new ResourceAccessException("I/O error on POST request for \"http://localhost:8000/internal/index\"");
+
+            assertThat(TilIndexer.failureReason(error)).isEqualTo("ResourceAccessException");
         }
     }
 }
