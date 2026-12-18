@@ -33,7 +33,7 @@
 | BE1 | POST `/auth/password-reset/request` | email (로그인 불필요) | maskedEmail, expiresInMinutes(30). 보안키 10자를 메일로 보냄(이전 보안키는 무효). 없으면 404 `ACCOUNT_NOT_FOUND`, 메일 실패 503 `MAIL_UNAVAILABLE` |
 | BE1 | POST `/auth/password-reset/confirm` | resetKey, newPassword, newPasswordConfirm(선택) | 204. 보안키가 틀리거나 만료(30분)·사용됐으면 400 `INVALID_RESET_KEY`. 새 비밀번호 규칙은 가입과 같음 |
 | BE1 | POST `/auth/find-id` | email (로그인 불필요) | maskedUsername(예: `st*****23`), maskedEmail(예: `s***@example.com`). 없으면 404 `ACCOUNT_NOT_FOUND` |
-| BE1 | POST `/auth/logout` | 본문 없음, 토큰 필요 | 204. 서버는 기록만 남기고, 화면이 토큰을 지우면 로그아웃이 끝남 |
+| BE1 | POST `/auth/logout` | 본문 없음, 토큰 필요 | 204. 서버는 기록만 남기고, 화면이 토큰을 지우면 로그아웃이 끝남. 현재 화면은 호출하지 않고 Next.js가 쿠키만 지움 |
 | BE1 | GET `/members/me` | 토큰 필요 | id, username, email, nickname |
 | BE1 | PATCH `/members/me/nickname` | `{nickname}`, 토큰 필요. 가입과 같은 규칙(앞뒤 공백 빼고 2~20자) | 바뀐 내 정보 id, username, email, nickname. 다른 회원이 쓰는 닉네임은 409 `DUPLICATE_NICKNAME`(대소문자 무시, 내 지금 닉네임은 중복 아님) |
 | BE1 | GET `/chat/rooms?page=0&size=20` | 토큰 필요. size 1~100 | 내 채팅 목록(사이드). content는 `[{id, title, lastMessageAt}]`, 최근에 대화한 방부터. title은 첫 질문 앞 30자 |
