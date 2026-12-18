@@ -1,5 +1,6 @@
 package com.lgcns.miniproject1.til.service;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -42,24 +43,20 @@ public class TilService {
     private static final int PAGE_SIZE = 10;
     private static final Sort LATEST = Sort.by(Sort.Direction.DESC, "studyDate", "id");
 
-    // 페이징 처리된 내 TIL 목록 ( 과목 필터, 제목 검색은 값이 있을 때만 건다 )
+    // 페이징 처리된 내 TIL 목록 ( 과목 필터, 제목 검색, 학습 날짜 범위는 값이 있을 때만 건다 )
     // 요청의 sort·size 값은 쓰지 않고 페이지 번호만 쓴다
-    public Page<TilDTO.SimpleResponse> getMyTils(Long memberId, Long categoryId, String q, Pageable pageable) {
+    // from·to 는 학습 날짜 기준이며 그날도 포함한다. 둘 중 하나만 있어도 된다
+    public Page<TilDTO.SimpleResponse> getMyTils(Long memberId, Long categoryId, String q,
+                                                 LocalDate from, LocalDate to, Pageable pageable) {
+        //시작 날짜가 끝 날짜보다 늦으면 끝 날짜 칸의 입력 오류로 돌려준다
+        if (from != null && to != null && from.isAfter(to)) {
+            throw BusinessException.ofField(ErrorCode.INVALID_INPUT, "to");
+        }
         Pageable page = PageRequest.of(pageable.getPageNumber(), PAGE_SIZE, LATEST);
         String keyword = (q == null || q.isBlank()) ? null : escapeLike(q.strip());
 
-        Page<TilPost> posts;
-        if (categoryId == null && keyword == null) {
-            posts = tilPostRepository.findByMemberId(memberId, page);
-        } else if (keyword == null) {
-            posts = tilPostRepository.findByMemberIdAndCategoryId(memberId, categoryId, page);
-        } else if (categoryId == null) {
-            posts = tilPostRepository.findByMemberIdAndTitleContainingIgnoreCase(memberId, keyword, page);
-        } else {
-            posts = tilPostRepository.findByMemberIdAndCategoryIdAndTitleContainingIgnoreCase(
-                    memberId, categoryId, keyword, page);
-        }
-        return posts.map(TilDTO.SimpleResponse::fromEntity);
+        return tilPostRepository.findMyTils(memberId, categoryId, keyword, from, to, page)
+                .map(TilDTO.SimpleResponse::fromEntity);
     }
 
     public TilDTO.Response getTil(Long memberId, Long tilId) {
