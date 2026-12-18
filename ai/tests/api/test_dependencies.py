@@ -1,10 +1,12 @@
+import asyncio
 import re
+from datetime import timedelta
 
 import pytest
 from fastapi import APIRouter, Depends
 from fastapi.routing import APIRoute, iter_route_contexts
 
-from til_ai.api.dependencies import verify_internal_token
+from til_ai.api.dependencies import get_now, verify_internal_token
 from til_ai.config import Settings
 from til_ai.main import create_app
 
@@ -65,9 +67,13 @@ PROTECTED_ROUTES = [
 ]
 
 
-def test_protected_routes_include_chat():
+def test_protected_routes_include_internal_api():
     # PROTECTED_ROUTES가 비면 아래 parametrize 테스트는 실패하지 않고 건너뛴다.
-    assert ("POST", "/internal/chat") in PROTECTED_ROUTES
+    assert {
+        ("POST", "/internal/chat"),
+        ("POST", "/internal/index"),
+        ("DELETE", "/internal/index/{post_id}"),
+    } <= set(PROTECTED_ROUTES)
 
 
 @pytest.mark.parametrize(("method", "path"), PROTECTED_ROUTES)
@@ -76,3 +82,9 @@ def test_every_route_except_health_requires_token(client, method, path):
 
     assert res.status_code == 401
     assert res.json() == UNAUTHORIZED
+
+
+def test_now_is_utc_time_with_timezone():
+    now = asyncio.run(get_now())
+
+    assert now.utcoffset() == timedelta(0)

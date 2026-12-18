@@ -67,6 +67,10 @@ export async function forward(request: Request, path: string, authenticated: boo
   }
 
   if (existenceOnly) {
+    if (upstream.status === 404) {
+      const failure = await upstream.json().catch(() => undefined);
+      return new Response(null, { status: failure?.code === "TIL_NOT_FOUND" ? 404 : 502, headers: noStore });
+    }
     await upstream.body?.cancel();
     return new Response(null, { status: upstream.status, headers: noStore });
   }

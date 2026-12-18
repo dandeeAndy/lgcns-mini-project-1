@@ -1,11 +1,22 @@
 "use client";
 
+import Link from "next/link";
 import { Logo, NavItem } from "./Navigation";
 import styles from "./appHeader.module.css";
 
 export type AppHeaderProps = {
   nickname: string;
+<<<<<<< HEAD
   active: "tils" | "write" | "chat";
+=======
+  /** 'mypage'는 메뉴 탭이 없어서 아무 탭도 강조하지 않는다 */
+  active: "tils" | "write" | "chat" | "mypage";
+  /** @deprecated 로그아웃은 마이페이지로 옮겨서 헤더에서 쓰지 않는다. 부르는 쪽 정리 후 지운다 */
+  onLogout?: () => void;
+  /** @deprecated onLogout과 함께 지운다 */
+  loggingOut?: boolean;
+  error?: string;
+>>>>>>> 410cfd92e66cc3fa081f8fad034189a558c64538
   onNewChat?: () => void;
   newChatDisabled?: boolean;
 };
@@ -16,8 +27,15 @@ const navigation = [
   { key: "chat", href: "/chat", label: "학습 튜터" },
 ] as const;
 
+<<<<<<< HEAD
 export function AppHeader({ nickname, active, onNewChat, newChatDisabled }: AppHeaderProps) {
   return (
+=======
+export function AppHeader({ nickname, active, error, onNewChat, newChatDisabled }: AppHeaderProps) {
+  const label = nickname + " 님";
+  const mypage = active === "mypage";
+  return <>
+>>>>>>> 410cfd92e66cc3fa081f8fad034189a558c64538
     <header className={styles.header}>
       <Logo href="/tils" />
       <nav className={styles.nav} aria-label="주 메뉴">
@@ -40,14 +58,19 @@ export function AppHeader({ nickname, active, onNewChat, newChatDisabled }: AppH
           event.currentTarget.querySelector("summary")?.focus();
         }
       }}>
-        <summary aria-label={nickname + " 계정 메뉴"}>{nickname}</summary>
+        <summary aria-label={label + " 계정 메뉴"}>{label}</summary>
         <div className={styles.accountMenu}>
           <button type="button" disabled={newChatDisabled} onClick={event => {
             event.currentTarget.closest("details")?.removeAttribute("open");
             onNewChat();
           }}>새 대화</button>
+<<<<<<< HEAD
+=======
+          <Link href="/mypage">마이페이지</Link>
+>>>>>>> 410cfd92e66cc3fa081f8fad034189a558c64538
         </div>
-      </details> : <span className={styles.account}>{nickname}</span>}
+      </details> : <Link href="/mypage" className={styles.account} aria-current={mypage ? "page" : undefined}
+        title="마이페이지">{label}</Link>}
     </header>
   );
 }

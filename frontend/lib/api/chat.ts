@@ -73,7 +73,7 @@ export async function askQuestion(
     });
   } catch (error) {
     if (signal?.aborted) throw error;
-    throw new ApiError(0, "튜터에 연결하지 못했어요.");
+    throw new ApiError(0, "튜터에 연결하지 못했어요. 네트워크 연결을 확인한 뒤 다시 보내 주세요.");
   }
   if (!response.ok) {
     const body = await response.json().catch(() => undefined);
@@ -154,6 +154,9 @@ export async function askQuestion(
     }
     if (!done) throw new ApiError(503, "튜터 응답이 중간에 끊겼어요.");
     return done;
+  } catch (error) {
+    if (signal?.aborted || error instanceof ApiError) throw error;
+    throw new ApiError(0, "답변을 받는 중 연결이 끊겼어요. 네트워크 연결을 확인한 뒤 다시 보내 주세요.");
   } finally {
     await reader.cancel().catch(() => {});
   }

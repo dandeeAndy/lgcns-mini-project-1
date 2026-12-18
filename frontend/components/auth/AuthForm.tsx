@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AuthShell } from "./AuthShell";
 import { login, signup } from "@/lib/api/auth";
@@ -40,7 +39,6 @@ export function AuthForm({ mode, notice }: {
   mode: Mode;
   notice?: string;
 }) {
-  const router = useRouter();
   const joining = mode === "signup";
   const [values, setValues] = useState(blank);
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
@@ -83,7 +81,8 @@ export function AuthForm({ mode, notice }: {
         await login({ username, password });
         if (remember) localStorage.setItem("til.rememberedUsername", username);
         else localStorage.removeItem("til.rememberedUsername");
-        router.replace("/tils");
+        // 로그인 전에 미리 받은 보호 화면 대신 새 세션으로 페이지를 요청한다.
+        window.location.replace("/tils");
       }
     } catch (error) {
       if (!joining) {

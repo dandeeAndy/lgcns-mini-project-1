@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../common/Button';
-import { TilCard } from './TilCard';
+import { TilListItem } from './TilListItem';
 import { TilFilterBar } from './TilFilterBar';
 import { TilPagination } from './TilPagination';
 import basic from '../../common/styles/basic.module.css';
@@ -62,7 +62,7 @@ function TilListContent() {
       onCategoryChange={next => update({category:next,page:'1'})}
       onSearchChange={next => {searchEdited.current=true;setSearch(next);}} />
     {loading ? <div className={styles.cards} role="status" aria-label="TIL 불러오는 중">{[1,2,3,4].map(i => <div key={i} className={styles.skeleton} />)}</div> : error ? <div className={styles.state} role="alert"><p>{error}</p><Button onClick={() => {setLoading(true);setError('');setRetry(v=>v+1);}}>다시 시도</Button></div> : <>
-      {data?.content.length ? <div className={styles.cards}>{data.content.map(post => <TilCard key={post.id} post={post} />)}</div> : <div className={styles.empty} role="status">{query ? '검색 결과가 없습니다.' : '새 TIL을 작성해보세요'}</div>}
+      {data?.content.length ? <div className={styles.cards}>{data.content.map(post => <TilListItem key={post.id} post={post} />)}</div> : <div className={styles.empty} role="status">{query ? '검색 결과가 없습니다.' : '새 TIL을 작성해보세요'}</div>}
       <TilPagination page={page} totalPages={data?.totalPages ?? 1} onPageChange={next => update({page:String(next)})} />
     </>}
   </div>;

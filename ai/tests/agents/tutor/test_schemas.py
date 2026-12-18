@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 from pydantic import ValidationError
 
-from til_ai.agents.tutor.schemas import ChatRequest, Delta, Done, Progress, Source
+from til_ai.agents.tutor.schemas import ChatRequest, ChatTurn, Delta, Done, Progress, Source
 
 
 def test_chat_request_reads_camel_case_json_and_trims_question():
@@ -11,6 +11,20 @@ def test_chat_request_reads_camel_case_json_and_trims_question():
 
     assert request.member_id == 7
     assert request.question == "N+1이 뭐야?"
+    assert request.history == []
+
+
+def test_chat_request_reads_history_in_order():
+    request = ChatRequest.model_validate_json(
+        '{"memberId": 7, "question": "해결법은?", "history": ['
+        '{"role": "user", "content": "N+1이 뭐야?"},'
+        '{"role": "assistant", "content": "연관 조회가 반복되는 문제입니다."}]}'
+    )
+
+    assert request.history == [
+        ChatTurn(role="user", content="N+1이 뭐야?"),
+        ChatTurn(role="assistant", content="연관 조회가 반복되는 문제입니다."),
+    ]
 
 
 @pytest.mark.parametrize(
@@ -22,8 +36,23 @@ def test_chat_request_reads_camel_case_json_and_trims_question():
         '{"memberId": "7", "question": "N+1이 뭐야?"}',
         '{"memberId": true, "question": "N+1이 뭐야?"}',
         '{"memberId": 7.5, "question": "N+1이 뭐야?"}',
+        '{"memberId": 0, "question": "N+1이 뭐야?"}',
+        '{"memberId": 7, "question": "Q", "history": [{"role": "system", "content": "x"}]}',
+        '{"memberId": 7, "question": "Q", "history": [{"role": "user", "content": 1}]}',
+        '{"memberId": 7, "question": "Q", "history": [{"role": "user"}]}',
     ],
-    ids=["blank-question", "no-question", "no-member-id", "string-id", "bool-id", "float-id"],
+    ids=[
+        "blank-question",
+        "no-question",
+        "no-member-id",
+        "string-id",
+        "bool-id",
+        "float-id",
+        "zero-id",
+        "unknown-role",
+        "non-string-content",
+        "no-content",
+    ],
 )
 def test_chat_request_rejects_invalid_body(body):
     with pytest.raises(ValidationError):

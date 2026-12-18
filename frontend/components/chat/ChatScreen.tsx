@@ -158,19 +158,30 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
 
   async function older() {
     if (selectedRoomId === null || !hasOlder || loadingPage.current) return;
+    const oldest = messages[0];
+    const knownIds = new Set(messages.map(item => item.id));
     const generation = roomGeneration.current;
     loadingPage.current = true;
     setLoadingOlder(true);
     setHistoryError("");
     try {
-      const result = await getMessages(selectedRoomId, page + 1);
-      if (generation !== roomGeneration.current) return;
+      // 새 질문이 저장되면 서버의 페이지 경계가 밀린다. 이미 보이는 첫 메시지보다 오래된 줄만 붙인다.
+      let nextPage = page;
+      let result;
+      let earlier: Message[];
+      do {
+        result = await getMessages(selectedRoomId, ++nextPage);
+        if (generation !== roomGeneration.current) return;
+        earlier = result.messages.filter(item => {
+          if (knownIds.has(item.id)) return false;
+          if (!oldest?.createdAt || !item.createdAt) return true;
+          return item.createdAt < oldest.createdAt || (item.createdAt === oldest.createdAt &&
+            typeof item.id === "number" && typeof oldest.id === "number" && item.id < oldest.id);
+        });
+      } while (result.older && earlier.length === 0);
       if (viewport.current) keepScroll.current = { height: viewport.current.scrollHeight, top: viewport.current.scrollTop };
-      setMessages(current => {
-        const existing = new Set(current.map(item => item.id));
-        return [...result.messages.filter(item => !existing.has(item.id)), ...current];
-      });
-      setPage(current => current + 1);
+      setMessages(current => [...earlier, ...current]);
+      setPage(nextPage);
       setHasOlder(result.older);
     } catch (error) {
       if (generation !== roomGeneration.current) return;
@@ -227,6 +238,7 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
     const id = ++nextMessageId.current;
     const assistantId = "assistant-" + id;
     followLatest.current = true;
+    setDraft(current => current.trim() === question ? "" : current);
     setUnanswered({ id: assistantId, question, progress: [] });
     try {
       const response = await askQuestion(question, selectedRoomId, {
@@ -259,11 +271,12 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
         router.replace("/login?expired=1");
         return;
       }
+      setDraft(current => current || question);
       setUnanswered(current => current && {
         ...current,
         error: error instanceof ApiError && error.status === 429
           ? "질문이 몰려 잠시 후 다시 시도해 주세요."
-          : error instanceof ApiError && error.status === 503
+          : error instanceof ApiError && [0, 400, 403, 404, 503].includes(error.status)
             ? error.message
             : "튜터가 지금 답할 수 없어요. 잠시 후 다시 시도해 주세요.",
       });
@@ -277,7 +290,6 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
     event.preventDefault();
     const question = draft.trim();
     if (!question || draft.length > limit || composerDisabled) return;
-    setDraft("");
     void sendQuestion(question);
   }
 
@@ -359,7 +371,7 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
               </div>
             )}
             {empty && (
-              <div className={styles.welcome}><h2>무엇을 공부해 볼까요?</h2><p>내 TIL을 바탕으로 궁금한 내용을 물어보세요.</p></div>
+              <div className={styles.welcome}><h2>무엇을 공부해 볼까요?</h2><p>공부하다 궁금했던 개념을 질문해 보세요.</p></div>
             )}
             <div>
               {hasOlder && (
@@ -399,11 +411,11 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
           <form className={styles.composer} onSubmit={send}>
             <div className={styles.composeRow}>
               <label className={styles.srOnly} htmlFor="question">질문</label>
-              <textarea id="question" rows={1} placeholder="내 TIL에 대해 물어보세요"
+              <textarea id="question" rows={1} placeholder="학습 질문을 입력하세요"
                 maxLength={limit} value={draft} disabled={composerDisabled} aria-describedby="question-length"
                 onChange={event => setDraft(event.target.value)}
                 onKeyDown={event => {
-                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
                     event.preventDefault();
                     event.currentTarget.form?.requestSubmit();
                   }
