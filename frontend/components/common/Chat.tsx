@@ -84,14 +84,16 @@ export function PromptComposer({ value, onChange, onSend, pending, maxLength = 5
       event.preventDefault();
       if (!disabled) onSend(value.trim());
     }}>
-      <textarea aria-label="질문" aria-describedby={lengthId} placeholder="학습 질문을 입력하세요" rows={1}
-        value={value} maxLength={maxLength} disabled={pending} onChange={event => onChange(event.target.value)}
-        onKeyDown={event => {
-          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
-            event.preventDefault();
-            event.currentTarget.form?.requestSubmit();
-          }
-        }} />
+      <div className={s.draft} data-draft={value + " "}>
+        <textarea aria-label="질문" aria-describedby={lengthId} placeholder="학습 질문을 입력하세요" rows={1}
+          value={value} maxLength={maxLength} disabled={pending} onChange={event => onChange(event.target.value)}
+          onKeyDown={event => {
+            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }
+          }} />
+      </div>
       <span id={lengthId}>{value.length} / {maxLength}</span>
       <Button type="submit" variant="primary" disabled={disabled}>보내기</Button>
     </form>

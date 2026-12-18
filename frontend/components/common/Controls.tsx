@@ -12,17 +12,15 @@ type FieldProps = {
   error?: string;
   errorId?: string;
   hint?: string;
-  labelNote?: ReactNode;
   compact?: boolean;
   className?: string;
   children: ReactNode;
 };
 
-export function FormField({ label, htmlFor, error, errorId, hint, labelNote, compact, className = '', children }: FieldProps) {
-  const fieldLabel = <label htmlFor={htmlFor}>{label}</label>;
+export function FormField({ label, htmlFor, error, errorId, hint, compact, className = '', children }: FieldProps) {
   return (
     <div className={`${styles.field} ${className}`} data-compact={compact || undefined}>
-      {labelNote ? <div className={styles.fieldLabel}>{fieldLabel}<small>{labelNote}</small></div> : fieldLabel}
+      <label htmlFor={htmlFor}>{label}</label>
       {children}
       {(!compact || error || hint) && <span id={errorId ?? htmlFor + '-error'} className={styles.fieldMessage}
         data-hint={!error && hint ? true : undefined} aria-live="polite">{error ?? hint}</span>}

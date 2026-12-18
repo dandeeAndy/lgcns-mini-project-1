@@ -6,3 +6,6 @@
 .signupForm .actions { width: min(360px, 100%); grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .links { display: flex; justify-content: center; gap: 14px; }
 @media (max-width: 560px) { .signupForm { grid-template-columns: 1fr; } }
+
+.signupForm .actions a { font-family: "Malgun Gothic", system-ui, sans-serif; white-space: nowrap; }
+.back { display: grid; place-items: center; width: 36px; height: 36px; border: 0; background: transparent; color: inherit; }

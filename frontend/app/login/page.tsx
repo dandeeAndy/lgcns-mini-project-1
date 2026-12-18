@@ -15,7 +15,7 @@ export default async function LoginPage({
   const { registered, expired } = await searchParams;
   const notice = expired === "1"
     ? "로그인이 끝났어요. 다시 로그인해 주세요."
-    : registered === "1" ? "가입했어요. 로그인해 주세요" : undefined;
+    : registered === "1" ? "가입이 완료되었어요." : undefined;
 
   return <AuthForm mode="login" notice={notice} />;
 }

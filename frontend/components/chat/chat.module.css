@@ -8,10 +8,11 @@
   flex-direction: column;
   background: var(--background);
 }
-.main, .mainCollapsed { flex: 1; min-height: 0; display: grid; grid-template-columns: 222px minmax(0, 1fr) 0px; }
+.main, .mainCollapsed { flex: 1; min-height: 0; display: grid; grid-template-columns: 222px minmax(0, 1fr); overflow-y: auto; container-type: size; }
 .mainCollapsed { grid-template-columns: 56px minmax(0, 1fr) 56px; }
-.historySidebar { min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 16px 12px 16px 14px; background: var(--surface); border: 1px solid var(--line); }
-.mainCollapsed .historySidebar { padding-inline: 5px; }
+.sidebarPanel { position: sticky; top: 0; height: 100cqh; padding: 16px 12px 16px 14px; display: flex; flex-direction: column; gap: 10px; }
+.historySidebar { min-height: 0; min-width: 0; background: var(--surface); border: 1px solid var(--line); }
+.mainCollapsed .sidebarPanel { padding-inline: 5px; }
 .historyHeading { display: flex; align-items: center; gap: 4px; min-height: 32px; }
 .historyHeading h2 { margin-inline-end: auto; font-size: 14px; }
 .mainCollapsed .historyHeading { flex-direction: column; align-items: flex-start; }
@@ -23,7 +24,7 @@
   justify-self: center; display: grid; grid-template-rows: minmax(0, 1fr) auto;
 }
 .emptyConversation { align-content: center; grid-template-rows: auto auto; padding-bottom: 4px; }
-.transcript { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 32px 0 20px; }
+.transcript { min-width: 0; min-height: 0; padding: 32px 0 20px; }
 .emptyConversation .transcript { padding: 0; }
 .welcome { display: grid; gap: 10px; text-align: center; padding-bottom: 12px; }
 .welcome h2 { font-size: 25px; line-height: 36px; }
@@ -51,11 +52,12 @@
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (max-width: 700px) {
-  .main, .mainCollapsed { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .historySidebar, .mainCollapsed .historySidebar { padding: 6px 14px; }
-  .historyList { max-height: min(18dvh, 150px); }
-  .historyList:empty { display: none; }
-  .conversation, .emptyConversation { width: calc(100% - 28px); }
+  .main, .mainCollapsed { grid-template-columns: 54px minmax(0, 1fr); }
+  .historySidebar { grid-area: 1 / 1; position: relative; z-index: 1; }
+  .main .historySidebar { width: 90cqw; }
+  .sidebarPanel, .mainCollapsed .sidebarPanel { padding: 8px 4px; }
+  .main .sidebarPanel { padding-inline: 10px; }
+  .conversation, .emptyConversation { grid-area: 1 / 2; width: calc(100% - 16px); }
   .transcript { padding-top: 16px; }
   .composer { padding-bottom: 12px; }
   .assistantTurn, .liveTurn { width: min(94%, 518px); }

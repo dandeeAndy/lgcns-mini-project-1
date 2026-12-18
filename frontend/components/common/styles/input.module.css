@@ -262,8 +262,6 @@
 
 .field[data-compact] { display: grid; gap: 3px; min-width: 0; align-content: start; }
 .field[data-compact] label, .field[data-compact] .fieldMessage { margin: 0; }
-.fieldLabel { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
-.fieldLabel small { color: var(--muted); font-size: 12px; }
 .fieldMessage[data-hint] { color: var(--muted); }
 .passwordRow { position: relative; }
 .input.passwordInput { padding-inline-end: 64px; }
