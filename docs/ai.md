@@ -4,12 +4,12 @@
 
 AI 기능은 Spring 안의 Spring AI가 아니라 **Python 3.12 + FastAPI 서비스 `ai/`**(포트 8000)가 맡습니다. Spring은 [내부 API](api.md#내부-api-spring--ai-서비스)로만 AI 서비스를 부르고, 화면은 AI 서비스를 직접 부르지 않습니다. [구성도](design.md)
 
-| 단계 | 내용 | 상태 (12/17) |
+| 단계 | 내용 | 상태 (12/18) |
 | --- | --- | --- |
 | Chat | 학습 튜터 역할, SSE로 답 나눠 보내기, 앞 대화(`history`) | `develop`에 있음 |
 | RAG | 색인 API, 조각 나누기·임베딩·PGvector, 검색 Tool `search_my_tils`, 출처 | `develop`에 있음 (#20) |
-| Tool | `my_recent_tils(days)`, `my_til_count_by_category()` | AI 4단계 예정 |
-| 평가 | 평가 질문 13개, 점수 기준 튜닝 Before/After | RAG·범위 밖 일부 측정 (#20), 나머지 6단계 |
+| Tool | `my_recent_tils(days)`, `my_til_count_by_category()` | `develop`에 있음 (#28) |
+| 평가 | 평가 질문 13개, 점수 기준 튜닝 Before/After | 범위 안 10개 중 9개 맞음 (#20·#28), 점수 기준 튜닝은 6단계 |
 
 ## 패키지 구조
 
