@@ -1,8 +1,15 @@
 from datetime import date
 
+import pytest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
-from til_ai.agents.tutor.agent import PROMPT_PATH, TUTOR_PROMPT, build_messages, system_prompt
+from til_ai.agents.tutor.prompt import (
+    PROMPT_PATH,
+    TUTOR_PROMPT,
+    build_messages,
+    day_text,
+    system_prompt,
+)
 from til_ai.agents.tutor.schemas import ChatTurn
 from til_ai.agents.tutor.tools.category_count import CATEGORY_COUNT_TOOL, NO_TILS_YET
 from til_ai.agents.tutor.tools.recent_tils import CATEGORY_LINE, NO_TILS, RECENT_TILS_TOOL
@@ -23,6 +30,28 @@ def test_system_prompt_fills_today_and_monday_into_prompt():
     assert message.content == prompt.replace("{today}", "2026-12-17(목요일)").replace(
         "{week_start}", "2026-12-14(월요일)"
     )
+
+
+@pytest.mark.parametrize(
+    ("day", "text"),
+    [(date(2026, 12, 21), "2026-12-21(월요일)"), (date(2026, 12, 27), "2026-12-27(일요일)")],
+)
+def test_day_text_adds_korean_weekday(day, text):
+    assert day_text(day) == text
+
+
+@pytest.mark.parametrize(
+    ("today", "monday"),
+    [
+        (date(2026, 12, 14), "2026-12-14(월요일)"),
+        (date(2026, 12, 17), "2026-12-14(월요일)"),
+        (date(2026, 12, 20), "2026-12-14(월요일)"),
+        (date(2027, 1, 1), "2026-12-28(월요일)"),
+    ],
+    ids=["monday", "thursday", "sunday", "new-year"],
+)
+def test_system_prompt_tells_monday_of_this_week(today, monday):
+    assert f"이번 주 월요일은 {monday}이다." in system_prompt(today).content
 
 
 def test_build_messages_without_history_has_only_question():

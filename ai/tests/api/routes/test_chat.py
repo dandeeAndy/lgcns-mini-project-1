@@ -7,7 +7,7 @@ import pytest
 from langchain_core.exceptions import ModelRateLimitError
 from sqlalchemy.exc import OperationalError
 
-from til_ai.agents.tutor import agent
+from til_ai.agents.tutor.prompt import build_messages, system_prompt
 from til_ai.api.dependencies import get_now
 from til_ai.retrieval.chunking import TilPost
 
@@ -54,7 +54,7 @@ def test_streams_progress_then_deltas_then_done(post_chat, spy_model):
         ("done", {"answer": "N+1은 문제입니다.", "sources": []}),
     ]
     today = date(2026, 12, 17)
-    assert spy_model.received == [[agent.system_prompt(today), *agent.build_messages(QUESTION, [])]]
+    assert spy_model.received == [[system_prompt(today), *build_messages(QUESTION, [])]]
 
 
 def test_streams_search_progress_and_camel_case_sources_once(post_chat, spy_model, fake_store):

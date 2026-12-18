@@ -1,16 +1,13 @@
 import logging
-from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping, Sequence
+from collections.abc import AsyncGenerator, Mapping, Sequence
 from contextlib import aclosing
-from datetime import date, datetime, timedelta
-from pathlib import Path
+from datetime import date, datetime
 from typing import Any, cast
 from zoneinfo import ZoneInfo
 
-from langchain.agents import AgentState, create_agent
-from langchain.agents.middleware import AgentMiddleware, ModelRequest, ModelResponse
+from langchain.agents import create_agent
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
-from langchain_core.prompts import PromptTemplate
+from langchain_core.messages import BaseMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 
@@ -19,6 +16,8 @@ from til_ai.agentkit.middleware.model_errors import ModelErrorMiddleware
 from til_ai.agentkit.middleware.progress import ProgressMiddleware
 from til_ai.agentkit.middleware.tool_call_check import ToolCallCheckMiddleware
 from til_ai.agents.tutor.context import TutorContext
+from til_ai.agents.tutor.middleware.system_prompt import TutorPromptMiddleware
+from til_ai.agents.tutor.prompt import build_messages
 from til_ai.agents.tutor.resources import TutorResources
 from til_ai.agents.tutor.schemas import (
     GENERATING,
@@ -35,12 +34,6 @@ from til_ai.config import Settings, TutorSettings
 from til_ai.errors import UNAVAILABLE_MESSAGE, ErrorCode, ServiceError
 
 logger = logging.getLogger(__name__)
-
-PROMPT_PATH = Path(__file__).with_name("prompt.md")
-
-TUTOR_PROMPT = PromptTemplate.from_template(PROMPT_PATH.read_text(encoding="utf-8"))
-
-WEEKDAYS = "월화수목금토일"
 
 RUN_NAME = "tutor"
 """질문 하나를 처리한 실행 기록의 이름."""
@@ -73,52 +66,11 @@ def build_graph(model: BaseChatModel, resources: TutorResources, settings: Setti
     )
 
 
-def system_prompt(today: date) -> SystemMessage:
-    """오늘을 적은 시스템 프롬프트.
-
-    모델이 "이번 주" 같은 기간을 날 수로 바꿀 수 있게 오늘의 요일과 이번 주 월요일을 코드가
-    계산해 프롬프트에 적는다.
-    """
-    return SystemMessage(
-        TUTOR_PROMPT.format(
-            today=day_text(today),
-            week_start=day_text(today - timedelta(days=today.weekday())),
-        )
-    )
-
-
-class TutorPromptMiddleware(AgentMiddleware[AgentState[Any], TutorContext, Any]):
-    """모델을 부를 때마다 실행 문맥의 오늘로 시스템 프롬프트를 만들어 요청 맨 앞에 둔다."""
-
-    async def awrap_model_call(
-        self,
-        request: ModelRequest[TutorContext],
-        handler: Callable[[ModelRequest[TutorContext]], Awaitable[ModelResponse[Any]]],
-    ) -> ModelResponse[Any]:
-        prompt = system_prompt(request.runtime.context.today)
-        return await handler(request.override(system_message=prompt))
-
-
-def build_messages(question: str, history: Sequence[ChatTurn]) -> list[BaseMessage]:
-    """앞 대화, 질문 순서로 메시지를 만든다. 시스템 프롬프트는 그래프가 앞에 붙인다."""
-    return [*(_history_message(turn) for turn in history), HumanMessage(question)]
-
-
-def day_text(day: date) -> str:
-    return f"{day.isoformat()}({WEEKDAYS[day.weekday()]}요일)"
-
-
 def tutor_today(now: datetime, timezone: str) -> date:
     """`now`를 튜터 시간대의 날짜로 바꾼다. 시간대 없는 시각은 어느 날인지 알 수 없어 거절한다."""
     if now.tzinfo is None:
         raise ValueError("now는 시간대가 있는 시각이어야 합니다.")
     return now.astimezone(ZoneInfo(timezone)).date()
-
-
-def _history_message(turn: ChatTurn) -> BaseMessage:
-    if turn.role == "user":
-        return HumanMessage(turn.content)
-    return AIMessage(turn.content)
 
 
 def recent_history(history: Sequence[ChatTurn], limits: TutorSettings) -> list[ChatTurn]:

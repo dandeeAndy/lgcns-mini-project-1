@@ -16,6 +16,7 @@ from langchain_core.tracers.schemas import Run
 from sqlalchemy.exc import OperationalError
 
 from til_ai.agents.tutor import agent
+from til_ai.agents.tutor.prompt import build_messages, system_prompt
 from til_ai.agents.tutor.resources import TutorResources
 from til_ai.agents.tutor.schemas import (
     ChatRequest,
@@ -90,7 +91,7 @@ def start(
 
 def sent_messages(question: str, history: list[ChatTurn]) -> list[BaseMessage]:
     """`TODAY`에 받은 질문으로 모델이 받는 메시지: 시스템 프롬프트, 앞 대화, 질문."""
-    return [agent.system_prompt(TODAY), *agent.build_messages(question, history)]
+    return [system_prompt(TODAY), *build_messages(question, history)]
 
 
 def ask(
@@ -651,28 +652,6 @@ def test_run_rejects_time_without_timezone_before_returning_stream(
 )
 def test_tutor_today_turns_time_into_seoul_date(now, expected):
     assert agent.tutor_today(now, "Asia/Seoul") == expected
-
-
-@pytest.mark.parametrize(
-    ("day", "text"),
-    [(date(2026, 12, 21), "2026-12-21(월요일)"), (date(2026, 12, 27), "2026-12-27(일요일)")],
-)
-def test_day_text_adds_korean_weekday(day, text):
-    assert agent.day_text(day) == text
-
-
-@pytest.mark.parametrize(
-    ("today", "monday"),
-    [
-        (date(2026, 12, 14), "2026-12-14(월요일)"),
-        (date(2026, 12, 17), "2026-12-14(월요일)"),
-        (date(2026, 12, 20), "2026-12-14(월요일)"),
-        (date(2027, 1, 1), "2026-12-28(월요일)"),
-    ],
-    ids=["monday", "thursday", "sunday", "new-year"],
-)
-def test_system_prompt_tells_monday_of_this_week(today, monday):
-    assert f"이번 주 월요일은 {monday}이다." in agent.system_prompt(today).content
 
 
 def test_run_lists_only_posts_studied_in_period_as_sources(
