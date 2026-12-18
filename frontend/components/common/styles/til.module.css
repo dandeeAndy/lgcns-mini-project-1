@@ -397,3 +397,7 @@
     flex-basis: 100%;
   }
 }
+.filters { flex-wrap: wrap; }
+.dateFilters { display: flex; flex-basis: 100%; align-items: center; flex-wrap: wrap; gap: 12px; }
+.dateFilters label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.dateFilters input { width: auto; }

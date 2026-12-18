@@ -1,5 +1,7 @@
 # FE1 인증과 학습 튜터
 
+FE1·FE2 전체 화면의 API 연결 현황, 실제 서버 검증 결과와 한계는 [API 연결 검증 기록](../docs/fe1-api-verification.md)을 참고합니다. 재실행은 Spring JAR를 빌드한 뒤 `npm run test:api`로 할 수 있습니다.
+
 `npm ci` 후 `npm run dev`를 실행하고 `http://localhost:3000/login`에 접속합니다. Spring Boot 서버의 기본 주소는 `http://localhost:8080`입니다. 다른 주소를 사용한다면 `.env.example`을 참고해 `.env.local`의 `BACKEND_API_URL`을 설정합니다.
 
 Docker DB를 아직 실행하지 않았다면 Windows PowerShell에서 `frontend/scripts/start-local-test-backend.ps1`로 H2 파일 DB를 사용하는 임시 Spring 서버를 실행할 수 있습니다. 계정은 이 로컬 DB에 저장되며 프런트엔드 코드에 고정되지 않습니다. 서버를 재시작해도 같은 로컬 DB를 사용합니다. AI 서비스가 없으면 로그인과 `/chat` 진입은 가능하지만 챗봇 답변은 받을 수 없습니다.
@@ -9,7 +11,7 @@ Docker DB를 아직 실행하지 않았다면 Windows PowerShell에서 `frontend
 | 로그인 | POST `/api/auth/login` | 아이디와 비밀번호를 `{username, password}`로 전달합니다. 성공 시 `accessToken`을 Next.js의 HttpOnly 세션 쿠키에 넣고 `/tils`로 이동합니다. |
 | 회원가입 | POST `/api/auth/signup` | `{username, email, nickname, password}`를 전달합니다. 중복 응답은 해당 칸에 표시하고 가입 성공 시 로그인 화면으로 이동합니다. 비밀번호 확인은 화면에서 검사합니다. |
 | 로그인 상태·닉네임 | GET `/api/members/me` | 이미 로그인한 사용자가 로그인 화면을 열면 `/tils`로 이동합니다. 학습 튜터 헤더에는 현재 회원의 닉네임을 표시합니다. |
-| 대화방 목록 | GET `/api/chat/rooms?page=0&size=20` | 최근 대화방부터 사이드 목록에 표시합니다. /chat은 새 대화로 시작하고, 방을 선택하면 URL에 room 번호가 반영되어 새로고침해도 선택한 방이 열립니다. 학습 튜터 메뉴를 누르면 다시 새 대화를 시작합니다. |
+| 대화방 목록 | GET `/api/chat/rooms?page=0&size=20` | 최근 대화방부터 사이드 목록에 표시합니다. /chat은 새 대화로 시작하고, 방을 선택하면 URL에 room 번호가 반영되어 새로고침해도 선택한 방이 열립니다. 새 대화 버튼으로 새 질문을 시작합니다. |
 | 대화 읽기 | GET `/api/chat/messages?roomId=1&page=0&size=50` | 선택한 대화방의 최근 기록을 불러옵니다. 이전 페이지도 이어서 불러올 수 있습니다. |
 | 질문하기 | POST `/api/chat` | 새 대화는 `{question}`, 이어 쓰기는 `{question, roomId}`를 보냅니다. `done`의 `roomId`를 다음 질문에 사용하고, `answer`와 `sources`를 표시합니다. |
 | 출처 확인 | GET `/api/tils/{id}` | 서버에서 출처 글의 유무를 확인합니다. 출처 링크는 FE2 상세 화면으로 이어집니다. |

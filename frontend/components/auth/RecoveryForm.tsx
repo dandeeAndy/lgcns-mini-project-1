@@ -9,6 +9,7 @@ import { findUsername, requestReset, confirmReset } from "@/lib/api/auth";
 import { errorText } from "@/lib/api/client";
 import { AuthShell } from "@/components/common/AuthShell";
 import styles from "./auth.module.css";
+import { passwordError } from "./validation";
 
 export function RecoveryForm({ password = false }: { password?: boolean }) {
   const [step, setStep] = useState<"email" | "reset" | "found" | "done">("email");
@@ -26,6 +27,8 @@ export function RecoveryForm({ password = false }: { password?: boolean }) {
       if (step === "reset") {
         const key = String(data.get("key")).trim();
         const value = String(data.get("password"));
+        const invalidPassword = passwordError(value);
+        if (invalidPassword) { setError(invalidPassword); return; }
         if (data.get("confirmation") !== value) {
           setError("비밀번호를 동일하게 입력하세요.");
           return;
@@ -57,7 +60,7 @@ export function RecoveryForm({ password = false }: { password?: boolean }) {
     </> : <>
       <form key={step} className={styles.form} onSubmit={submit}>
         {step === "reset" ? <>
-          <p className={styles.help}>보안키는 발급 후 30분 동안 유효해요.</p>
+          <p className={styles.help}>보안키는 발급 후 30분 동안 유효해요. 비밀번호는 영문과 숫자 또는 특수문자를 포함한 8~20자로 입력하세요.</p>
           <FormField compact htmlFor="key" label="보안키">
             <Input id="key" name="key" required autoComplete="one-time-code" placeholder="이메일로 받은 보안키" />
           </FormField>

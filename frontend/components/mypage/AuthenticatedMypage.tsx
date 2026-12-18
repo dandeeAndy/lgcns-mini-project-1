@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { getMember, logout, updateNickname } from "@/lib/api/auth";
-import { errorText, request } from "@/lib/api/client";
+import { getMember, logout, updateNickname, withdraw } from "@/lib/api/auth";
+import { errorText } from "@/lib/api/client";
 import { MypageProvider } from "./MypageProvider";
 import { MypageShell } from "./MypageShell";
 import type { MypageGateway } from "./types";
@@ -11,7 +11,7 @@ import type { MypageGateway } from "./types";
 const mypageGateway: MypageGateway = {
   me: () => getMember(),
   changeNickname: nickname => updateNickname(nickname),
-  withdraw: password => request<void>("members/me/withdraw", { method: "POST", body: { password } }),
+  withdraw,
 };
 
 // 탈퇴가 끝나면 서버에는 회원이 없으므로, 프록시의 로그아웃으로 로그인 쿠키만 지우고 로그인 화면으로 보낸다

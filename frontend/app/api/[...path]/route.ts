@@ -12,7 +12,7 @@ export async function GET(request: Request, context: Context) {
 
 export async function POST(request: Request, context: Context) {
   const path = (await context.params).path.join("/");
-  if (["auth/login", "auth/signup", "auth/find-id", "auth/password-reset/request", "auth/password-reset/confirm"].includes(path)) {
+  if (["auth/login", "auth/signup", "auth/check-username", "auth/check-email", "auth/check-nickname", "auth/find-id", "auth/password-reset/request", "auth/password-reset/confirm"].includes(path)) {
     return forward(request, "/api/" + path, false);
   }
   if (path === "auth/logout") return endSession(request);

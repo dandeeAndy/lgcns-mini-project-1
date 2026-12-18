@@ -25,11 +25,12 @@ function toListItem(post: TilPost): TilListItem {
 
 export const previewGateway: TilGateway = {
   async categories() { return structuredClone(categories); },
-  async list({ categoryId, q, page }) {
+  async list({ categoryId, q, page, from, to }) {
     const size = 10;
     const filtered = posts.filter(post =>
       (categoryId === undefined || post.categoryId === categoryId) &&
-      post.title.toLowerCase().includes(q.toLowerCase())
+      post.title.toLowerCase().includes(q.toLowerCase()) &&
+      (!from || post.studyDate >= from) && (!to || post.studyDate <= to)
     ).sort((a, b) => b.studyDate.localeCompare(a.studyDate) || b.id - a.id);
     const totalPages = Math.ceil(filtered.length / size);
     return {

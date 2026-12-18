@@ -9,6 +9,8 @@ import { AuthShell } from "@/components/common/AuthShell";
 import { login, signup } from "@/lib/api/auth";
 import { ApiError, errorText } from "@/lib/api/client";
 import styles from "./auth.module.css";
+import { passwordError } from "./validation";
+import { useAvailability } from "./useAvailability";
 
 type Mode = "login" | "signup";
 type Field = "username" | "email" | "nickname" | "password" | "confirmation";
@@ -28,10 +30,9 @@ function validateSignup(values: Values): Errors {
     errors.email = "이메일 형식으로 100자 이하로 입력하세요.";
   }
   if (nickname.length < 2 || nickname.length > 20) errors.nickname = "닉네임은 2~20자로 입력하세요.";
-  if (!values.password.trim()) errors.password = "비밀번호를 입력하세요.";
-  else if (values.password.length < 8 || values.password.length > 20) {
-    errors.password = "비밀번호는 8자 이상 20자 이하로 입력하세요.";
-  }
+  if (/[\u0000-\u001f\u007f]/.test(nickname)) errors.nickname = "닉네임에 줄바꿈이나 제어 문자는 쓸 수 없어요.";
+  const invalidPassword = passwordError(values.password);
+  if (invalidPassword) errors.password = invalidPassword;
   if (!values.confirmation || values.confirmation !== values.password) {
     errors.confirmation = "비밀번호를 동일하게 입력하세요.";
   }
@@ -60,9 +61,13 @@ export function AuthForm({ mode, notice }: {
     }
   }, [joining]);
   const errors = joining ? validateSignup(values) : {};
+  const usernameCheck = useAvailability("username", values.username.trim().toLowerCase(), joining && !errors.username);
+  const emailCheck = useAvailability("email", values.email.trim(), joining && !errors.email);
+  const nicknameCheck = useAvailability("nickname", values.nickname.trim(), joining && !errors.nickname);
+  const availability = { username: usernameCheck, email: emailCheck, nickname: nicknameCheck };
   const fields: Field[] = joining ? ["username", "email", "password", "confirmation", "nickname"] : ["username", "password"];
   const canSubmit = !pending && (joining
-    ? !Object.keys(errors).length && !Object.values(serverErrors).some(Boolean)
+    ? !Object.keys(errors).length && !Object.values(serverErrors).some(Boolean) && Object.values(availability).every(check => check.available)
     : Boolean(values.username.trim() && values.password.trim()));
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -118,7 +123,7 @@ export function AuthForm({ mode, notice }: {
     confirmation: "비밀번호 확인",
   };
   const hints: Partial<Record<Field, string>> = joining
-    ? { username: "영문 소문자·숫자·밑줄(_) 1~20자", nickname: "앞뒤 공백 제외 2~20자", password: "8~20자" } : {};
+    ? { username: "영문 소문자·숫자·밑줄(_) 1~20자", nickname: "앞뒤 공백 제외 2~20자", password: "영문과 숫자 또는 특수문자를 포함한 8~20자" } : {};
   const placeholders: Record<Field, string> = {
     username: "아이디를 입력하세요",
     email: "example@email.com",
@@ -147,8 +152,9 @@ export function AuthForm({ mode, notice }: {
       <form className={joining ? styles.signupForm : styles.form} onSubmit={submit} noValidate>
         {fields.map(field => {
           const secret = field === "password" || field === "confirmation";
-          const error = serverErrors[field] ?? (touched[field] ? errors[field] : undefined);
-          const hint = hints[field];
+          const check = joining && (field === "username" || field === "email" || field === "nickname") ? availability[field] : undefined;
+          const error = serverErrors[field] ?? (touched[field] ? errors[field] : undefined) ?? check?.error;
+          const hint = check?.hint ?? hints[field];
           const descriptionId = field + "-description";
           const inputProps = {
             id: field,
@@ -172,6 +178,7 @@ export function AuthForm({ mode, notice }: {
             labelNote={joining && field === "username" && `<${values.username.trim().toLowerCase() || "username"}>으로 사용될 예정입니다`}>
             {secret ? <PasswordInput {...inputProps} label={labels[field]} /> :
               <Input {...inputProps} type={field === "email" ? "email" : "text"} />}
+            {check?.failed && <Button variant="text" disabled={pending} onClick={check.retry}>중복 확인 다시 시도</Button>}
           </FormField>;
         })}
         {joining ? <FormField compact className={styles.fullField} htmlFor="interests" label="관심사 (선택)">
