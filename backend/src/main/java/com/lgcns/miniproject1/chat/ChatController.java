@@ -32,7 +32,7 @@ public class ChatController {
 
     /**
      * 질문 → 200 text/event-stream (progress·delta… → done 또는 error).
-     * done에는 대화방 번호(roomId)·답·출처·Tool 이름이 담긴다. roomId 를 비우면 새 채팅.
+     * done에는 대화방 번호(roomId)·답·출처가 담긴다(toolName은 지금 쓰지 않아 늘 null). roomId 를 비우면 새 채팅.
      * 스트림을 열기 전의 오류(입력 400, 남의 방 404, AI 연결 실패 503·한도 429)는 공통 오류 JSON으로 돌려준다.
      */
     @PostMapping

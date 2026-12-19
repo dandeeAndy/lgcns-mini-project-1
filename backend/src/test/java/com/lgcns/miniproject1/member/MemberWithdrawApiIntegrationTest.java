@@ -23,12 +23,14 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.web.client.ResourceAccessException;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -183,5 +185,36 @@ class MemberWithdrawApiIntegrationTest {
                         .content("{\"password\":\"mypass123\"}"))
                 .andExpect(status().isUnauthorized());
         assertThat(memberRepository.findById(me.getId())).isPresent();
+    }
+
+    @Test
+    @DisplayName("AI 서비스가 꺼져 색인 삭제가 실패해도 탈퇴는 그대로 끝난다(204, 데이터 삭제 유지)")
+    void withdrawEvenIfAiIsDown() throws Exception {
+        willThrow(new ResourceAccessException("AI 서비스 연결 실패")).given(aiClient).deleteIndex(anyLong());
+
+        withdraw(me, "{\"password\":\"mypass123\"}").andExpect(status().isNoContent());
+
+        assertThat(memberRepository.findById(me.getId())).isEmpty();
+        assertThat(tilPostRepository.findAll()).extracting(TilPost::getId).containsExactly(otherTil);
+        verify(aiClient).deleteIndex(myTil1);
+        verify(aiClient).deleteIndex(myTil2);
+    }
+
+    @Test
+    @DisplayName("탈퇴한 아이디·이메일·닉네임으로 다시 가입할 수 있고, 새 계정에는 예전 데이터가 없다")
+    void signupAgainAfterWithdraw() throws Exception {
+        withdraw(me, "{\"password\":\"mypass123\"}").andExpect(status().isNoContent());
+
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"leaver01\",\"email\":\"leaver@test.com\","
+                                + "\"nickname\":\"떠나는사람\",\"password\":\"newpass123\"}"))
+                .andExpect(status().isCreated());
+
+        Member again = memberRepository.findAll().stream()
+                .filter(member -> member.getUsername().equals("leaver01")).findFirst().orElseThrow();
+        assertThat(again.getId()).isNotEqualTo(me.getId());
+        assertThat(tilPostRepository.findAll()).extracting(TilPost::getId).containsExactly(otherTil);
+        assertThat(chatRoomRepository.findAll()).extracting(room -> room.getMember().getId())
+                .containsOnly(other.getId());
     }
 }

@@ -2,7 +2,7 @@
 
 import styles from './styles/til.module.css';
 
-// Keep route and data loaders on the same rotation timeline.
+// 화면 이동 로딩과 데이터 로딩이 번갈아 나와도 원이 같은 박자로 돌도록 애니메이션 시작 시각을 맞춘다
 function syncRotation(spinner: HTMLSpanElement | null) {
   if (!spinner) return;
   for (const animation of spinner.getAnimations()) {
