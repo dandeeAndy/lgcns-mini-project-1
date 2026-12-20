@@ -1,16 +1,22 @@
 import asyncio
 import logging
+from collections.abc import AsyncGenerator, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import UTC, date, datetime, timedelta, timezone
 from typing import Any
 
 import pytest
 from fakes import NOW
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, ToolMessage
-from langchain_core.tracers.context import collect_runs
+from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
+from langchain_core.tracers.context import register_configure_hook
+from langchain_core.tracers.run_collector import RunCollectorCallbackHandler
+from langchain_core.tracers.schemas import Run
 from sqlalchemy.exc import OperationalError
 
 from til_ai.agents.tutor import agent
+from til_ai.agents.tutor.prompt import build_messages, system_prompt
 from til_ai.agents.tutor.resources import TutorResources
 from til_ai.agents.tutor.schemas import (
     ChatRequest,
@@ -23,7 +29,6 @@ from til_ai.agents.tutor.schemas import (
 )
 from til_ai.agents.tutor.tools.category_count import CATEGORY_COUNT_TOOL
 from til_ai.agents.tutor.tools.recent_tils import RECENT_TILS_TOOL, studied_tils_for_model
-from til_ai.agents.tutor.tools.registry import TOOL_SPECS
 from til_ai.agents.tutor.tools.search import SEARCH_TOOL
 from til_ai.config import Settings, TutorSettings
 from til_ai.db.til_posts import CategoryCount, StudiedTils, TilSummary
@@ -71,6 +76,24 @@ def source(post_id: int, title: str) -> Source:
     return Source(post_id=post_id, title=title, study_date=date(2026, 12, 3))
 
 
+def start(
+    request: ChatRequest,
+    model: BaseChatModel,
+    settings: Settings,
+    tutor_resources: TutorResources,
+    *,
+    now: datetime = NOW,
+) -> AsyncGenerator[TutorEvent, None]:
+    """서버가 기동할 때처럼 그래프를 만들고, 그 그래프로 질문 하나의 이벤트 스트림을 연다."""
+    graph = agent.build_graph(model, tutor_resources, settings)
+    return agent.run(request, graph=graph, settings=settings, now=now)
+
+
+def sent_messages(question: str, history: list[ChatTurn]) -> list[BaseMessage]:
+    """`TODAY`에 받은 질문으로 모델이 받는 메시지: 시스템 프롬프트, 앞 대화, 질문."""
+    return [system_prompt(TODAY), *build_messages(question, history)]
+
+
 def ask(
     question: str,
     model: BaseChatModel,
@@ -82,7 +105,7 @@ def ask(
     now: datetime = NOW,
 ) -> list[TutorEvent]:
     request = ChatRequest(member_id=member_id, question=question, history=history or [])
-    events = agent.run(request, model=model, resources=tutor_resources, settings=settings, now=now)
+    events = start(request, model, settings, tutor_resources, now=now)
 
     async def collect() -> list[TutorEvent]:
         return [event async for event in events]
@@ -111,7 +134,11 @@ def test_run_offers_three_tools_to_model(spy_model, tutor_settings, tutor_resour
     ask("N+1이 뭐야?", spy_model, tutor_settings, tutor_resources=tutor_resources)
 
     [offered] = spy_model.tools
-    assert [tool["function"]["name"] for tool in offered] == [spec.name for spec in TOOL_SPECS]
+    assert [tool["function"]["name"] for tool in offered] == [
+        SEARCH_TOOL,
+        RECENT_TILS_TOOL,
+        CATEGORY_COUNT_TOOL,
+    ]
 
 
 def test_run_searches_then_answers_with_sources(
@@ -161,6 +188,39 @@ def test_run_searches_only_posts_of_member_who_asked(
     ]
 
 
+def test_one_graph_answers_each_member_from_own_posts(
+    spy_model, tutor_settings, tutor_resources, fake_store
+):
+    graph = agent.build_graph(spy_model, tutor_resources, tutor_settings)
+    spy_model.replies = [[search("N+1")], ["답"], [search("N+1", "call_2")], ["답"]]
+
+    async def answer(member_id: int) -> Done:
+        request = ChatRequest(member_id=member_id, question="N+1?")
+        events = agent.run(request, graph=graph, settings=tutor_settings, now=NOW)
+        return [event async for event in events][-1]
+
+    first, second = asyncio.run(answer(7)), asyncio.run(answer(8))
+
+    assert {found.post_id for found in first.sources} <= {42, 43}
+    assert second.sources == [source(99, "남의 N+1")]
+    assert [member for member, _ in fake_store.searches] == [
+        {"member_id": {"$eq": 7}},
+        {"member_id": {"$eq": 8}},
+    ]
+
+
+def test_run_ignores_member_the_model_puts_in_tool_arguments(
+    spy_model, tutor_settings, tutor_resources, fake_store
+):
+    forged = {"query": "N+1", "runtime": {"context": {"member_id": 8}}, "member_id": 8}
+    spy_model.replies = [[{"name": SEARCH_TOOL, "args": forged, "id": "call_1"}], ["답"]]
+
+    events = ask("N+1?", spy_model, tutor_settings, tutor_resources=tutor_resources, member_id=7)
+
+    assert [member for member, _ in fake_store.searches] == [{"member_id": {"$eq": 7}}]
+    assert {found.post_id for found in events[-1].sources} <= {42, 43}
+
+
 def test_run_lists_each_post_once_in_order_first_found(
     spy_model, tutor_settings, tutor_resources, fake_store
 ):
@@ -200,6 +260,26 @@ def test_run_turns_off_tools_on_last_model_call(spy_model, tutor_resources):
     assert spy_model.tool_choices == [None, None, "none"]
     assert events.count(GENERATING) == 3
     assert events[-1].answer == "찾은 것으로 답"
+
+
+def test_run_keeps_sources_found_before_reaching_model_call_limit(
+    spy_model, tutor_resources, fake_store
+):
+    settings = Settings(_env_file=None, tutor=TutorSettings(max_model_calls=3))
+    fake_store.found_per_search = [{43: 0.1}, {42: 0.1}]
+    spy_model.replies = [
+        [search("격리", "c1")],
+        [search("N+1", "c2")],
+        ["찾은 것으로 답", search("더", "c3")],
+    ]
+
+    events = ask("정리한 거?", spy_model, settings, tutor_resources=tutor_resources)
+
+    assert len(fake_store.searches) == 2
+    assert events[-1] == Done(
+        answer="찾은 것으로 답",
+        sources=[source(43, "트랜잭션 격리"), source(42, "JPA와 N+1")],
+    )
 
 
 def test_run_does_not_run_tools_requested_on_last_model_call(
@@ -253,9 +333,7 @@ def test_run_raises_inside_stream_when_search_fails(
 
     async def collect() -> None:
         request = ChatRequest(member_id=7, question="N+1?")
-        async for event in agent.run(
-            request, model=spy_model, resources=tutor_resources, settings=tutor_settings, now=NOW
-        ):
+        async for event in start(request, spy_model, tutor_settings, tutor_resources):
             events.append(event)
 
     with pytest.raises(ServiceError) as caught:
@@ -268,7 +346,7 @@ def test_run_raises_inside_stream_when_search_fails(
 def test_run_sends_tutor_prompt_and_question(spy_model, tutor_settings, tutor_resources):
     ask("N+1이 뭐야?", spy_model, tutor_settings, tutor_resources=tutor_resources)
 
-    assert spy_model.received == [agent.build_messages("N+1이 뭐야?", [], TODAY)]
+    assert spy_model.received == [sent_messages("N+1이 뭐야?", [])]
 
 
 def test_run_sends_history_between_prompt_and_question(spy_model, tutor_settings, tutor_resources):
@@ -279,7 +357,7 @@ def test_run_sends_history_between_prompt_and_question(spy_model, tutor_settings
 
     ask("해결법은?", spy_model, tutor_settings, history, tutor_resources=tutor_resources)
 
-    assert spy_model.received == [agent.build_messages("해결법은?", history, TODAY)]
+    assert spy_model.received == [sent_messages("해결법은?", history)]
 
 
 def test_run_accepts_question_at_max_length(spy_model, tutor_settings, tutor_resources):
@@ -300,9 +378,7 @@ def test_run_rejects_long_question_before_returning_stream(
     request = ChatRequest(member_id=7, question="가" * 11)
 
     with pytest.raises(ServiceError) as caught:
-        agent.run(
-            request, model=spy_model, resources=tutor_resources, settings=tutor_settings, now=NOW
-        )
+        start(request, spy_model, tutor_settings, tutor_resources)
 
     assert caught.value.code is ErrorCode.QUESTION_TOO_LONG
     assert "10자" in caught.value.message
@@ -379,7 +455,33 @@ def test_run_sends_only_recent_history(spy_model, tutor_resources):
         tutor_resources=tutor_resources,
     )
 
-    assert spy_model.received == [agent.build_messages("해결법은?", turns("질문2", "답2"), TODAY)]
+    assert spy_model.received == [sent_messages("해결법은?", turns("질문2", "답2"))]
+
+
+_run_collector: ContextVar[RunCollectorCallbackHandler | None] = ContextVar(
+    "tutor_test_run_collector", default=None
+)
+register_configure_hook(_run_collector, inheritable=True)
+
+
+@contextmanager
+def collect_run_tree() -> Iterator[RunCollectorCallbackHandler]:
+    """LangSmith 추적기처럼 하위 실행까지 물려받는 수집기로 실행 기록을 모은다.
+
+    `collect_runs`의 수집기는 물려받지 않아, 그래프 노드 아래의 실행이 따로 떨어진 기록으로 보인다.
+    """
+    collector = RunCollectorCallbackHandler()
+    token = _run_collector.set(collector)
+    try:
+        yield collector
+    finally:
+        _run_collector.reset(token)
+
+
+def descendants(run: Run) -> Iterator[Run]:
+    for child in run.child_runs:
+        yield child
+        yield from descendants(child)
 
 
 def test_run_groups_model_tool_and_retriever_calls_under_one_run(
@@ -387,15 +489,14 @@ def test_run_groups_model_tool_and_retriever_calls_under_one_run(
 ):
     spy_model.replies = [[search("N+1")], ["답"]]
 
-    with collect_runs() as collected:
+    with collect_run_tree() as collected:
         ask("N+1?", spy_model, tutor_settings, tutor_resources=tutor_resources)
 
     [root] = collected.traced_runs
-    [tool_run] = [run for run in root.child_runs if run.run_type == "tool"]
     assert root.name == "tutor"
-    assert root.outputs is not None and root.outputs["answer"] == "답"
-    assert [run.run_type for run in root.child_runs] == ["llm", "tool", "llm"]
-    assert [run.run_type for run in tool_run.child_runs] == ["retriever"]
+    assert root.outputs is not None and root.outputs["messages"][-1].content == "답"
+    calls = [run.run_type for run in descendants(root) if run.run_type != "chain"]
+    assert calls == ["llm", "tool", "retriever", "llm"]
 
 
 def recent(days: Any, call_id: str = "call_1") -> dict[str, Any]:
@@ -480,9 +581,7 @@ def test_run_raises_inside_stream_when_record_lookup_fails(
 
     async def collect() -> None:
         request = ChatRequest(member_id=7, question="최근 글?")
-        async for event in agent.run(
-            request, model=spy_model, resources=tutor_resources, settings=tutor_settings, now=NOW
-        ):
+        async for event in start(request, spy_model, tutor_settings, tutor_resources):
             events.append(event)
 
     with pytest.raises(ServiceError) as caught:
@@ -535,12 +634,8 @@ def test_run_rejects_time_without_timezone_before_returning_stream(
     request = ChatRequest(member_id=7, question="안녕")
 
     with pytest.raises(ValueError, match="시간대"):
-        agent.run(
-            request,
-            model=spy_model,
-            resources=tutor_resources,
-            settings=tutor_settings,
-            now=datetime(2026, 12, 17, 12, 0),
+        start(
+            request, spy_model, tutor_settings, tutor_resources, now=datetime(2026, 12, 17, 12, 0)
         )
 
     assert spy_model.received == []
@@ -557,30 +652,6 @@ def test_run_rejects_time_without_timezone_before_returning_stream(
 )
 def test_tutor_today_turns_time_into_seoul_date(now, expected):
     assert agent.tutor_today(now, "Asia/Seoul") == expected
-
-
-@pytest.mark.parametrize(
-    ("day", "text"),
-    [(date(2026, 12, 21), "2026-12-21(월요일)"), (date(2026, 12, 27), "2026-12-27(일요일)")],
-)
-def test_day_text_adds_korean_weekday(day, text):
-    assert agent.day_text(day) == text
-
-
-@pytest.mark.parametrize(
-    ("today", "monday"),
-    [
-        (date(2026, 12, 14), "2026-12-14(월요일)"),
-        (date(2026, 12, 17), "2026-12-14(월요일)"),
-        (date(2026, 12, 20), "2026-12-14(월요일)"),
-        (date(2027, 1, 1), "2026-12-28(월요일)"),
-    ],
-    ids=["monday", "thursday", "sunday", "new-year"],
-)
-def test_build_messages_tells_monday_of_this_week(today, monday):
-    [system, _] = agent.build_messages("안녕", [], today)
-
-    assert f"이번 주 월요일은 {monday}이다." in system.content
 
 
 def test_run_lists_only_posts_studied_in_period_as_sources(

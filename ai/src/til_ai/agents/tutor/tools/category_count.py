@@ -2,12 +2,13 @@
 
 from collections.abc import Sequence
 
+from langchain.tools import ToolRuntime
 from langchain_core.tools import BaseTool, tool
 
+from til_ai.agents.tutor.context import TutorContext
 from til_ai.agents.tutor.schemas import SEARCHING
 from til_ai.agents.tutor.tools.formatting import one_line
-from til_ai.agents.tutor.tools.spec import ToolContext, ToolSpec
-from til_ai.db.til_posts import CategoryCount
+from til_ai.db.til_posts import CategoryCount, TilPosts
 
 CATEGORY_COUNT_TOOL = "my_til_count_by_category"
 
@@ -15,16 +16,21 @@ NO_TILS_YET = "아직 쓴 TIL 없음"
 """글이 하나도 없을 때 모델에게 주는 글."""
 
 
-def make_category_count_tool(context: ToolContext) -> BaseTool:
-    """`context.member_id` 회원의 글을 과목별로 세는 Tool을 만든다."""
+def make_category_count_tool(til_posts: TilPosts) -> BaseTool:
+    """질문한 회원의 글을 과목별로 세는 Tool을 만든다.
+
+    Tool은 실행할 때마다 회원 번호를 실행 문맥(`TutorContext`)에서 읽고, 세기 전에 진행 표시를
+    내보낸다.
+    """
 
     @tool(CATEGORY_COUNT_TOOL, parse_docstring=True)
-    async def my_til_count_by_category() -> str:
+    async def my_til_count_by_category(*, runtime: ToolRuntime[TutorContext]) -> str:
         """사용자가 지금까지 쓴 TIL 전체의 과목별 개수와 모든 글의 개수를 많은 순으로 읽는다.
         가장 많이 공부한 과목도 이 결과로 안다. 기간으로 거를 수 없다.
         글이 없는 과목은 목록에 나오지 않는다.
         """
-        counts = await context.resources.til_posts.count_by_category(member_id=context.member_id)
+        runtime.stream_writer(SEARCHING)
+        counts = await til_posts.count_by_category(member_id=runtime.context.member_id)
         return category_counts_for_model(counts)
 
     return my_til_count_by_category
@@ -36,6 +42,3 @@ def category_counts_for_model(counts: Sequence[CategoryCount]) -> str:
     total = sum(count.count for count in counts)
     lines = [f"- {one_line(count.category)}: {count.count}개" for count in counts]
     return "\n".join([f"지금까지 쓴 TIL 전체의 과목별 개수(모두 {total}개)", *lines])
-
-
-SPEC = ToolSpec(name=CATEGORY_COUNT_TOOL, make=make_category_count_tool, progress=SEARCHING)

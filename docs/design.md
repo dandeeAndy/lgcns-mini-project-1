@@ -38,7 +38,7 @@ flowchart LR
 | TIL 색인 (저장·수정) | TIL 저장·수정 커밋 → Spring → AI `POST /internal/index` → 분할(조각마다 `[제목 / 날짜]`) → 임베딩 → PGvector에서 같은 postId의 예전 조각을 지우고 새 조각 저장 → 204를 받으면 Spring이 `indexed_at` 기록 | 색인이 실패해도 글 저장은 되돌리지 않고 `indexed_at`을 비워 둠. Spring이 기동할 때 다시 색인 |
 | 색인 삭제 | TIL 삭제 커밋 → Spring → AI `DELETE /internal/index/{postId}` → PGvector에서 그 글의 조각 삭제 | 조각이 없어도 204라서 다시 불러도 결과가 같음 |
 | 내용 질문 (RAG) | 챗봇 → Spring `POST /api/chat`(JWT 확인) → AI `POST /internal/chat`(memberId, question, history) → ChatOpenAI가 검색 Tool `search_my_tils`를 부름(AI 서비스가 `member_id` 필터를 묶음, 필요하면 검색어를 바꿔 다시 찾음) → 답변, AI 서비스가 검색 결과로 출처를 붙임 → Spring이 대화 기록 저장 | 다시 찾아도 근거가 없으면 기록이 없다고 응답. 검색할지와 몇 번 찾을지는 모델이 정하고, 반복 상한은 AI 서비스가 정함 |
-| 기록 질문 (Tool) | 챗봇 → Spring `POST /api/chat` → AI `POST /internal/chat` → `@tool` → MariaDB 읽기 전용 조회 → 답변 → Spring이 대화 기록 저장 | AI 서비스는 요청마다 memberId를 묶은 Tool을 만들고, LLM이 채우는 Tool 인자에는 memberId를 넣지 않음 |
+| 기록 질문 (Tool) | 챗봇 → Spring `POST /api/chat` → AI `POST /internal/chat` → `@tool` → MariaDB 읽기 전용 조회 → 답변 → Spring이 대화 기록 저장 | AI 서비스는 요청마다 memberId를 그래프 실행 문맥으로 Tool에 넘기고, LLM이 채우는 Tool 인자에는 memberId를 넣지 않음 |
 
 ## 접근 정책
 

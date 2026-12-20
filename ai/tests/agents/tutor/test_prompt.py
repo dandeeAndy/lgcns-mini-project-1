@@ -1,36 +1,70 @@
 from datetime import date
 
+import pytest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
-from til_ai.agents.tutor.agent import PROMPT_PATH, TUTOR_PROMPT, build_messages
+from til_ai.agents.tutor.prompt import (
+    PROMPT_PATH,
+    TUTOR_PROMPT,
+    build_messages,
+    day_text,
+    system_prompt,
+)
 from til_ai.agents.tutor.schemas import ChatTurn
-from til_ai.agents.tutor.tools.category_count import NO_TILS_YET
-from til_ai.agents.tutor.tools.recent_tils import CATEGORY_LINE, NO_TILS
-from til_ai.agents.tutor.tools.registry import TOOL_SPECS
-from til_ai.agents.tutor.tools.search import CHUNK_TAG, NO_CHUNKS_FOUND
+from til_ai.agents.tutor.tools.category_count import CATEGORY_COUNT_TOOL, NO_TILS_YET
+from til_ai.agents.tutor.tools.recent_tils import CATEGORY_LINE, NO_TILS, RECENT_TILS_TOOL
+from til_ai.agents.tutor.tools.search import CHUNK_TAG, NO_CHUNKS_FOUND, SEARCH_TOOL
 
 TODAY = date(2026, 12, 17)
 
 
-def test_prompt_has_only_history_question_and_date_slots():
-    assert set(TUTOR_PROMPT.input_variables) == {"history", "question", "today", "week_start"}
+def test_prompt_has_only_date_slots():
+    assert set(TUTOR_PROMPT.input_variables) == {"today", "week_start"}
 
 
-def test_build_messages_puts_prompt_first_and_question_second():
-    messages = build_messages("N+1 문제가 뭐야?", [], TODAY)
+def test_system_prompt_fills_today_and_monday_into_prompt():
+    message = system_prompt(TODAY)
 
     prompt = PROMPT_PATH.read_text(encoding="utf-8")
-    assert [type(message) for message in messages] == [SystemMessage, HumanMessage]
-    assert messages[0].content == prompt.replace("{today}", "2026-12-17(목요일)").replace(
+    assert isinstance(message, SystemMessage)
+    assert message.content == prompt.replace("{today}", "2026-12-17(목요일)").replace(
         "{week_start}", "2026-12-14(월요일)"
     )
-    assert messages[1].content == "N+1 문제가 뭐야?"
+
+
+@pytest.mark.parametrize(
+    ("day", "text"),
+    [(date(2026, 12, 21), "2026-12-21(월요일)"), (date(2026, 12, 27), "2026-12-27(일요일)")],
+)
+def test_day_text_adds_korean_weekday(day, text):
+    assert day_text(day) == text
+
+
+@pytest.mark.parametrize(
+    ("today", "monday"),
+    [
+        (date(2026, 12, 14), "2026-12-14(월요일)"),
+        (date(2026, 12, 17), "2026-12-14(월요일)"),
+        (date(2026, 12, 20), "2026-12-14(월요일)"),
+        (date(2027, 1, 1), "2026-12-28(월요일)"),
+    ],
+    ids=["monday", "thursday", "sunday", "new-year"],
+)
+def test_system_prompt_tells_monday_of_this_week(today, monday):
+    assert f"이번 주 월요일은 {monday}이다." in system_prompt(today).content
+
+
+def test_build_messages_without_history_has_only_question():
+    messages = build_messages("N+1 문제가 뭐야?", [])
+
+    assert [type(message) for message in messages] == [HumanMessage]
+    assert messages[0].content == "N+1 문제가 뭐야?"
 
 
 def test_build_messages_keeps_braces_in_question():
-    messages = build_messages("dict는 {key: value}로 쓰지?", [], TODAY)
+    [message] = build_messages("dict는 {key: value}로 쓰지?", [])
 
-    assert messages[1].content == "dict는 {key: value}로 쓰지?"
+    assert message.content == "dict는 {key: value}로 쓰지?"
 
 
 def test_build_messages_puts_history_in_order_before_question():
@@ -39,15 +73,10 @@ def test_build_messages_puts_history_in_order_before_question():
         ChatTurn(role="assistant", content="연관 조회가 반복되는 문제입니다."),
     ]
 
-    messages = build_messages("해결법은?", history, TODAY)
+    messages = build_messages("해결법은?", history)
 
-    assert [type(message) for message in messages] == [
-        SystemMessage,
-        HumanMessage,
-        AIMessage,
-        HumanMessage,
-    ]
-    assert [message.content for message in messages[1:]] == [
+    assert [type(message) for message in messages] == [HumanMessage, AIMessage, HumanMessage]
+    assert [message.content for message in messages] == [
         "N+1이 뭐야?",
         "연관 조회가 반복되는 문제입니다.",
         "해결법은?",
@@ -57,16 +86,16 @@ def test_build_messages_puts_history_in_order_before_question():
 def test_build_messages_keeps_braces_in_history():
     history = [ChatTurn(role="assistant", content="{history}와 {question}은 그대로 둡니다.")]
 
-    messages = build_messages("왜?", history, TODAY)
+    messages = build_messages("왜?", history)
 
-    assert messages[1].content == "{history}와 {question}은 그대로 둡니다."
+    assert messages[0].content == "{history}와 {question}은 그대로 둡니다."
 
 
 def test_prompt_tells_when_to_use_every_tool():
     prompt = PROMPT_PATH.read_text(encoding="utf-8")
 
-    for spec in TOOL_SPECS:
-        assert f"`{spec.name}`" in prompt
+    for name in (SEARCH_TOOL, RECENT_TILS_TOOL, CATEGORY_COUNT_TOOL):
+        assert f"`{name}`" in prompt
 
 
 def test_prompt_leaves_tool_result_wording_to_tools():
