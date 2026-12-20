@@ -74,7 +74,7 @@ services:
         condition: service_healthy
     ports:
       # AI 서비스는 Spring만 부르므로 이 PC 밖으로 열지 않는다.
-      - "127.0.0.1:${AI_HOST_PORT:-8000}:8000"
+      - "127.0.0.1:8000:8000"
     healthcheck:
       test:
         - CMD
