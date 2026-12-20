@@ -1,11 +1,15 @@
 import asyncio
+from collections.abc import Callable
 from datetime import date
+from typing import Any
 
+from fakes import tool_call_with_context
 from langchain_core.messages import ToolMessage
-from langchain_core.messages.tool import tool_call
 from langchain_core.tools import BaseTool
 
+from til_ai.agents.tutor.context import TutorContext
 from til_ai.agents.tutor.resources import TutorResources
+from til_ai.agents.tutor.schemas import SEARCHING
 from til_ai.agents.tutor.tools.recent_tils import (
     CATEGORY_LINE,
     NO_TILS,
@@ -13,23 +17,28 @@ from til_ai.agents.tutor.tools.recent_tils import (
     make_recent_tils_tool,
     studied_tils_for_model,
 )
-from til_ai.agents.tutor.tools.spec import ToolContext
 from til_ai.config import Settings, TutorSettings
 from til_ai.db.til_posts import CategoryCount, StudiedTils, TilSummary
 
 TODAY = date(2026, 12, 17)
 
 
-def recent_tool(resources: TutorResources, settings: Settings, *, member_id: int = 7) -> BaseTool:
-    return make_recent_tils_tool(
-        ToolContext(member_id=member_id, today=TODAY, resources=resources, settings=settings)
-    )
+def recent_tool(resources: TutorResources, settings: Settings) -> BaseTool:
+    return make_recent_tils_tool(resources.til_posts, settings.tutor)
 
 
-def call_recent(tool: BaseTool, days: int) -> ToolMessage:
-    return asyncio.run(
-        tool.ainvoke(tool_call(name=RECENT_TILS_TOOL, args={"days": days}, id="call_1"))
+def call_recent(
+    tool: BaseTool,
+    days: int,
+    *,
+    member_id: int = 7,
+    stream_writer: Callable[[Any], None] = lambda _: None,
+) -> ToolMessage:
+    context = TutorContext(member_id=member_id, today=TODAY)
+    call = tool_call_with_context(
+        RECENT_TILS_TOOL, {"days": days}, context, stream_writer=stream_writer
     )
+    return asyncio.run(tool.ainvoke(call))
 
 
 def summary(title: str, study_date: date, category: str = "DB") -> TilSummary:
@@ -55,8 +64,10 @@ def test_recent_tool_description_explains_days(resources, settings):
     assert "오늘을 포함" in schema["properties"]["days"]["description"]
 
 
-def test_recent_tool_reads_days_up_to_today_for_bound_member(resources, fake_til_posts, settings):
-    call_recent(recent_tool(resources, settings, member_id=8), days=7)
+def test_recent_tool_reads_days_up_to_today_for_member_in_context(
+    resources, fake_til_posts, settings
+):
+    call_recent(recent_tool(resources, settings), days=7, member_id=8)
 
     assert fake_til_posts.calls == [
         (
@@ -69,6 +80,19 @@ def test_recent_tool_reads_days_up_to_today_for_bound_member(resources, fake_til
             },
         )
     ]
+
+
+def test_recent_tool_sends_searching_progress_before_reading(resources, fake_til_posts, settings):
+    sent: list[tuple[object, int]] = []
+
+    call_recent(
+        recent_tool(resources, settings),
+        days=7,
+        stream_writer=lambda event: sent.append((event, len(fake_til_posts.calls))),
+    )
+
+    assert sent == [(SEARCHING, 0)]
+    assert len(fake_til_posts.calls) == 1
 
 
 def test_recent_tool_uses_limit_from_settings(resources, fake_til_posts):

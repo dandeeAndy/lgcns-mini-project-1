@@ -25,6 +25,7 @@ import com.lgcns.miniproject1.member.Member;
 import com.lgcns.miniproject1.member.MemberRepository;
 import com.lgcns.miniproject1.til.entity.TilPost;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.EntityManager;
 
 /**
@@ -83,13 +84,13 @@ class TilPostRepositoryTest {
 
     // =====================================================================
     @Nested
-    @DisplayName("내 TIL 목록 findByMemberId()")
-    class FindByMemberId {
+    @DisplayName("내 TIL 목록 findMyTils() - 조건 없음")
+    class FindMyTils {
 
         @Test
         @DisplayName("내 글만 학습 날짜 최신순으로 조회하고, 과목을 함께 가져온다")
-        void findByMemberId() {
-            Page<TilPost> page = tilPostRepository.findByMemberId(me.getId(), firstPage(10));
+        void findMyTils_all() {
+            Page<TilPost> page = findMine(null, null, null, null, firstPage(10));
 
             assertThat(page.getTotalElements()).isEqualTo(3);
             assertThat(page.getContent()).extracting(TilPost::getTitle)
@@ -100,9 +101,9 @@ class TilPostRepositoryTest {
 
         @Test
         @DisplayName("2개씩 나누면 전체 3개, 2페이지이고 마지막 페이지에는 1개만 남는다")
-        void findByMemberId_paged() {
-            Page<TilPost> first = tilPostRepository.findByMemberId(me.getId(), firstPage(2));
-            Page<TilPost> last = tilPostRepository.findByMemberId(me.getId(), PageRequest.of(1, 2, LATEST));
+        void findMyTils_paged() {
+            Page<TilPost> first = findMine(null, null, null, null, firstPage(2));
+            Page<TilPost> last = findMine(null, null, null, null, PageRequest.of(1, 2, LATEST));
 
             assertThat(first.getContent()).hasSize(2);
             assertThat(first.getTotalElements()).isEqualTo(3);   // 직접 지정한 countQuery 가 동작
@@ -119,8 +120,8 @@ class TilPostRepositoryTest {
 
         @Test
         @DisplayName("과목 id 로 거른다")
-        void findByMemberIdAndCategoryId() {
-            Page<TilPost> page = tilPostRepository.findByMemberIdAndCategoryId(me.getId(), db.getId(), firstPage(10));
+        void findMyTils_category() {
+            Page<TilPost> page = findMine(db.getId(), null, null, null, firstPage(10));
 
             assertThat(page.getContent()).extracting(TilPost::getTitle)
                     .containsExactly("인덱스 정리", "JPA 연관관계와 N+1");
@@ -128,9 +129,8 @@ class TilPostRepositoryTest {
 
         @Test
         @DisplayName("제목 검색은 대소문자를 무시하고, 남의 글은 나오지 않는다")
-        void findByMemberIdAndTitle() {
-            Page<TilPost> page = tilPostRepository.findByMemberIdAndTitleContainingIgnoreCase(
-                    me.getId(), "jpa", firstPage(10));
+        void findMyTils_title() {
+            Page<TilPost> page = findMine(null, "jpa", null, null, firstPage(10));
 
             assertThat(page.getTotalElements()).isEqualTo(1);
             assertThat(page.getContent()).extracting(TilPost::getTitle).containsExactly("JPA 연관관계와 N+1");
@@ -138,15 +138,58 @@ class TilPostRepositoryTest {
 
         @Test
         @DisplayName("과목 + 제목 검색")
-        void findByMemberIdAndCategoryIdAndTitle() {
-            Page<TilPost> dbJpa = tilPostRepository.findByMemberIdAndCategoryIdAndTitleContainingIgnoreCase(
-                    me.getId(), db.getId(), "JPA", firstPage(10));
-            Page<TilPost> springJpa = tilPostRepository.findByMemberIdAndCategoryIdAndTitleContainingIgnoreCase(
-                    me.getId(), spring.getId(), "JPA", firstPage(10));
+        void findMyTils_categoryAndTitle() {
+            Page<TilPost> dbJpa = findMine(db.getId(), "JPA", null, null, firstPage(10));
+            Page<TilPost> springJpa = findMine(spring.getId(), "JPA", null, null, firstPage(10));
 
             assertThat(dbJpa.getContent()).extracting(TilPost::getTitle).containsExactly("JPA 연관관계와 N+1");
             assertThat(springJpa.getContent()).isEmpty();
             assertThat(springJpa.getTotalElements()).isZero();
+        }
+    }
+
+    // =====================================================================
+    @Nested
+    @DisplayName("학습 날짜 범위 from / to")
+    class DateRange {
+
+        @Test
+        @DisplayName("from·to 는 그날도 포함한다")
+        void findMyTils_inclusive() {
+            Page<TilPost> page = findMine(null, null, LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 10), firstPage(10));
+
+            assertThat(page.getTotalElements()).isEqualTo(2);
+            assertThat(page.getContent()).extracting(TilPost::getTitle)
+                    .containsExactly("인덱스 정리", "JPA 연관관계와 N+1");
+        }
+
+        @Test
+        @DisplayName("from 만 있으면 그날 이후 글, to 만 있으면 그날 이전 글")
+        void findMyTils_openEnded() {
+            Page<TilPost> fromOnly = findMine(null, null, LocalDate.of(2026, 12, 10), null, firstPage(10));
+            Page<TilPost> toOnly = findMine(null, null, null, LocalDate.of(2026, 12, 9), firstPage(10));
+
+            assertThat(fromOnly.getContent()).extracting(TilPost::getTitle)
+                    .containsExactly("Security 필터 체인", "인덱스 정리");
+            assertThat(toOnly.getContent()).extracting(TilPost::getTitle)
+                    .containsExactly("JPA 연관관계와 N+1");
+        }
+
+        @Test
+        @DisplayName("범위 안에 남의 글(12/14)이 있어도 내 글만 나온다")
+        void findMyTils_onlyMine() {
+            Page<TilPost> page = findMine(null, null, LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 14), firstPage(10));
+
+            assertThat(page.getContent()).isEmpty();
+            assertThat(page.getTotalElements()).isZero();
+        }
+
+        @Test
+        @DisplayName("과목·제목 검색과 함께 건다")
+        void findMyTils_withCategoryAndTitle() {
+            Page<TilPost> page = findMine(db.getId(), "정리", LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), firstPage(10));
+
+            assertThat(page.getContent()).extracting(TilPost::getTitle).containsExactly("인덱스 정리");
         }
     }
 
@@ -211,6 +254,33 @@ class TilPostRepositoryTest {
         }
     }
 
+    // =====================================================================
+    @Nested
+    @DisplayName("본문 컬럼 content")
+    class Content {
+
+        @Test
+        @DisplayName("본문 컬럼은 MEDIUMTEXT 로 만든다 ( 타입을 비우면 MariaDB 에서 TINYTEXT 255바이트가 된다 )")
+        void contentColumnIsMediumText() throws NoSuchFieldException {
+            Column column = TilPost.class.getDeclaredField("content").getAnnotation(Column.class);
+
+            assertThat(column.columnDefinition()).isEqualTo("MEDIUMTEXT");
+            assertThat(column.nullable()).isFalse();
+        }
+
+        @Test
+        @DisplayName("한글 20,000자 본문을 저장하고 그대로 다시 읽는다")
+        void saveMaxKoreanContent() {
+            String content = "가".repeat(20_000);
+            TilPost saved = tilPostRepository.save(TilPost.builder()
+                    .member(me).category(db).title("긴 글").content(content)
+                    .studyDate(LocalDate.of(2026, 12, 18)).build());
+            flushAndClear();
+
+            assertThat(tilPostRepository.findById(saved.getId()).orElseThrow().getContent()).isEqualTo(content);
+        }
+    }
+
     // ===== 테스트 데이터 =====
 
     private TilPost savePost(Member member, Category category, String title, LocalDate studyDate) {
@@ -221,6 +291,10 @@ class TilPostRepositoryTest {
                 .content("본문")
                 .studyDate(studyDate)
                 .build());
+    }
+
+    private Page<TilPost> findMine(Long categoryId, String title, LocalDate from, LocalDate to, Pageable pageable) {
+        return tilPostRepository.findMyTils(me.getId(), categoryId, title, from, to, pageable);
     }
 
     private static Pageable firstPage(int size) {

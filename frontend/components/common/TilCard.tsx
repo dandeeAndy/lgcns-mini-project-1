@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import ReactMarkdown from 'react-markdown';
 import { CategoryBadge } from './CategoryBadge';
 import styles from './styles/til.module.css';
 
@@ -27,7 +28,17 @@ export function TilCard({ href, categoryName, studyDate, title, preview, indexed
           <time dateTime={studyDate}>{studyDate}</time>
         </div>
         <h2>{title}</h2>
-        <p>{preview}</p>
+        <p>
+          <ReactMarkdown
+            skipHtml
+            unwrapDisallowed
+            allowedElements={['img', 'br']}
+            components={{ img: ({ alt }) => alt ?? '', br: () => ' ' }}
+          >
+            {/* 목록 API가 줄바꿈을 공백으로 합쳐 중간 제목도 한 줄로 전달한다. */}
+            {preview.replace(/(^|\s)#{1,6}\s+/g, '$1').replace(/(^|\s)(?:-\s+)?\[[ xX]?\](?=\s|$)/g, '$1')}
+          </ReactMarkdown>
+        </p>
       </div>
       <IndexStatus indexed={indexed} />
     </Link>

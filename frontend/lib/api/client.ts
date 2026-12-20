@@ -35,6 +35,9 @@ export async function request<T>(
   }
 
   const json = response.status === 204 ? undefined : await response.json().catch(() => undefined);
+  if (response.status === 401 && !path.startsWith("auth/") && typeof window !== "undefined") {
+    window.location.replace("/login?expired=1");
+  }
   if (!response.ok || json?.success === false) {
     const failure = json as ApiErrorBody | undefined;
     const message = failure?.error?.message ?? failure?.message ?? "요청을 처리하지 못했어요.";

@@ -1,11 +1,13 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { AppLayout } from '../common/AppLayout';
+import { AppHeader } from '../common/AppHeader';
 import { Button } from '../common/Button';
 import { useMypageIntegration } from './MypageProvider';
 import { MypagePreview } from './preview/MypagePreview';
+import { MypageLoading } from './MypageLoading';
 import { errorMessage, type Member } from './types';
+import layout from '../common/styles/navigation.module.css';
 import styles from './mypage.module.css';
 
 interface MemberState {
@@ -16,15 +18,15 @@ interface MemberState {
 const MemberContext = createContext<MemberState | null>(null);
 export function useMypageMember() { return useContext(MemberContext); }
 
-export function MypageShell({ children }: { children: ReactNode }) {
+export function MypageShell({ initialNickname, children }: { initialNickname?: string; children: ReactNode }) {
   const integration = useMypageIntegration();
   if (!integration && process.env.NODE_ENV === 'development') {
-    return <MypagePreview><MypageShell>{children}</MypageShell></MypagePreview>;
+    return <MypagePreview><MypageShell initialNickname={initialNickname}>{children}</MypageShell></MypagePreview>;
   }
-  return <MypageLoader>{children}</MypageLoader>;
+  return <MypageLoader initialNickname={initialNickname}>{children}</MypageLoader>;
 }
 
-function MypageLoader({ children }: { children: ReactNode }) {
+function MypageLoader({ initialNickname, children }: { initialNickname?: string; children: ReactNode }) {
   const integration = useMypageIntegration();
   const [member, setMember] = useState<Member | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -50,14 +52,18 @@ function MypageLoader({ children }: { children: ReactNode }) {
       <Button onClick={() => { setLoadError(''); setRetry(value => value + 1); }}>다시 시도</Button>
     </section>;
   } else if (!member) {
-    body = <p className={styles.state} role="status">내 정보를 불러오는 중…</p>;
+    body = <MypageLoading />;
   } else {
     body = <MemberContext.Provider value={{ member, setMember: update, onLogout: integration.onLogout }}>
       {children}
     </MemberContext.Provider>;
   }
 
-  return <AppLayout active="mypage" nickname={member ? member.nickname : '연결 대기'}>
-    {body}
-  </AppLayout>;
+  // 피그마처럼 흰 카드가 내용 크기만 차지하도록, 공용 AppLayout의 흰 상자(surface) 대신
+  // 같은 헤더와 바탕만 쓰고 카드는 마이페이지 CSS에서 직접 그린다
+  return <div className={layout.app}>
+    <a className={layout.skip} href="#main-content">본문으로 이동</a>
+    <AppHeader active="mypage" nickname={member?.nickname ?? initialNickname ?? ''} />
+    <main id="main-content" className={layout.main}>{body}</main>
+  </div>;
 }

@@ -38,6 +38,11 @@
   border-color: #f2aaa5;
 }
 
+.button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
 .button:disabled {
   opacity: .55;
   cursor: default;
@@ -81,3 +86,7 @@
   background: #f3e8fb;
   color: #7b3aa6;
 }
+
+.button.large { width: 100%; min-height: 42px; font-size: 14px; border-radius: 6px; font-weight: 700; }
+.button.text { min-height: auto; padding: 0; border: 0; color: var(--primary); background: transparent; font-size: 12px; font-weight: 700; }
+.button.text:hover { text-decoration: underline; }

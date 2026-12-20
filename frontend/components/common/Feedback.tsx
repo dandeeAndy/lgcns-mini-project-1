@@ -5,8 +5,8 @@ export function AlertBanner({ children }: { children: ReactNode }) {
   return <div className={s.alert} role="alert">{children}</div>;
 }
 
-export function Toast({ children }: { children: ReactNode }) {
-  return <div className={s.toast} role="status">{children}</div>;
+export function Toast({ children, inline = false }: { children: ReactNode; inline?: boolean }) {
+  return <div className={inline ? s.notice : s.toast} role="status">{children}</div>;
 }
 
 export function InfoRow({ label, children }: { label: string; children: ReactNode }) {

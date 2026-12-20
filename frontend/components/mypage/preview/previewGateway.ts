@@ -18,4 +18,9 @@ export const previewGateway: MypageGateway = {
     member = { ...member, nickname: value };
     return { ...member };
   },
+  // 미리보기에서는 비밀번호 'password1'만 맞는 것으로 본다
+  async withdraw(password) {
+    await wait();
+    if (password !== 'password1') throw { status: 400, fields: { password: '비밀번호가 맞지 않습니다.' } };
+  },
 };

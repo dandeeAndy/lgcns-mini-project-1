@@ -1,12 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { SignedInHeader } from "@/components/auth/SignedInHeader";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { AppHeader } from "@/components/common/AppHeader";
+import { Button } from "@/components/common/Button";
+import { ChatBubble, ChatHistoryItem, NewChatButton, PromptComposer, SidebarToggle, TypingIndicator } from "@/components/common/Chat";
 import { getMember } from "@/lib/api/auth";
 import { ApiError, errorText } from "@/lib/api/client";
 import { askQuestion, getMessages, getRooms, isSourceDeleted, type ChatProgress, type ChatRoom, type Message } from "@/lib/api/chat";
-import { ChatMessage, ProgressDetails } from "./ChatMessage";
+import { ChatMessage, ProgressDetails, UserMessage } from "./ChatMessage";
 import styles from "./chat.module.css";
 
 const limit = 500;
@@ -158,19 +160,30 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
 
   async function older() {
     if (selectedRoomId === null || !hasOlder || loadingPage.current) return;
+    const oldest = messages[0];
+    const knownIds = new Set(messages.map(item => item.id));
     const generation = roomGeneration.current;
     loadingPage.current = true;
     setLoadingOlder(true);
     setHistoryError("");
     try {
-      const result = await getMessages(selectedRoomId, page + 1);
-      if (generation !== roomGeneration.current) return;
+      // 새 질문이 저장되면 서버의 페이지 경계가 밀린다. 이미 보이는 첫 메시지보다 오래된 줄만 붙인다.
+      let nextPage = page;
+      let result;
+      let earlier: Message[];
+      do {
+        result = await getMessages(selectedRoomId, ++nextPage);
+        if (generation !== roomGeneration.current) return;
+        earlier = result.messages.filter(item => {
+          if (knownIds.has(item.id)) return false;
+          if (!oldest?.createdAt || !item.createdAt) return true;
+          return item.createdAt < oldest.createdAt || (item.createdAt === oldest.createdAt &&
+            typeof item.id === "number" && typeof oldest.id === "number" && item.id < oldest.id);
+        });
+      } while (result.older && earlier.length === 0);
       if (viewport.current) keepScroll.current = { height: viewport.current.scrollHeight, top: viewport.current.scrollTop };
-      setMessages(current => {
-        const existing = new Set(current.map(item => item.id));
-        return [...result.messages.filter(item => !existing.has(item.id)), ...current];
-      });
-      setPage(current => current + 1);
+      setMessages(current => [...earlier, ...current]);
+      setPage(nextPage);
       setHasOlder(result.older);
     } catch (error) {
       if (generation !== roomGeneration.current) return;
@@ -183,7 +196,8 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
   }
 
   function selectRoom(roomId: number | null) {
-    if (saving.current || selectedRoomId === roomId) return;
+    if (saving.current || (roomId !== null && selectedRoomId === roomId)) return;
+    if (roomId === null) setDraft("");
     roomGeneration.current += 1;
     followLatest.current = true;
     rememberRoom(roomId);
@@ -227,6 +241,7 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
     const id = ++nextMessageId.current;
     const assistantId = "assistant-" + id;
     followLatest.current = true;
+    setDraft(current => current.trim() === question ? "" : current);
     setUnanswered({ id: assistantId, question, progress: [] });
     try {
       const response = await askQuestion(question, selectedRoomId, {
@@ -259,11 +274,12 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
         router.replace("/login?expired=1");
         return;
       }
+      setDraft(current => current || question);
       setUnanswered(current => current && {
         ...current,
         error: error instanceof ApiError && error.status === 429
           ? "질문이 몰려 잠시 후 다시 시도해 주세요."
-          : error instanceof ApiError && error.status === 503
+          : error instanceof ApiError && [0, 400, 403, 404, 503].includes(error.status)
             ? error.message
             : "튜터가 지금 답할 수 없어요. 잠시 후 다시 시도해 주세요.",
       });
@@ -271,14 +287,6 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
       activeQuestion.current = null;
       saving.current = false;
     }
-  }
-
-  function send(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const question = draft.trim();
-    if (!question || draft.length > limit || composerDisabled) return;
-    setDraft("");
-    void sendQuestion(question);
   }
 
   const waiting = unanswered !== null && !unanswered.error;
@@ -295,29 +303,29 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
     };
   }
 
+  const newChatButton = <NewChatButton disabled={waiting} onClick={() => selectRoom(null)} />;
+
   return (
     <>
-      <SignedInHeader nickname={member.status === "ready" ? member.nickname : "계정"}
-        onNewChat={() => selectRoom(null)} newChatDisabled={waiting} />
+      <AppHeader active="chat" chatRoomId={selectedRoomId} nickname={member.status === "ready" ? member.nickname : "계정"} />
       <main className={historyOpen ? styles.main : styles.mainCollapsed}>
         <aside className={styles.historySidebar} aria-label="지난 대화 목록">
           <div className={styles.historyHeading}>
             {historyOpen && <h2>지난 대화</h2>}
-            <button type="button" aria-label={historyOpen ? "지난 대화 접기" : "지난 대화 펼치기"}
-              aria-expanded={historyOpen} aria-controls="history-list"
-              onClick={() => setHistoryOpen(open => !open)} />
+            {historyOpen && newChatButton}
+            <SidebarToggle expanded={historyOpen} aria-controls="history-list" onClick={() => setHistoryOpen(open => !open)} />
+            {!historyOpen && newChatButton}
           </div>
           <div id="history-list" className={styles.historyList} hidden={!historyOpen}>
             {roomsStatus === "loading" && <p role="status">대화방을 불러오는 중…</p>}
-            {waiting && selectedRoomId === null && <button type="button" disabled className={styles.selectedRoom}><span>{unanswered.question}</span></button>}
+            {waiting && selectedRoomId === null && <ChatHistoryItem disabled aria-current="true">{unanswered.question}</ChatHistoryItem>}
             {rooms.map(room => (
-              <button key={room.id} type="button" aria-current={selectedRoomId === room.id ? "true" : undefined}
-                className={selectedRoomId === room.id ? styles.selectedRoom : undefined}
-                disabled={waiting} title={room.title} onClick={() => selectRoom(room.id)}><span>{room.title}</span></button>
+              <ChatHistoryItem key={room.id} aria-current={selectedRoomId === room.id ? "true" : undefined}
+                disabled={waiting} title={room.title} onClick={() => selectRoom(room.id)}>{room.title}</ChatHistoryItem>
             ))}
-            {hasOlderRooms && <button type="button" disabled={loadingOlderRooms || waiting} onClick={() => void olderRooms()}>
+            {hasOlderRooms && <ChatHistoryItem disabled={loadingOlderRooms || waiting} onClick={() => void olderRooms()}>
               {loadingOlderRooms ? "불러오는 중…" : "대화방 더 보기"}
-            </button>}
+            </ChatHistoryItem>}
             {roomsError && roomsStatus === "ready" && <p role="alert">{roomsError}</p>}
           </div>
         </aside>
@@ -332,10 +340,10 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
             {member.status === "error" && (
               <div className={styles.empty}>
                 <p role="alert">{member.message}</p>
-                <button type="button" className={styles.quietButton} onClick={() => {
+                <Button onClick={() => {
                   setMember({ status: "checking" });
                   setMemberRetry(value => value + 1);
-                }}>다시 확인하기</button>
+                }}>다시 확인하기</Button>
               </div>
             )}
             {authenticated && (roomsStatus === "loading" || history === "loading") && <p className={styles.empty} role="status">대화 기록을 불러오는 중…</p>}
@@ -345,7 +353,7 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
                   <p role="alert">대화 기록을 불러오지 못했어요.</p>
                   <p>새 질문은 계속 보낼 수 있어요.</p>
                 </div>
-                <button type="button" className={styles.quietButton} disabled={waiting} onClick={() => {
+                <Button disabled={waiting} onClick={() => {
                   if (saving.current) return;
                   if (roomsStatus === "error") {
                     setRoomsStatus("loading");
@@ -355,18 +363,18 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
                     setHistory("loading");
                     setReload(value => value + 1);
                   }
-                }}>다시 불러오기</button>
+                }}>다시 불러오기</Button>
               </div>
             )}
             {empty && (
-              <div className={styles.welcome}><h2>무엇을 공부해 볼까요?</h2><p>내 TIL을 바탕으로 궁금한 내용을 물어보세요.</p></div>
+              <div className={styles.welcome}><h2>무엇을 공부해 볼까요?</h2><p>공부하다 궁금했던 개념을 질문해 보세요.</p></div>
             )}
             <div>
               {hasOlder && (
                 <div className={styles.more}>
-                  <button type="button" className={styles.quietButton} onClick={older} disabled={loadingOlder}>
+                  <Button onClick={older} disabled={loadingOlder}>
                     {loadingOlder ? "불러오는 중…" : "이전 대화 더 보기"}
-                  </button>
+                  </Button>
                   {historyError && <p role="alert">{historyError}</p>}
                 </div>
               )}
@@ -375,20 +383,20 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
                   progress={turnProgress[message.id] && progressProps(String(message.id), turnProgress[message.id])} />)}
                 {unanswered && (
                   <>
-                    <li className={styles.userMessage}><span className={styles.srOnly}>나</span><p className={styles.question}>{unanswered.question}</p></li>
+                    <UserMessage>{unanswered.question}</UserMessage>
                     <li className={styles.liveTurn}>
                       {unanswered.progress.length > 0 && <div className={styles.pendingMessage}>
                         <ProgressDetails {...progressProps(unanswered.id, unanswered.progress, true)} />
                       </div>}
-                      {unanswered.partial && <p className={styles.assistantMessage + " " + styles.partial}>{unanswered.partial}</p>}
+                      {unanswered.partial && <ChatBubble sender="tutor"><p className={styles.partial}>{unanswered.partial}</p></ChatBubble>}
                       {unanswered.error ? (
                         <div className={styles.pendingMessage + " " + styles.replyError}>
                           <p role="alert">{unanswered.error}</p>
-                          <button type="button" className={styles.quietButton} disabled={composerDisabled}
-                            onClick={() => void sendQuestion(unanswered.question)}>다시 보내기</button>
+                          <Button disabled={composerDisabled}
+                            onClick={() => void sendQuestion(unanswered.question)}>다시 보내기</Button>
                         </div>
                       ) : !unanswered.partial && unanswered.progress.length === 0 ? (
-                        <p className={styles.pendingMessage + " " + styles.waiting} role="status">답변을 기다리는 중…</p>
+                        <div className={styles.pendingMessage}><TypingIndicator>답변을 기다리는 중</TypingIndicator></div>
                       ) : null}
                     </li>
                   </>
@@ -396,22 +404,9 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
               </ol>
             </div>
           </div>
-          <form className={styles.composer} onSubmit={send}>
-            <div className={styles.composeRow}>
-              <label className={styles.srOnly} htmlFor="question">질문</label>
-              <textarea id="question" rows={1} placeholder="내 TIL에 대해 물어보세요"
-                maxLength={limit} value={draft} disabled={composerDisabled} aria-describedby="question-length"
-                onChange={event => setDraft(event.target.value)}
-                onKeyDown={event => {
-                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                    event.preventDefault();
-                    event.currentTarget.form?.requestSubmit();
-                  }
-                }} />
-              <span className={styles.count} id="question-length">{draft.length} / {limit}</span>
-              <button className={styles.send} type="submit" disabled={composerDisabled || !draft.trim()}>보내기</button>
-            </div>
-          </form>
+          <div className={styles.composer}>
+            <PromptComposer value={draft} onChange={setDraft} onSend={sendQuestion} maxLength={limit} pending={composerDisabled} />
+          </div>
         </section>
       </main>
     </>

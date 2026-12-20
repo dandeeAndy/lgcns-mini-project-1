@@ -3,10 +3,12 @@ import { request } from "./client";
 
 export const tilGateway: TilGateway = {
   categories: () => request("categories"),
-  list: ({ categoryId, q, page }) => {
+  list: ({ categoryId, q, page, from, to }) => {
     const query = new URLSearchParams({ page: String(page) });
     if (q) query.set("q", q);
     if (categoryId !== undefined) query.set("categoryId", String(categoryId));
+    if (from) query.set("from", from);
+    if (to) query.set("to", to);
     return request("tils?" + query);
   },
   detail: id => request("tils/" + id),

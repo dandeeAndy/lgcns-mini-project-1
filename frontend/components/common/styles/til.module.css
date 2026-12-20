@@ -34,14 +34,20 @@
 }
 
 /* 게시글 카드와 튜터 반영 상태 */
+.card,
+.skeleton {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 72px;
+  border-radius: 12px;
+}
+
 .card {
   display: flex;
   align-items: center;
   gap: 14px;
-  min-height: 72px;
   padding: 1px 16px;
   border: 1px solid #e3e6f0;
-  border-radius: 12px;
   color: #18203a;
   text-decoration: none;
 }
@@ -80,9 +86,9 @@
 
 .card p {
   margin: 2px 0 0;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
   color: #667092;
   font-size: 10px;
   line-height: 1.5;
@@ -139,16 +145,104 @@
   font-size: 13px;
 }
 
-/* 과목 필터와 제목 검색 */
+/* 과목 필터와 제목·날짜 검색 */
+.filters {
+  container-type: inline-size;
+  flex-wrap: wrap;
+}
+
+.searchGroup {
+  position: relative;
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  width: 326px;
+  max-width: 100%;
+  margin-left: auto;
+}
+
+@container (max-width: 684px) {
+  .searchGroup {
+    width: 100%;
+    margin-left: 0;
+  }
+}
+
+.searchGroup > div:first-child > span {
+  font-size: 34px;
+}
+
+.searchGroup > span {
+  grid-column: 1 / -1;
+  text-align: right;
+}
+
+.rangeTrigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  background: white;
+  border: 1px solid #d9dde9;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 13px;
+  color: #566080;
+  cursor: pointer;
+}
+
+.rangeTrigger span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rangeTrigger svg {
+  flex: none;
+}
+
+.rangeTrigger[aria-expanded='true'] {
+  border-color: #2f3f86;
+}
+
+.rangePanel:not([hidden]) {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 5;
+  display: grid;
+  gap: 10px;
+  width: min(284px, 100%);
+  box-sizing: border-box;
+  padding: 14px;
+  background: white;
+  border: 1px solid #d9dde9;
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgb(24 32 58 / 12%);
+}
+
+.rangePanel button {
+  justify-self: end;
+}
+
+.dateField {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
 .chips {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
 }
 
-.search {
-  max-width: 230px;
-}
+
 
 /* 목록과 빈 화면 */
 .cards {
@@ -181,6 +275,41 @@
 }
 
 /* 로딩 및 오류 상태 */
+.empty > .loading {
+  min-height: 0;
+}
+
+.loading {
+  display: grid;
+  place-items: center;
+  place-content: center;
+  gap: 14px;
+  min-height: 456px;
+  margin: 0;
+  color: #667092;
+  font-size: 16px;
+}
+
+.spinner {
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  border: 3px solid #e3e6f0;
+  border-top-color: #2f3f86;
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+
 .state {
   padding: 48px 16px;
   text-align: center;
@@ -189,8 +318,6 @@
 }
 
 .skeleton {
-  height: 72px;
-  border-radius: 12px;
   background: linear-gradient(100deg,#f6f7fb 30%,#eef0fa 50%,#f6f7fb 70%);
   background-size: 200% 100%;
   animation: pulse 1.5s infinite;
@@ -351,10 +478,6 @@
   .filters,
   .footer {
     flex-wrap: wrap;
-  }
-
-  .search {
-    max-width: none;
   }
 
   .metaFields {

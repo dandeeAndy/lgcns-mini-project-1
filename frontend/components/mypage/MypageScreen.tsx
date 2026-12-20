@@ -6,6 +6,7 @@ import { FormField, Input } from '../common/Controls';
 import { InfoRow, Toast } from '../common/Feedback';
 import { useMypageIntegration } from './MypageProvider';
 import { useMypageMember } from './MypageShell';
+import { WithdrawButton } from './WithdrawButton';
 import { NICKNAME_HINT, errorMessage, nicknameFieldError, statusOf, validateNickname } from './types';
 import styles from './mypage.module.css';
 
@@ -76,6 +77,7 @@ export function MypageScreen() {
       </form>
 
       <div className={styles.actions}>
+        <WithdrawButton />
         <Button onClick={onLogout}>로그아웃</Button>
       </div>
     </div>

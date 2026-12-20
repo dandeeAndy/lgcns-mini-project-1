@@ -1,0 +1,6 @@
+.main { min-height: calc(100dvh - 56px); padding: 32px 16px; background: var(--background); }
+.card, .wideCard { width: 100%; max-width: 360px; margin: 0 auto; padding: 24px; display: grid; gap: 12px; background: var(--surface); border-radius: 12px; }
+.wideCard { max-width: 720px; }
+.heading { display: grid; gap: 4px; }
+.heading h1 { font-size: 1.45rem; }
+.heading p { color: var(--muted); font-size: .8rem; }

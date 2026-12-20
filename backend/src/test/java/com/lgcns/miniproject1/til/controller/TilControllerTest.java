@@ -101,7 +101,7 @@ class TilControllerTest {
             TilDTO.SimpleResponse card = TilDTO.SimpleResponse.builder()
                     .id(10L).categoryId(3L).categoryName("DB").title("JPA 연관관계와 N+1")
                     .preview("## 문제").studyDate(LocalDate.of(2026, 12, 3)).build();
-            given(tilService.getMyTils(eq(1L), eq(3L), eq("JPA"), any(Pageable.class)))
+            given(tilService.getMyTils(eq(1L), eq(3L), eq("JPA"), isNull(), isNull(), any(Pageable.class)))
                     .willReturn(new PageImpl<>(List.of(card), PageRequest.of(1, 10), 11));
 
             mockMvc.perform(get("/api/tils").with(loginAs(1L))
@@ -117,14 +117,14 @@ class TilControllerTest {
                     .andExpect(jsonPath("$.data.totalPages").value(2));
 
             ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
-            verify(tilService).getMyTils(eq(1L), eq(3L), eq("JPA"), captor.capture());
+            verify(tilService).getMyTils(eq(1L), eq(3L), eq("JPA"), isNull(), isNull(), captor.capture());
             assertPageable(captor.getValue(), 1);
         }
 
         @Test
         @DisplayName("조건이 없으면 0페이지부터 조회한다")
         void getMyTils_default() throws Exception {
-            given(tilService.getMyTils(eq(1L), isNull(), isNull(), any(Pageable.class)))
+            given(tilService.getMyTils(eq(1L), isNull(), isNull(), isNull(), isNull(), any(Pageable.class)))
                     .willReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
 
             mockMvc.perform(get("/api/tils").with(loginAs(1L)))
@@ -132,8 +132,47 @@ class TilControllerTest {
                     .andExpect(jsonPath("$.data.content", hasSize(0)));
 
             ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
-            verify(tilService).getMyTils(eq(1L), isNull(), isNull(), captor.capture());
+            verify(tilService).getMyTils(eq(1L), isNull(), isNull(), isNull(), isNull(), captor.capture());
             assertPageable(captor.getValue(), 0);
+        }
+
+        @Test
+        @DisplayName("학습 날짜 범위 from·to 를 LocalDate 로 바꿔 넘긴다")
+        void getMyTils_dateRange() throws Exception {
+            given(tilService.getMyTils(eq(1L), isNull(), isNull(),
+                    eq(LocalDate.of(2026, 12, 1)), eq(LocalDate.of(2026, 12, 7)), any(Pageable.class)))
+                    .willReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
+
+            mockMvc.perform(get("/api/tils").with(loginAs(1L))
+                            .param("from", "2026-12-01").param("to", "2026-12-07"))
+                    .andExpect(status().isOk());
+
+            verify(tilService).getMyTils(eq(1L), isNull(), isNull(),
+                    eq(LocalDate.of(2026, 12, 1)), eq(LocalDate.of(2026, 12, 7)), any(Pageable.class));
+        }
+
+        @Test
+        @DisplayName("날짜 형식이 틀리면 Service 를 부르지 않고 400 INVALID_INPUT")
+        void getMyTils_badDate() throws Exception {
+            mockMvc.perform(get("/api/tils").with(loginAs(1L)).param("from", "2026/12/01"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.success").value(false))
+                    .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+            verify(tilService, never()).getMyTils(any(), any(), any(), any(), any(), any());
+        }
+
+        @Test
+        @DisplayName("시작 날짜가 끝 날짜보다 늦으면 400 이고 data.errors.to 에 문구가 담긴다")
+        void getMyTils_fromAfterTo() throws Exception {
+            given(tilService.getMyTils(eq(1L), isNull(), isNull(), any(), any(), any(Pageable.class)))
+                    .willThrow(BusinessException.ofField(ErrorCode.INVALID_INPUT, "to"));
+
+            mockMvc.perform(get("/api/tils").with(loginAs(1L))
+                            .param("from", "2026-12-15").param("to", "2026-12-03"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+                    .andExpect(jsonPath("$.data.errors.to").exists());
         }
 
         private void assertPageable(Pageable pageable, int expectedPage) {
@@ -236,13 +275,25 @@ class TilControllerTest {
         }
 
         @Test
-        @DisplayName("본문이 20,000자를 넘으면 400")
+        @DisplayName("한글 본문 20,000자는 검사를 통과해 201")
+        void createTil_maxKoreanContent() throws Exception {
+            given(tilService.createTil(eq(1L), any(TilDTO.Request.class))).willReturn(jpaResponse());
+
+            mockMvc.perform(post("/api/tils").with(loginAs(1L))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body("제목", "가".repeat(20_000), 3, "2026-12-03")))
+                    .andExpect(status().isCreated());
+        }
+
+        @Test
+        @DisplayName("본문이 20,000자를 넘으면 400 이고 서비스를 부르지 않는다")
         void createTil_tooLongContent() throws Exception {
             mockMvc.perform(post("/api/tils").with(loginAs(1L))
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(body("제목", "a".repeat(20001), 3, "2026-12-03")))
+                            .content(body("제목", "가".repeat(20_001), 3, "2026-12-03")))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.data.errors.content").exists());
+                    .andExpect(jsonPath("$.data.errors.content").value("본문은 1자 이상 20,000자 이하로 입력하세요."));
+            verify(tilService, never()).createTil(any(), any());
         }
 
         @Test

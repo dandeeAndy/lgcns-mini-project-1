@@ -30,6 +30,7 @@ public enum ErrorCode {
     PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "비밀번호가 일치하지 않습니다."),
     ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND, "입력한 이메일로 가입한 계정이 없어요. 이메일을 다시 확인해 주세요."),
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다."),
+    WRONG_PASSWORD(HttpStatus.BAD_REQUEST, "비밀번호가 맞지 않습니다."), // 탈퇴 확인. 401이면 화면이 로그인이 끝난 줄 알고 로그아웃시키므로 400
 
     // ===== 과목 =====
     CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "과목을 찾을 수 없습니다."),

@@ -54,10 +54,10 @@ flowchart LR
 | TIL 색인 (저장·수정) | TIL 저장·수정 커밋 → Spring → AI `POST /internal/index` → 분할(조각마다 `[제목 / 날짜]`) → 임베딩 → PGvector에서 같은 postId의 예전 조각을 지우고 새 조각 저장 → 204를 받으면 Spring이 `indexed_at` 기록 | 색인이 실패해도 글 저장은 되돌리지 않고 `indexed_at`을 비워 둠. Spring이 기동할 때 다시 색인 |
 | 색인 삭제 | TIL 삭제 커밋 → Spring → AI `DELETE /internal/index/{postId}` → PGvector에서 그 글의 조각 삭제 | 조각이 없어도 204라서 다시 불러도 결과가 같음 |
 | 내용 질문 (RAG) | 챗봇 → Spring `POST /api/chat`(JWT 확인) → AI `POST /internal/chat`(memberId, question, history) → ChatOpenAI가 검색 Tool `search_my_tils`를 부름(AI 서비스가 `member_id` 필터를 묶음, 필요하면 검색어를 바꿔 다시 찾음) → 답변, AI 서비스가 검색 결과로 출처를 붙임 → Spring이 대화 기록 저장 | 다시 찾아도 근거가 없으면 기록이 없다고 응답. 검색할지와 몇 번 찾을지는 모델이 정하고, 반복 상한은 AI 서비스가 정함 |
-| 기록 질문 (Tool) | 챗봇 → Spring `POST /api/chat` → AI `POST /internal/chat` → `@tool` → MariaDB 읽기 전용 조회 → 답변 → Spring이 대화 기록 저장 | AI 서비스는 요청마다 memberId를 묶은 Tool을 만들고, LLM이 채우는 Tool 인자에는 memberId를 넣지 않음 |
+| 기록 질문 (Tool) | 챗봇 → Spring `POST /api/chat` → AI `POST /internal/chat` → `@tool` → MariaDB 읽기 전용 조회 → 답변 → Spring이 대화 기록 저장 | AI 서비스는 요청마다 memberId를 그래프 실행 문맥으로 Tool에 넘기고, LLM이 채우는 Tool 인자에는 memberId를 넣지 않음 |
 | 비밀번호 재설정 | 화면 → Spring `POST /api/auth/password-reset/request` → 보안키 해시 저장 → 메일 발송 → `confirm`으로 새 비밀번호 저장 | 보안키는 30분, 한 번만 쓸 수 있음 |
 
-RAG 검색 Tool(`search_my_tils`)과 색인 API는 #20으로 `develop`에 들어왔고, 기록 조회 Tool 2개는 AI 4단계에서 들어옵니다. Spring 쪽 색인 리스너는 `feature/be2-til-index` 브랜치에 있습니다.
+RAG 검색 Tool(`search_my_tils`), 기록 조회 Tool 2개, 색인 API(#20·#28)와 Spring 색인 리스너(#26·#29)는 모두 `develop`에 들어왔습니다. 튜터의 질문 처리는 #44부터 LangChain `create_agent`가 만든 LangGraph 그래프가 돌립니다.
 
 ## 접근 정책
 

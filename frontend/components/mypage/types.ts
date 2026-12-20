@@ -7,14 +7,16 @@ export interface Member {
 }
 
 /**
- * 마이페이지 백엔드 호출. 실제 연결은 FE1의 lib/api로 만들어 MypageProvider에 넘겨 주세요.
+ * 마이페이지 백엔드 호출. 실제 연결은 AuthenticatedMypage가 FE1의 lib/api로 만들어 MypageProvider에 넘긴다.
  * - me(): GET /api/members/me
  * - changeNickname(nickname): PATCH /api/members/me/nickname {nickname} → 바뀐 내 정보
+ * - withdraw(password): POST /api/members/me/withdraw {password} → 204 (비밀번호가 틀리면 400, fields.password)
  * 실패하면 { status, fields } 모양으로 던집니다 (fields 예: { nickname: '이미 사용 중인 닉네임입니다' }).
  */
 export interface MypageGateway {
   me(): Promise<Member>;
   changeNickname(nickname: string): Promise<Member>;
+  withdraw(password: string): Promise<void>;
 }
 
 export const NICKNAME_MIN = 2;
@@ -38,12 +40,18 @@ export function statusOf(error: unknown): number | undefined {
     ? error.status : undefined;
 }
 
+/** 서버가 준 칸별 오류 문구 중 한 칸 (예: nickname, password) */
+export function fieldError(error: unknown, field: string): string {
+  if (typeof error !== 'object' || error === null || !('fields' in error)) return '';
+  const fields: unknown = error.fields;
+  if (typeof fields !== 'object' || fields === null) return '';
+  const message = (fields as Record<string, unknown>)[field];
+  return typeof message === 'string' ? message : '';
+}
+
 /** 서버가 준 칸별 오류 문구 중 닉네임 칸 */
 export function nicknameFieldError(error: unknown): string {
-  if (typeof error !== 'object' || error === null || !('fields' in error)) return '';
-  const fields = error.fields;
-  if (typeof fields !== 'object' || fields === null || !('nickname' in fields)) return '';
-  return typeof fields.nickname === 'string' ? fields.nickname : '';
+  return fieldError(error, 'nickname');
 }
 
 export function errorMessage(error: unknown): string {
