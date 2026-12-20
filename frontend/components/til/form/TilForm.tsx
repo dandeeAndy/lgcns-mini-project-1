@@ -1,5 +1,7 @@
 'use client';
 
+import { PageLoading } from '../../common/PageLoading';
+
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { ConfirmDialog } from '../../common/ConfirmDialog';
@@ -63,7 +65,7 @@ export function TilForm({ id }: { id?: number }) {
     }
   }
   if(id!==undefined&&(!Number.isInteger(id)||id<1))return <p role="alert">글을 찾을 수 없습니다.</p>;
-  if(loading)return <div role="status" className={styles.loading}>입력 화면을 불러오는 중…</div>;
+  if (loading) return <PageLoading>입력 화면을 불러오는 중…</PageLoading>;
   if(loadError)return <div role="alert" className={styles.state}><p>{loadError}</p><Button onClick={()=>{setLoading(true);setLoadError('');setRetry(v=>v+1);}}>다시 시도</Button></div>;
   return <form ref={formRef} className={styles.form} onSubmit={submit} noValidate aria-busy={pending}>
     <h1>{id===undefined?'새 TIL 쓰기':'TIL 수정'}</h1>

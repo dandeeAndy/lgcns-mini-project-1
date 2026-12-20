@@ -3,9 +3,8 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends, Header, Request
-from langchain_core.language_models import BaseChatModel
 
-from til_ai.agents.tutor.resources import TutorResources
+from til_ai.agents.tutor.agent import TutorGraph
 from til_ai.config import Settings, get_settings
 from til_ai.errors import ErrorCode, ServiceError
 from til_ai.retrieval.vector_store import ChunkTable
@@ -26,13 +25,6 @@ def verify_internal_token(
         raise ServiceError(ErrorCode.INTERNAL_UNAUTHORIZED, "내부 호출 토큰이 맞지 않습니다.")
 
 
-async def get_chat_model(request: Request) -> BaseChatModel:
-    return request.app.state.chat_model
-
-
-ChatModelDep = Annotated[BaseChatModel, Depends(get_chat_model)]
-
-
 async def get_chunk_table(request: Request) -> ChunkTable:
     return request.app.state.chunk_table
 
@@ -40,11 +32,11 @@ async def get_chunk_table(request: Request) -> ChunkTable:
 ChunkTableDep = Annotated[ChunkTable, Depends(get_chunk_table)]
 
 
-async def get_tutor_resources(request: Request) -> TutorResources:
-    return request.app.state.tutor_resources
+async def get_tutor_graph(request: Request) -> TutorGraph:
+    return request.app.state.tutor_graph
 
 
-TutorResourcesDep = Annotated[TutorResources, Depends(get_tutor_resources)]
+TutorGraphDep = Annotated[TutorGraph, Depends(get_tutor_graph)]
 
 
 async def get_now() -> datetime:

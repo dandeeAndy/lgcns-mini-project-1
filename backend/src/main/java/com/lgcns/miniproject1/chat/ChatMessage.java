@@ -49,7 +49,7 @@ public class ChatMessage {
     @Column(name = "sources", columnDefinition = "TEXT")
     private String sources;
 
-    // 답에 Tool을 썼으면 그 이름(예: "내 TIL 목록 조회"). 안 썼으면 null.
+    // Tool 표시 이름 자리. AI 서비스가 Tool 이름을 보내지 않기로 해서(이슈 #24) 지금은 늘 null이다.
     @Column(name = "tool_name", length = 50)
     private String toolName;
 

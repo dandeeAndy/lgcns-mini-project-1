@@ -191,7 +191,7 @@ export function AuthForm({ mode, notice }: {
           </nav>
         </>}
         <div className={styles.actions}>
-          {joining && <ButtonLink size="large" href="/login">로그인으로</ButtonLink>}
+          {joining && <ButtonLink size="large" href="/login">로그인</ButtonLink>}
           <Button size="large" variant="primary" type="submit" disabled={!canSubmit}>
             {pending ? (joining ? "가입하는 중…" : "로그인하는 중…") : joining ? "가입하기" : "로그인"}
           </Button>

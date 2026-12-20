@@ -123,3 +123,8 @@
 .withdrawField {
   margin-top: 12px;
 }
+
+/* 로딩: 흰 카드 높이를 본문 카드와 비슷하게 맞춰 내용이 들어올 때 화면이 덜 움직이게 한다 */
+.loadingCard > [role="status"] {
+  min-height: 250px;
+}

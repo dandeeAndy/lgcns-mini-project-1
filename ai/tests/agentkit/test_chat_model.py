@@ -3,14 +3,21 @@ import json
 import logging
 import time
 from collections.abc import AsyncIterator, Callable
+from typing import Any
 
 import httpx
 import pytest
-from langchain_core.messages import HumanMessage
+from langchain_core.callbacks import AsyncCallbackHandler
+from langchain_core.messages import BaseMessage, HumanMessage
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
-from til_ai.agentkit.chat_model import build_chat_model, close_chat_model, stream_model_call
+from til_ai.agentkit.chat_model import (
+    build_chat_model,
+    close_chat_model,
+    model_call_errors,
+    warn_if_cut,
+)
 from til_ai.config import Settings
 from til_ai.errors import ErrorCode, ServiceError
 
@@ -24,6 +31,7 @@ def fake_openai(handler: Handler, **options: float) -> ChatOpenAI:
         model="gpt-4o-mini",
         api_key=SecretStr("sk-test"),
         max_retries=0,
+        streaming=True,
         stream_usage=True,
         http_async_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
         **options,
@@ -93,13 +101,26 @@ def stream_of(stream: httpx.AsyncByteStream) -> Handler:
     )
 
 
-def ask(model: ChatOpenAI) -> list[str]:
-    """한 차례 호출에서 받은 조각의 글을 모은다. 글이 없는 조각은 빈 문자열로 남는다."""
+class TokenCollector(AsyncCallbackHandler):
+    """스트림으로 받은 글 조각을 모은다. 그래프가 글을 오는 대로 내보낼 때 쓰는 길과 같다."""
 
-    async def collect() -> list[str]:
-        return [chunk.text async for chunk in stream_model_call(model, [HumanMessage("질문")])]
+    def __init__(self) -> None:
+        self.tokens: list[str] = []
 
-    return asyncio.run(collect())
+    async def on_llm_new_token(self, token: str, **kwargs: Any) -> None:
+        self.tokens.append(token)
+
+
+def ask(model: ChatOpenAI) -> tuple[BaseMessage, list[str]]:
+    """그래프의 모델 노드처럼 `ainvoke`로 한 차례 불러, 답과 스트림으로 받은 글 조각을 돌려준다."""
+    collector = TokenCollector()
+
+    async def call() -> BaseMessage:
+        with model_call_errors():
+            return await model.ainvoke([HumanMessage("질문")], config={"callbacks": [collector]})
+
+    reply = asyncio.run(call())
+    return reply, texts(collector.tokens)
 
 
 def texts(pieces: list[str]) -> list[str]:
@@ -125,6 +146,7 @@ def test_build_chat_model_uses_settings():
     assert model.max_tokens == 123
     assert model.request_timeout == 5
     assert model.max_retries == 0
+    assert model.streaming is True
     assert model.stream_chunk_timeout == 7
     assert model.stream_usage is True
     assert model.openai_api_key.get_secret_value() == "sk-test"
@@ -152,13 +174,16 @@ def test_close_chat_model_closes_async_connections():
     assert model.root_async_client.is_closed()
 
 
-def test_stream_model_call_yields_text_pieces_in_order():
+def test_model_call_streams_text_pieces_in_order():
     model = fake_openai(streamed("N+1은 ", "반복 조회 ", "문제입니다."))
 
-    assert texts(ask(model)) == ["N+1은 ", "반복 조회 ", "문제입니다."]
+    reply, pieces = ask(model)
+
+    assert pieces == ["N+1은 ", "반복 조회 ", "문제입니다."]
+    assert reply.text == "N+1은 반복 조회 문제입니다."
 
 
-def test_stream_model_call_yields_tool_call_chunks_without_text():
+def test_model_call_reads_streamed_tool_call():
     tool_call = {"index": 0, "id": "call_1", "type": "function"}
     body = (
         chunk(
@@ -173,13 +198,9 @@ def test_stream_model_call_yields_tool_call_chunks_without_text():
         lambda _: httpx.Response(200, content=body, headers={"content-type": "text/event-stream"})
     )
 
-    async def collect() -> list:
-        return [piece async for piece in stream_model_call(model, [HumanMessage("질문")])]
+    reply, pieces = ask(model)
 
-    pieces = asyncio.run(collect())
-    reply = pieces[0] + pieces[1:]
-
-    assert texts([piece.text for piece in pieces]) == []
+    assert pieces == []
     assert reply.tool_calls == [
         {"name": "search_my_tils", "args": {"query": "N+1"}, "id": "call_1", "type": "tool_call"}
     ]
@@ -196,14 +217,14 @@ def test_stream_model_call_yields_tool_call_chunks_without_text():
     ],
     ids=["rate-limit", "quota-exhausted", "bad-key", "server-error", "broken-mid-stream"],
 )
-def test_stream_model_call_turns_openai_errors_into_service_errors(handler, code):
+def test_model_call_errors_turn_openai_errors_into_service_errors(handler, code):
     with pytest.raises(ServiceError) as caught:
         ask(fake_openai(handler))
 
     assert caught.value.code is code
 
 
-def test_stream_model_call_gives_up_when_only_keepalives_arrive():
+def test_model_call_gives_up_when_only_keepalives_arrive():
     started = time.monotonic()
 
     with pytest.raises(ServiceError) as caught:
@@ -222,13 +243,26 @@ def test_stream_model_call_gives_up_when_only_keepalives_arrive():
     ],
     ids=["empty", "refusal", "content-filter"],
 )
-def test_stream_model_call_leaves_empty_reply_to_caller(handler):
-    assert texts(ask(fake_openai(handler))) == []
+def test_model_call_leaves_empty_reply_to_caller(handler):
+    reply, pieces = ask(fake_openai(handler))
+
+    assert (reply.text, pieces) == ("", [])
 
 
-def test_stream_model_call_warns_when_reply_is_cut_at_max_tokens(caplog):
+def test_warn_if_cut_warns_when_reply_is_cut_at_max_tokens(caplog):
+    reply, pieces = ask(fake_openai(streamed("N+1은 ", "반복", finish_reason="length")))
+
     with caplog.at_level(logging.WARNING):
-        pieces = ask(fake_openai(streamed("N+1은 ", "반복", finish_reason="length")))
+        warn_if_cut(reply)
 
-    assert texts(pieces) == ["N+1은 ", "반복"]
+    assert pieces == ["N+1은 ", "반복"]
     assert "chat_max_tokens" in caplog.text
+
+
+def test_warn_if_cut_stays_quiet_for_finished_reply(caplog):
+    reply, _ = ask(fake_openai(streamed("답")))
+
+    with caplog.at_level(logging.WARNING):
+        warn_if_cut(reply)
+
+    assert caplog.text == ""

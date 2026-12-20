@@ -1,50 +1,67 @@
 import asyncio
+from collections.abc import Callable
 from datetime import date
+from typing import Any
 
+from fakes import tool_call_with_context
 from langchain_core.messages import ToolMessage
-from langchain_core.messages.tool import tool_call
 from langchain_core.tools import BaseTool
 
+from til_ai.agents.tutor.context import TutorContext
 from til_ai.agents.tutor.resources import TutorResources
+from til_ai.agents.tutor.schemas import SEARCHING
 from til_ai.agents.tutor.tools.category_count import (
     CATEGORY_COUNT_TOOL,
     NO_TILS_YET,
     category_counts_for_model,
     make_category_count_tool,
 )
-from til_ai.agents.tutor.tools.spec import ToolContext
-from til_ai.config import Settings
 from til_ai.db.til_posts import CategoryCount
 
 
-def count_tool(resources: TutorResources, settings: Settings, *, member_id: int = 7) -> BaseTool:
-    return make_category_count_tool(
-        ToolContext(
-            member_id=member_id, today=date(2026, 12, 17), resources=resources, settings=settings
-        )
-    )
+def count_tool(resources: TutorResources) -> BaseTool:
+    return make_category_count_tool(resources.til_posts)
 
 
-def call_count(tool: BaseTool) -> ToolMessage:
-    return asyncio.run(tool.ainvoke(tool_call(name=CATEGORY_COUNT_TOOL, args={}, id="call_1")))
+def call_count(
+    tool: BaseTool,
+    *,
+    member_id: int = 7,
+    stream_writer: Callable[[Any], None] = lambda _: None,
+) -> ToolMessage:
+    context = TutorContext(member_id=member_id, today=date(2026, 12, 17))
+    call = tool_call_with_context(CATEGORY_COUNT_TOOL, {}, context, stream_writer=stream_writer)
+    return asyncio.run(tool.ainvoke(call))
 
 
-def test_count_tool_takes_no_arguments(resources, settings):
-    schema = count_tool(resources, settings).tool_call_schema.model_json_schema()
+def test_count_tool_takes_no_arguments(resources):
+    schema = count_tool(resources).tool_call_schema.model_json_schema()
 
     assert schema.get("properties", {}) == {}
 
 
-def test_count_tool_counts_only_bound_member(resources, fake_til_posts, settings):
-    call_count(count_tool(resources, settings, member_id=8))
+def test_count_tool_sends_searching_progress_before_counting(resources, fake_til_posts):
+    sent: list[tuple[object, int]] = []
+
+    call_count(
+        count_tool(resources),
+        stream_writer=lambda event: sent.append((event, len(fake_til_posts.calls))),
+    )
+
+    assert sent == [(SEARCHING, 0)]
+    assert len(fake_til_posts.calls) == 1
+
+
+def test_count_tool_counts_only_member_in_context(resources, fake_til_posts):
+    call_count(count_tool(resources), member_id=8)
 
     assert fake_til_posts.calls == [("count_by_category", {"member_id": 8})]
 
 
-def test_count_tool_answers_counts_with_total(resources, fake_til_posts, settings):
+def test_count_tool_answers_counts_with_total(resources, fake_til_posts):
     fake_til_posts.counts = [CategoryCount("Spring", 3), CategoryCount("Java", 2)]
 
-    message = call_count(count_tool(resources, settings))
+    message = call_count(count_tool(resources))
 
     assert message.status == "success"
     assert message.content == (

@@ -1,5 +1,6 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from typing import Any
 
 import pytest
 from fastapi import APIRouter
@@ -8,7 +9,7 @@ from langchain_core.embeddings import Embeddings
 
 from til_ai import main
 from til_ai.agents.tutor.resources import TutorResources
-from til_ai.api.dependencies import ChatModelDep, ChunkTableDep, TutorResourcesDep
+from til_ai.api.dependencies import ChunkTableDep, TutorGraphDep
 from til_ai.config import Settings
 from til_ai.db.til_posts import TilPosts
 
@@ -16,15 +17,30 @@ state_router = APIRouter()
 
 
 @state_router.get("/state")
-def state(
-    model: ChatModelDep, table: ChunkTableDep, resources: TutorResourcesDep
-) -> dict[str, object]:
-    return {
-        "model": type(model).__name__,
-        "table": type(table).__name__,
-        "tutor_table_is_table": resources.chunk_table is table,
-        "til_posts": type(resources.til_posts).__name__,
-    }
+def state(graph: TutorGraphDep, table: ChunkTableDep) -> dict[str, object]:
+    return {"graph": type(graph).__name__, "table": type(table).__name__}
+
+
+class Recorder:
+    """감싼 함수를 그대로 부르고, 받은 인자와 돌려준 값을 남긴다."""
+
+    def __init__(self, func: Callable[..., Any]) -> None:
+        self.func = func
+        self.calls: list[tuple[Any, ...]] = []
+        self.results: list[Any] = []
+
+    def __call__(self, *args: Any) -> Any:
+        result = self.func(*args)
+        self.calls.append(args)
+        self.results.append(result)
+        return result
+
+
+def record(monkeypatch: pytest.MonkeyPatch, name: str) -> Recorder:
+    """`main`이 부르는 `name` 함수를 `Recorder`로 바꾼다."""
+    recorder = Recorder(getattr(main, name))
+    monkeypatch.setattr(main, name, recorder)
+    return recorder
 
 
 class FakeTable:
@@ -71,24 +87,26 @@ class TilDbOpener:
             self.closed = True
 
 
-def test_lifespan_opens_model_and_table_then_closes_them(monkeypatch):
+def test_lifespan_builds_tutor_graph_once_then_closes_model_and_table(monkeypatch):
     use_settings(monkeypatch, openai_api_key="sk-test")
     opener = TableOpener()
     monkeypatch.setattr(main, "open_chunk_table", opener)
+    models = record(monkeypatch, "build_chat_model")
+    graphs = record(monkeypatch, "build_tutor_graph")
     app = main.create_app()
     app.include_router(state_router)
 
     with TestClient(app) as client:
-        res = client.get("/state")
-        model = app.state.chat_model
+        first = client.get("/state")
+        second = client.get("/state")
+        table = app.state.chunk_table
         assert not opener.closed
 
-    assert res.json() == {
-        "model": "ChatOpenAI",
-        "table": "FakeTable",
-        "tutor_table_is_table": True,
-        "til_posts": "TilPosts",
-    }
+    assert first.json() == second.json() == {"graph": "CompiledStateGraph", "table": "FakeTable"}
+    [(model, resources, _)] = graphs.calls
+    assert model is models.results[0]
+    assert type(model).__name__ == "ChatOpenAI"
+    assert resources.chunk_table is table
     assert opener.closed
     assert model.root_async_client.is_closed()
     assert opener.embeddings.http_async_client.is_closed
@@ -107,12 +125,14 @@ def test_startup_fails_and_closes_clients_when_table_cannot_open(monkeypatch):
     use_settings(monkeypatch, openai_api_key="sk-test")
     opener = TableOpener(error=RuntimeError("PGvector에 연결하지 못했습니다."))
     monkeypatch.setattr(main, "open_chunk_table", opener)
+    models = record(monkeypatch, "build_chat_model")
     app = main.create_app()
 
     with pytest.raises(RuntimeError, match="PGvector"), TestClient(app):
         pass
 
-    assert app.state.chat_model.root_async_client.is_closed()
+    [model] = models.results
+    assert model.root_async_client.is_closed()
     assert opener.embeddings.http_async_client.is_closed
 
 
@@ -121,11 +141,13 @@ def test_lifespan_builds_record_lookup_on_til_db_then_closes_it(monkeypatch):
     monkeypatch.setattr(main, "open_chunk_table", TableOpener())
     opener = TilDbOpener()
     monkeypatch.setattr(main, "open_til_db", opener)
+    graphs = record(monkeypatch, "build_tutor_graph")
     app = main.create_app()
 
     with TestClient(app):
-        resources: TutorResources = app.state.tutor_resources
         assert not opener.closed
 
+    [(_, resources, _)] = graphs.calls
+    assert isinstance(resources, TutorResources)
     assert resources.til_posts == TilPosts(engine=opener.engine, timeout_seconds=1.5)  # type: ignore[arg-type]
     assert opener.closed
