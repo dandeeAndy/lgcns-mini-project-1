@@ -67,7 +67,7 @@ class Settings(BaseSettings):
     chunk_size: PositiveInt = 600
     chunk_overlap: NonNegativeInt = 80
     retrieval_k: PositiveInt = 4
-    retrieval_score_threshold: float = Field(default=0.3, ge=0.0, le=1.0)
+    retrieval_score_threshold: float = Field(default=0.33, ge=0.0, le=1.0)
 
     vector_db_host: str = "localhost"
     vector_db_port: int = 5432
