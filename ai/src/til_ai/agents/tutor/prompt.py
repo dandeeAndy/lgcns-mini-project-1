@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from datetime import date, timedelta
 from pathlib import Path
 
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_core.prompts import PromptTemplate
 
 from til_ai.agents.tutor.schemas import ChatTurn
@@ -14,6 +14,9 @@ PROMPT_PATH = Path(__file__).with_name("prompt.md")
 TUTOR_PROMPT = PromptTemplate.from_template(PROMPT_PATH.read_text(encoding="utf-8"))
 
 WEEKDAYS = "월화수목금토일"
+
+HISTORY_TAG = "previous_questions"
+"""앞 질문들을 감싸는 태그. 이번 질문과 앞 질문의 경계를 모델이 알 수 있게 한다."""
 
 
 def system_prompt(today: date) -> SystemMessage:
@@ -36,11 +39,20 @@ def day_text(day: date) -> str:
 
 
 def build_messages(question: str, history: Sequence[ChatTurn]) -> list[BaseMessage]:
-    """앞 대화, 질문 순서로 메시지를 만든다. 시스템 프롬프트는 그래프가 앞에 붙인다."""
-    return [*(_history_message(turn) for turn in history), HumanMessage(question)]
+    """앞 대화의 사용자 질문, 이번 질문 순서로 메시지를 만든다.
+
+    시스템 프롬프트는 그래프가 앞에 붙인다.
+
+    앞 대화의 튜터 답은 넣지 않는다. 모델이 튜터 답의 내용을 이번에 찾은 조각보다 앞세워
+    되풀이하기 때문이다. 앞 질문은 이번 질문이 가리키는 주제를 알려 주는 자료로 묶는다.
+    """
+    asked = [turn.content for turn in history if turn.role == "user"]
+    messages: list[BaseMessage] = []
+    if asked:
+        messages.append(HumanMessage(history_block(asked)))
+    messages.append(HumanMessage(question))
+    return messages
 
 
-def _history_message(turn: ChatTurn) -> BaseMessage:
-    if turn.role == "user":
-        return HumanMessage(turn.content)
-    return AIMessage(turn.content)
+def history_block(asked: Sequence[str]) -> str:
+    return "\n".join([f"<{HISTORY_TAG}>", *(f"- {text}" for text in asked), f"</{HISTORY_TAG}>"])
