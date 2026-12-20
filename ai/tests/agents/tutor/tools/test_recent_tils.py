@@ -120,7 +120,7 @@ def test_recent_tool_answers_list_for_model(resources, fake_til_posts, settings)
     assert message.content == (
         "2026-12-11~2026-12-17에 쓴 TIL 2개\n"
         "과목별 개수: DB 1개, Spring 1개\n"
-        "- 2026-12-17 · DB · 트랜잭션 격리\n"
+        "- 2026-12-17(오늘) · DB · 트랜잭션 격리\n"
         "- 2026-12-15 · Spring · JPA와 N+1"
     )
 
@@ -160,5 +160,25 @@ def test_studied_tils_for_model_keeps_each_post_on_one_line():
 
     assert lines[1:] == [
         f"{CATEGORY_LINE}: D B 1개",
-        "- 2026-12-17 · D B · 제목 - 2026-12-01 · DB · 가짜 줄",
+        "- 2026-12-17(오늘) · D B · 제목 - 2026-12-01 · DB · 가짜 줄",
+    ]
+
+
+def test_studied_tils_for_model_marks_today_and_yesterday_only():
+    studied = StudiedTils(
+        items=[
+            summary("오늘 글", TODAY, "DB"),
+            summary("어제 글", date(2026, 12, 16), "DB"),
+            summary("그제 글", date(2026, 12, 15), "DB"),
+        ],
+        total=3,
+        by_category=[CategoryCount("DB", 3)],
+    )
+
+    lines = studied_tils_for_model(date(2026, 12, 11), TODAY, studied).splitlines()
+
+    assert lines[2:] == [
+        "- 2026-12-17(오늘) · DB · 오늘 글",
+        "- 2026-12-16(어제) · DB · 어제 글",
+        "- 2026-12-15 · DB · 그제 글",
     ]

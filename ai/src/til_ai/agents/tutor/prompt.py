@@ -17,14 +17,15 @@ WEEKDAYS = "월화수목금토일"
 
 
 def system_prompt(today: date) -> SystemMessage:
-    """오늘을 적은 시스템 프롬프트.
+    """오늘, 어제, 이번 주 월요일을 적은 시스템 프롬프트.
 
-    모델이 "이번 주" 같은 기간을 날 수로 바꿀 수 있게 오늘의 요일과 이번 주 월요일을 코드가
-    계산해 프롬프트에 적는다.
+    모델이 "이번 주", "어제" 같은 기간을 Tool의 `days`와 결과에서 고를 날짜로 바꿀 수 있게,
+    그 날짜를 코드가 계산해 프롬프트에 적는다.
     """
     return SystemMessage(
         TUTOR_PROMPT.format(
             today=day_text(today),
+            yesterday=day_text(today - timedelta(days=1)),
             week_start=day_text(today - timedelta(days=today.weekday())),
         )
     )

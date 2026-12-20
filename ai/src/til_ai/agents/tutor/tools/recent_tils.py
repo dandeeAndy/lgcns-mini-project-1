@@ -1,6 +1,6 @@
 """사용자가 최근 며칠 동안 쓴 TIL의 날짜·과목·제목을 읽는 Tool."""
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated
 
 from langchain.tools import ToolRuntime
@@ -81,7 +81,17 @@ def studied_tils_for_model(since: date, until: date, studied: StudiedTils) -> st
         f"{one_line(item.category)} {item.count}개" for item in studied.by_category
     )
     lines = [
-        f"- {item.study_date.isoformat()} · {one_line(item.category)} · {one_line(item.title)}"
+        f"- {item.study_date.isoformat()}{_relative_day(item.study_date, until)} · "
+        f"{one_line(item.category)} · {one_line(item.title)}"
         for item in studied.items
     ]
     return "\n".join([f"{period}에 쓴 TIL {count}", f"{CATEGORY_LINE}: {by_category}", *lines])
+
+
+def _relative_day(day: date, today: date) -> str:
+    """오늘과 어제 글에 표시를 붙인다. 모델이 오늘 쓴 글을 어제 글로 읽지 않게 한다."""
+    if day == today:
+        return "(오늘)"
+    if day == today - timedelta(days=1):
+        return "(어제)"
+    return ""

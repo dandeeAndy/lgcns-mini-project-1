@@ -19,7 +19,7 @@ TODAY = date(2026, 12, 17)
 
 
 def test_prompt_has_only_date_slots():
-    assert set(TUTOR_PROMPT.input_variables) == {"today", "week_start"}
+    assert set(TUTOR_PROMPT.input_variables) == {"today", "yesterday", "week_start"}
 
 
 def test_system_prompt_fills_today_and_monday_into_prompt():
@@ -27,8 +27,10 @@ def test_system_prompt_fills_today_and_monday_into_prompt():
 
     prompt = PROMPT_PATH.read_text(encoding="utf-8")
     assert isinstance(message, SystemMessage)
-    assert message.content == prompt.replace("{today}", "2026-12-17(목요일)").replace(
-        "{week_start}", "2026-12-14(월요일)"
+    assert message.content == (
+        prompt.replace("{today}", "2026-12-17(목요일)")
+        .replace("{yesterday}", "2026-12-16(수요일)")
+        .replace("{week_start}", "2026-12-14(월요일)")
     )
 
 
@@ -52,6 +54,15 @@ def test_day_text_adds_korean_weekday(day, text):
 )
 def test_system_prompt_tells_monday_of_this_week(today, monday):
     assert f"이번 주 월요일은 {monday}이다." in system_prompt(today).content
+
+
+@pytest.mark.parametrize(
+    ("today", "yesterday"),
+    [(date(2026, 12, 21), "2026-12-20(일요일)"), (date(2027, 1, 1), "2026-12-31(목요일)")],
+    ids=["monday", "new-year"],
+)
+def test_system_prompt_tells_yesterday(today, yesterday):
+    assert f"날짜가 {yesterday}인 글만" in system_prompt(today).content
 
 
 def test_build_messages_without_history_has_only_question():
