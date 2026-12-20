@@ -72,7 +72,7 @@ erDiagram
 - 인덱스 `idx_til_post_member_study_date (member_id, study_date)`: "내 글을 학습 날짜순으로" 조회가 가장 많아서 둡니다.
 - 목록은 `member_id`로 거르고 `study_date DESC, til_post_id DESC`로 정렬합니다. 과목 이름이 필요하므로 `JOIN FETCH category`로 한 번에 읽습니다(N+1 방지).
 - 수정은 엔티티의 `update()` 한 곳에서만 하며, 이때 `indexed_at`을 비웁니다. 색인 API가 204를 돌려주면 `indexed_at`만 따로 UPDATE합니다.
-- AI 서비스의 기록 조회 Tool(AI 4단계)은 이 표와 `category`를 읽기 전용 계정으로 조회합니다. 회원 조건은 항상 `member_id`이고, 과목 이름은 `category.name`입니다.
+- AI 서비스의 기록 조회 Tool(#28)은 이 표와 `category`를 읽기 전용 계정으로 조회합니다. 회원 조건은 항상 `member_id`이고, 과목 이름은 `category.name`입니다.
 
 ### chat_room · 대화방 (BE1)
 

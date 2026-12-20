@@ -144,4 +144,4 @@ uv run uvicorn til_ai.main:app --reload --port 8000
 uv run pytest && uv run ruff check . && uv run ruff format --check .
 ```
 
-테스트는 실제 OpenAI를 부르지 않습니다. 진짜 PGvector나 MariaDB가 필요한 통합 테스트(16개)는 그 DB에 닿지 않으면 건너뜁니다. #44 기준으로 두 DB를 띄우면 362개, 없으면 346개가 통과합니다. `ai/` 코드가 바뀐 뒤에는 `docker compose up -d --build`로 AI 이미지를 다시 만듭니다.
+테스트는 실제 OpenAI를 부르지 않습니다. 진짜 PGvector나 MariaDB가 필요한 통합 테스트는 그 DB에 닿지 않으면 건너뜁니다. `ai/` 코드가 바뀐 뒤에는 `docker compose up -d --build`로 AI 이미지를 다시 만듭니다.

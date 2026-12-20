@@ -1,6 +1,6 @@
 # 4. API 설계서
 
-[README](../README.md) · [강사 템플릿](https://github.com/inspirecamp7/Project_Guide/blob/main/0.%EA%B0%9C%EB%B0%9C%EC%82%B0%EC%B6%9C%EB%AC%BC%EB%AC%B8%EC%84%9C%ED%85%9C%ED%94%8C%EB%A6%BF/4.%20API%EC%84%A4%EA%B3%84%EC%84%9C.md) · 12/18 `develop` 기준 · BE1·BE2 취합, AI·FE1·FE2 검토 · 제출용 정리본은 [4. API설계서](../%EC%82%B0%EC%B6%9C%EB%AC%BC/4.%20API%EC%84%A4%EA%B3%84%EC%84%9C.md)
+[README](../README.md) · [강사 템플릿](https://github.com/inspirecamp7/Project_Guide/blob/main/0.%EA%B0%9C%EB%B0%9C%EC%82%B0%EC%B6%9C%EB%AC%BC%EB%AC%B8%EC%84%9C%ED%85%9C%ED%94%8C%EB%A6%BF/4.%20API%EC%84%A4%EA%B3%84%EC%84%9C.md) · 12/20 `develop` 기준(#44까지) · BE1·BE2 취합, AI·FE1·FE2 검토 · 제출용 정리본은 [4. API설계서](../%EC%82%B0%EC%B6%9C%EB%AC%BC/4.%20API%EC%84%A4%EA%B3%84%EC%84%9C.md)
 
 ## 공통 계약
 
