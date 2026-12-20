@@ -168,7 +168,7 @@ Spring이 지킬 것:
 
 | event | data | 언제 |
 | --- | --- | --- |
-| `progress` | `{"step": "...", "message": "..."}` | 처리 단계가 바뀔 때. `message`는 화면에 그대로 보여 줄 문구입니다 |
+| `progress` | `{"step": "...", "message": "..."}` | 처리 단계가 바뀔 때. 모델을 부를 때마다 `generating`("답을 만드는 중…"), Tool을 실행할 때마다 `searching`("내 TIL에서 찾는 중…")이 옵니다. `message`는 화면에 그대로 보여 줄 문구입니다 |
 | `delta` | `{"text": "..."}` | 답의 글자 조각. 받은 순서대로 이어 붙이면 답이 됩니다 |
 | `done` | `{"answer": "...", "sources": [...]}` | 마지막 이벤트. `answer`는 `delta`를 모두 이어 붙인 답입니다 |
 | `error` | `{"code": "...", "message": "..."}` | 스트림을 연 뒤 실패했을 때. `code`는 `AI_RATE_LIMITED`나 `AI_UNAVAILABLE`이고, 이 이벤트 뒤에 스트림이 닫힙니다 |

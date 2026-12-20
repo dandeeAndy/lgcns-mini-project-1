@@ -64,7 +64,7 @@ This block is written and re-added by `next dev` (see `node_modules/next/dist/se
 
 - 모든 TIL은 **본인만** 본다. TIL API는 요청 값이 아니라 로그인 사용자 ID로 조회하고, 남의 글이면 403을 돌려준다.
 - RAG 검색에는 질문할 때마다 `member_id == {로그인 사용자}` 필터를 건다. 다른 계정으로 로그인해 내 글이 검색되지 않는지 반드시 확인한다.
-- Tool(`@tool`)은 회원 ID를 LLM 인자로 받지 않는다. Spring이 내부 API로 넘긴 회원 ID를 요청마다 Tool에 묶어서 조회한다.
+- Tool(`@tool`)은 회원 ID를 LLM 인자로 받지 않는다. Spring이 내부 API로 넘긴 회원 ID를 질문마다 그래프 실행 문맥(`context`)으로 Tool에 넘겨서 조회한다.
 - BE2는 글 저장·수정이 커밋된 뒤 AI 클라이언트로 `POST /internal/index`를, 삭제가 커밋된 뒤 `DELETE /internal/index/{postId}`를 부른다.
 - BE2는 저장·수정 트랜잭션에서 `indexed_at`을 비우고, 색인 API가 204를 돌려주면 채운다. 색인이 실패해도 글 저장은 되돌리지 않고, TIL API는 원래 성공 응답을 돌려준다. Spring은 기동할 때 `indexed_at`이 빈 글을 다시 색인한다.
 - 색인 메타데이터는 `member_id`, `post_id`, `title`, `study_date`, `category` 다섯 개다. 본문을 나눈 뒤 조각마다 앞에 `[제목 / 날짜]`를 붙인다.

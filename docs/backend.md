@@ -1,6 +1,6 @@
 # 5. Backend 개발 명세서
 
-[README](../README.md) · 12/17 `develop` 기준 · BE1 · BE2 · 제출용 정리본은 [5. Backend개발명세서](../%EC%82%B0%EC%B6%9C%EB%AC%BC/5.%20Backend%EA%B0%9C%EB%B0%9C%EB%AA%85%EC%84%B8%EC%84%9C.md)
+[README](../README.md) · 12/20 `develop` 기준(#44까지) · BE1 · BE2 · 제출용 정리본은 [5. Backend개발명세서](../%EC%82%B0%EC%B6%9C%EB%AC%BC/5.%20Backend%EA%B0%9C%EB%B0%9C%EB%AA%85%EC%84%B8%EC%84%9C.md)
 
 Java 17 · Spring Boot 4.0.10 · Maven · Spring Web MVC · Spring Data JPA · Validation · Spring Security · jjwt 0.12.7 · Spring Mail · Lombok · MariaDB 드라이버 · 테스트용 H2
 
@@ -14,12 +14,12 @@ Java 17 · Spring Boot 4.0.10 · Maven · Spring Web MVC · Spring Data JPA · V
 | `security` | BE1 | `JwtTokenProvider`, `JwtAuthenticationFilter`, `MemberPrincipal`, `SecurityUtil`, `JsonSecurityErrorHandler`, `CustomUserDetailsService` | JWT 발급·검증, 로그인 사용자 꺼내기, 401·403을 공통 오류 JSON으로 |
 | `exception` | BE1 | `ErrorCode`, `BusinessException`, `GlobalExceptionHandler` | 예외를 공통 오류 형식으로 바꾸는 단일 지점 |
 | `common` | BE1 | `ApiResponse`, `PageResponse` | 공통 응답 `{success, code, message, data}`, 페이지 응답 |
-| `member` | BE1 | `AuthController`, `AuthService`, `MemberController`, `MemberService`, `PasswordResetService`, `PasswordResetMailSender`, `Member`, `PasswordResetKey` | 가입·로그인·로그아웃, 중복 확인, 아이디 찾기, 비밀번호 재설정, 내 정보·닉네임 수정 |
+| `member` | BE1 | `AuthController`, `AuthService`, `MemberController`, `MemberService`, `MemberWithdrawalService`, `PasswordResetService`, `PasswordResetMailSender`, `Member`, `PasswordResetKey` | 가입·로그인·로그아웃, 중복 확인, 아이디 찾기, 비밀번호 재설정, 내 정보·닉네임 수정, 회원 탈퇴(#33) |
 | `category` | BE1 | `CategoryController`, `CategoryService`, `CategoryInitializer`, `Category` | 과목 목록, 기본 과목 5개 넣기 |
 | `chat` | BE1 | `ChatController`, `ChatService`, `ChatHistoryService`, `ChatRoom`, `ChatMessage` | `POST /api/chat` SSE 중계, 대화방·대화 기록 저장과 조회 |
 | `aiclient` | BE1 | `AiClient`, `AiChatRequest`, `AiChatStream`, `AiChatEvent`, `AiIndexRequest` | AI 서비스 호출의 유일한 지점 |
 | `til` | BE2 | `TilController`, `TilService`, `TilPostRepository`, `TilDTO`, `TilPost`, `TilSavedEvent`, `TilDeletedEvent` | TIL CRUD, 목록 필터·검색·페이징, 작성자 확인, 색인 이벤트 발행 |
-| `til` (색인) | BE2 | `TilIndexer` | 커밋 뒤 색인·색인 삭제 요청, 기동 재색인. `feature/be2-til-index` 브랜치 |
+| `til` (색인) | BE2 | `TilIndexer` | 커밋 뒤 색인·색인 삭제 요청, 기동 재색인 (#26·#29) |
 
 ## 설정
 
@@ -59,10 +59,12 @@ Java 17 · Spring Boot 4.0.10 · Maven · Spring Web MVC · Spring Data JPA · V
 
 | 기능 | 구현 |
 | --- | --- |
-| 목록 | `GET /api/tils?categoryId=&q=&page=`. 요청의 `sort`·`size`는 쓰지 않고 학습 날짜 최신순(같은 날짜면 나중 글 먼저) 10개로 고정. 과목·검색어 조합마다 Repository 메서드 4개 |
+| 목록 | `GET /api/tils?categoryId=&q=&from=&to=&page=`. 요청의 `sort`·`size`는 쓰지 않고 학습 날짜 최신순(같은 날짜면 나중 글 먼저) 10개로 고정. 과목·제목·학습 날짜 범위는 값이 있을 때만 거는 쿼리 하나(`findMyTils`)로 조회(#34) |
+| 날짜 범위 | `from`·`to`(`yyyy-MM-dd`)는 그날도 포함하고 하나만 줘도 됨. 형식이 틀리거나 `from`이 `to`보다 뒤면 400 `INVALID_INPUT`(뒤바뀐 경우 `data.errors.to`) |
 | 검색 | 제목에 대소문자를 무시하고 포함 검색. `%`·`_`는 `ESCAPE '!'`로 글자 그대로 찾음 |
 | N+1 방지 | 목록·상세 쿼리에 `JOIN FETCH t.category`, COUNT 쿼리는 JOIN 없이 따로 지정 |
 | 작성 | `memberRepository.getReferenceById()`로 회원 SELECT 없이 FK만 저장 |
+| 본문 컬럼 | `@Lob` + `columnDefinition = "MEDIUMTEXT"`. 타입을 비우면 MariaDB에 TINYTEXT(255바이트)로 만들어져 한글 약 85자에서 저장이 실패했음(#36). 예전 DB도 서버를 한 번 켜면 `ddl-auto=update`가 컬럼 타입을 바꿈(#37) |
 | 수정 | 변경 감지(Dirty Checking). `TilPost.update()` 한 곳에서 값을 바꾸고 `indexed_at`을 비움 |
 | 응답 | 상세는 `TilDTO.Response`, 목록 카드는 본문 대신 100자 `preview`를 담은 `TilDTO.SimpleResponse` |
 | 색인 연결 | 저장·수정·삭제마다 `TilSavedEvent`·`TilDeletedEvent`를 발행. 받는 쪽은 아래 `TilIndexer` |
@@ -84,24 +86,33 @@ Spring은 AI 서비스를 `AiClient` 한 곳에서만 부릅니다. 모든 요�
 - `ChatService`는 `roomId`가 있으면 그 방의 지난 질문·답을 `history`로 붙여 AI 서비스를 부르고(`ChatHistoryService`: 그 방의 질문·답을 모두 보내고, 안전 상한은 최근 200줄·합쳐 120,000자. 모델에 맞게 자르는 일은 AI 서비스가 함), 받은 `progress`·`delta`·`done`·`error`를 `SseEmitter`로 화면에 그대로 넘깁니다.
 - `done`을 받으면 질문과 답·출처를 저장하고(새 채팅이면 대화방도 이때 만듦), `roomId`·`toolName`을 더한 `done`을 화면에 보냅니다.
 
-### 색인 (BE2, `feature/be2-til-index`)
+### 색인 (BE2, #26·#29)
 
 - `TilIndexer`는 `@TransactionalEventListener(AFTER_COMMIT)`로 이벤트를 받아 커밋이 끝난 뒤에만 `AiClient.index()`·`deleteIndex()`를 부릅니다. 롤백된 요청(403·404 등)은 AI를 부르지 않습니다.
 - 204를 받으면 `TilService.markIndexed()`가 새 트랜잭션(`REQUIRES_NEW`)에서 `indexed_at`만 UPDATE합니다.
 - 실패하면 예외를 잡아 경고 로그(postId만)만 남깁니다. 글 저장은 되돌리지 않고 TIL API 응답도 바꾸지 않습니다.
-- 서버가 요청을 받을 준비가 되면(`ApplicationReadyEvent`) `indexed_at`이 빈 글을 모두 다시 색인합니다.
+- 서버가 요청을 받을 준비가 되면(`ApplicationReadyEvent`) `indexed_at`이 빈 글이 있을 때 먼저 `isHealthy()`로 AI 서비스를 확인하고, 응답하면 그 글을 모두 다시 색인합니다. AI 서비스가 꺼져 있으면 경고 로그 한 줄("미색인 N건은 다음 기동 때 다시 보낸다")만 남기고 건너뜁니다(#29).
+
+### 회원 탈퇴 (BE1, #33)
+
+- `POST /api/members/me/withdraw`에 비밀번호를 보내면 `MemberWithdrawalService`가 한 트랜잭션에서 비밀번호를 확인하고 대화 → 대화방 → 비밀번호 재설정 보안키 → TIL → 회원 순서로 지웁니다. 비밀번호가 틀리면 400 `WRONG_PASSWORD`이고 아무것도 지우지 않습니다.
+- 지운 글마다 `TilDeletedEvent`를 발행해, 커밋 뒤 `TilIndexer`가 AI 색인을 지웁니다. AI 서비스가 꺼져 색인 삭제가 실패해도 탈퇴는 그대로 끝납니다(#43 테스트).
+- 탈퇴한 계정의 토큰은 401이 되고, 같은 아이디·이메일·닉네임으로 다시 가입할 수 있습니다.
 
 ## 테스트
 
-테스트는 실제 AI 서비스를 부르지 않습니다. AI 클라이언트는 `@MockitoBean`으로 바꿉니다.
+테스트는 실제 AI 서비스를 부르지 않습니다. AI 클라이언트는 `@MockitoBean`으로 바꿉니다. #43 기준으로 `./mvnw test` 158개가 모두 통과합니다.
 
 | 테스트 | 종류 | 확인하는 것 |
 | --- | --- | --- |
-| `TilPostRepositoryTest` | `@DataJpaTest` + H2 | 내 글만 조회, 필터·검색·페이징, `JOIN FETCH` |
+| `TilPostRepositoryTest` | `@DataJpaTest` + H2 | 내 글만 조회, 과목·제목·날짜 범위 필터와 페이징, `JOIN FETCH`, 본문 `MEDIUMTEXT`와 한글 20,000자 저장 |
+| `ChatRepositoryTest` (#43) | `@DataJpaTest` + H2 | 내 대화방만 찾음, 최근 대화순 정렬·페이징, 그 방의 대화만 최신부터, 앞 대화 개수 상한 |
+| `ChatQueryCountTest` (#43) | `@SpringBootTest` + Hibernate Statistics | 채팅 목록·지난 대화·앞 대화의 SQL 수가 데이터 양과 상관없이 같음(N+1 점검) |
 | `TilServiceTest` | `@SpringBootTest` + H2 | 작성자 확인 403·404, 정렬·크기 고정, 검색어 이스케이프, 이벤트 발행 |
-| `TilControllerTest` | `@WebMvcTest` | 주소·상태 코드·JSON, 입력 검증 400, 401 |
-| `TilIndexerTest`, `TilIndexIntegrationTest` | Mockito / 실제 커밋 | 커밋 뒤 색인 요청, 실패해도 저장 유지, 기동 재색인 (색인 브랜치) |
+| `TilControllerTest` | `@WebMvcTest` | 주소·상태 코드·JSON, 입력 검증 400(본문 20,001자, 날짜 형식·역순), 401 |
+| `TilIndexerTest`, `TilIndexIntegrationTest` | Mockito / 실제 커밋 | 커밋 뒤 색인 요청, 실패해도 저장 유지, 기동 재색인(#26), 재색인 전 AI 상태 확인(#29) |
 | `AuthApiIntegrationTest`, `DuplicateCheckApiIntegrationTest`, `PasswordResetApiIntegrationTest`, `MemberNicknameApiIntegrationTest` 등 | 통합 | 가입·로그인·중복·재설정·닉네임 |
+| `MemberWithdrawApiIntegrationTest` | 통합 | 내 데이터만 삭제와 글마다 색인 삭제, 탈퇴 뒤 토큰 401, 비밀번호 오류 400. #43에서 AI가 꺼져도 탈퇴 유지, 같은 아이디·이메일·닉네임으로 재가입 추가 |
 | `ChatApiIntegrationTest`, `AiClientTest` | 통합 | SSE 중계, 대화 기록 저장, AI 오류 변환 |
 | `JwtTokenProviderTest` | 단위 | 토큰 발급·검증·만료 |
 

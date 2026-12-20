@@ -8,7 +8,7 @@
 
 [기획서](docs/%E1%84%80%E1%85%B5%E1%84%92%E1%85%AC%E1%86%A8%E1%84%89%E1%85%A5.md) · [팀 작업 규칙](AGENTS.md) · [실행 준비](#실행-준비) · [Git 협업](#git-협업) · [PR 점검](#pr-점검) · [개발 산출물](#개발-산출물)
 
-> **개발 중** · 12월 17일 기준 `develop`에는 백엔드(인증·TIL·학습 튜터 중계), 프론트엔드(로그인·TIL·학습 튜터 화면), AI 서비스(학습 튜터 Chat, 색인 API와 검색 Tool RAG)가 있습니다. Spring의 색인 요청은 `feature/be2-til-index` PR, 기록 조회 Tool은 AI 4단계에서 들어옵니다.
+> **구현 완료 · 마무리 중** · 12월 20일 기준 `develop`에 회원(가입·로그인·계정 찾기·마이페이지·탈퇴), TIL(작성·수정·삭제, 과목·제목·학습 날짜 범위 검색), 학습 튜터(RAG 검색 + 기록 조회 Tool 2개, LangGraph 에이전트)와 글 저장·삭제 때의 자동 색인이 모두 들어 있습니다. 인증·채팅 화면 다듬기(#45)는 리뷰 중이고, 남은 일은 버그 수정·문서·발표 준비입니다.
 
 ## 사용 흐름
 
@@ -117,12 +117,12 @@ flowchart LR
 | Backend | Java 17, Spring Boot 4.0.10, Maven, Spring Data JPA, Spring Security, JWT, BCrypt. Controller → Service → Repository 구조와 DTO, `@Valid`, `@RestControllerAdvice`를 사용합니다. |
 | 업무 DB | Spring은 MariaDB DataSource 하나만 씁니다. `member → til_post`, `category → til_post`, `member → chat_room → chat_message`, `member → password_reset_key`는 각각 1:N 관계입니다. |
 | 검색 DB | PostgreSQL + pgvector는 AI 서비스만 씁니다(LangChain `PGVectorStore`, 표 `til_chunk`). Spring에는 PGvector 연결과 Spring AI 의존성을 두지 않습니다. |
-| AI | Python 3.12 + FastAPI 서비스 `ai/`, LangChain(`langchain-openai`, `langchain-postgres`, `langchain-text-splitters`), `gpt-4o-mini`, `text-embedding-3-small`(1,536차원). 모델 옵션은 `ai/src/til_ai/config.py`와 `.env`, 시스템 프롬프트는 `ai/src/til_ai/agents/tutor/prompt.md`에서 관리합니다. |
+| AI | Python 3.12 + FastAPI 서비스 `ai/`, LangChain(`langchain`의 `create_agent`, `langchain-openai`, `langchain-postgres`, `langchain-text-splitters`) + LangGraph, `gpt-4o-mini`, `text-embedding-3-small`(1,536차원). 모델 호출과 Tool 실행의 반복은 LangGraph 그래프가 돌리고, 호출 상한·오류 처리·진행 표시는 미들웨어로 나눴습니다(#44). 모델 옵션은 `ai/src/til_ai/config.py`와 `.env`, 시스템 프롬프트는 `ai/src/til_ai/agents/tutor/prompt.md`에서 관리합니다. |
 
 ### 내 글만 검색하는 방법
 
 1. **저장·수정** — 글이 커밋되면 BE2의 `TilIndexer`가 BE1의 `AiClient.index()`로 AI 서비스 `POST /internal/index`를 부릅니다. AI 서비스는 본문을 나누고 조각마다 `[제목 / 날짜]`를 붙여 임베딩한 뒤, 같은 글의 예전 조각을 지우고 새로 저장합니다. 조각에는 `member_id`, `post_id`, `title`, `study_date`, `category`를 둡니다.
-2. **질문** — Spring이 JWT로 확인한 회원 번호만 AI 서비스에 보냅니다. AI 서비스는 요청마다 그 번호를 묶은 Tool을 만들어, 벡터 검색은 항상 `member_id`로 거르고 기록 조회 Tool도 그 회원의 글만 읽습니다. 화면이나 모델이 고른 회원 번호는 쓰지 않습니다.
+2. **질문** — Spring이 JWT로 확인한 회원 번호만 AI 서비스에 보냅니다. AI 서비스는 질문마다 그 번호를 튜터 그래프의 실행 문맥으로 Tool에 넘겨, 벡터 검색은 항상 `member_id`로 거르고 기록 조회 Tool도 그 회원의 글만 읽습니다. 모델이 채우는 Tool 인자에는 회원 번호가 없고, 화면이나 모델이 고른 회원 번호는 쓰지 않습니다.
 3. **출처·삭제** — 검색된 조각의 메타데이터로 출처를 만듭니다. 글을 삭제하면 `DELETE /internal/index/{postId}`로 색인을 지우고 기존 대화 기록은 보존합니다. 색인에 실패한 글은 `indexed_at`을 비워 두고 Spring이 다시 켜질 때 재색인합니다.
 
 ## 실행 준비
@@ -163,6 +163,14 @@ Java 17, Docker Compose, Node.js와 npm을 준비합니다. 저장소 루트에�
 ```bash
 echo "SELECT DATA_TYPE FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='til_post' AND column_name='content';" | docker exec -i til-mariadb sh -c 'mariadb -u$MARIADB_USER -p$MARIADB_PASSWORD $MARIADB_DATABASE'
 ```
+
+실행이 안 될 때 먼저 볼 것:
+
+- `docker compose ps`에서 `til-ai`가 `Restarting`이면 `docker compose logs --tail 40 ai`로 원인을 봅니다. `OPENAI_API_KEY`가 비어 있거나, PGvector 비밀번호가 맞지 않는(`password authentication failed`) 경우가 많습니다.
+- `.env`를 고친 뒤에는 `docker compose restart`가 아니라 `docker compose up -d`로 컨테이너를 다시 만듭니다. Spring도 다시 켜야 바뀐 값을 읽습니다.
+- `ai/` 코드가 바뀐 `develop`을 받았으면 `docker compose up -d --build`로 AI 이미지를 다시 만듭니다. 다시 만들지 않으면 예전 코드가 계속 돕니다.
+- PGvector는 데이터 볼륨을 처음 만들 때의 `VECTOR_DB_PASSWORD`만 기억합니다. 나중에 `.env`의 값을 바꿨다면 `docker exec til-pgvector sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "ALTER USER \"$POSTGRES_USER\" PASSWORD '\''$POSTGRES_PASSWORD'\''"'`로 DB 안의 비밀번호를 `.env`에 맞춥니다(볼륨을 지우면 이미 색인된 글이 검색에서 빠집니다).
+- Spring 로그에 `[TIL 기동 재색인] AI 서비스에 연결할 수 없어 건너뜀`이 보이면 AI 서비스를 살린 뒤 Spring을 다시 켭니다. 색인되지 않은 글은 그때 다시 보냅니다.
 
 Windows PowerShell에서는 `./mvnw` 대신 `.\mvnw.cmd`를 사용합니다. 로컬 CORS 허용 주소는 `http://localhost:3000`입니다. 첫 실행 후 테스트 계정으로 TIL을 한 건 작성하고 목록의 “반영 완료” 표시와 튜터 출처를 확인합니다.
 
@@ -239,7 +247,7 @@ Rebase merge, 자동 병합, 병합 후 브랜치 자동 삭제는 꺼져 있습
 
 구현 범위는 [TIL 기획서](docs/%E1%84%80%E1%85%B5%E1%84%92%E1%85%AC%E1%86%A8%E1%84%89%E1%85%A5.md)와 [AGENTS.md](AGENTS.md)를 따릅니다.
 
-제출용 개발 산출물 7종은 [`산출물/`](%EC%82%B0%EC%B6%9C%EB%AC%BC) 폴더에 [강사 산출물 템플릿](https://github.com/inspirecamp7/Project_Guide/tree/main/0.%EA%B0%9C%EB%B0%9C%EC%82%B0%EC%B6%9C%EB%AC%BC%EB%AC%B8%EC%84%9C%ED%85%9C%ED%94%8C%EB%A6%BF)과 같은 파일 이름·목차로 둡니다. 12월 17일 `develop` 코드에 맞춰 채웠고, 템플릿이 전제한 Spring AI 항목은 같은 역할의 Python AI 서비스 구성으로 적었습니다.
+제출용 개발 산출물 7종은 [`산출물/`](%EC%82%B0%EC%B6%9C%EB%AC%BC) 폴더에 [강사 산출물 템플릿](https://github.com/inspirecamp7/Project_Guide/tree/main/0.%EA%B0%9C%EB%B0%9C%EC%82%B0%EC%B6%9C%EB%AC%BC%EB%AC%B8%EC%84%9C%ED%85%9C%ED%94%8C%EB%A6%BF)과 같은 파일 이름·목차로 둡니다. 12월 20일 `develop`(#44까지)과 리뷰 중인 #45의 코드에 맞춰 채웠고, 템플릿이 전제한 Spring AI 항목은 같은 역할의 Python AI 서비스 구성으로 적었습니다.
 
 | 산출물 | 담은 내용 |
 | --- | --- |

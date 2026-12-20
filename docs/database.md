@@ -1,6 +1,6 @@
 # 3. 데이터베이스 설계서
 
-[README](../README.md) · 12/17 `develop` 기준 · BE1 · BE2 · AI · 제출용 정리본은 [3. 데이터베이스 설계서](../%EC%82%B0%EC%B6%9C%EB%AC%BC/3.%20%EB%8D%B0%EC%9D%B4%ED%84%B0%EB%B2%A0%EC%9D%B4%EC%8A%A4%20%EC%84%A4%EA%B3%84%EC%84%9C.md)
+[README](../README.md) · 12/20 `develop` 기준(#44까지) · BE1 · BE2 · AI · 제출용 정리본은 [3. 데이터베이스 설계서](../%EC%82%B0%EC%B6%9C%EB%AC%BC/3.%20%EB%8D%B0%EC%9D%B4%ED%84%B0%EB%B2%A0%EC%9D%B4%EC%8A%A4%20%EC%84%A4%EA%B3%84%EC%84%9C.md)
 
 DB는 두 개입니다. **MariaDB `til_db`**는 Spring이 JPA로 쓰고, AI 서비스의 기록 조회 Tool은 SELECT 권한만 있는 계정으로 읽습니다. **PGvector `vectordb`**는 AI 서비스만 씁니다. 테이블은 엔티티를 보고 Hibernate가 만듭니다(`ddl-auto=update`).
 
@@ -101,6 +101,7 @@ erDiagram
 
 - 인덱스 `idx_chat_message_room_created (chat_room_id, created_at)`.
 - 출처는 `til_post`와 FK로 묶지 않습니다. 글을 지워도 대화 기록은 남고, 화면이 그 출처를 "삭제된 글"로 보여 줍니다.
+- FK에 Cascade가 없어서 회원 탈퇴 때는 `MemberWithdrawalService`가 자식 테이블부터 직접 지웁니다(chat_message → chat_room → password_reset_key → til_post → member). PGvector 조각은 글마다 색인 삭제 API로 지웁니다(#33).
 
 ## Vector DB · PGvector / vectordb (AI)
 
