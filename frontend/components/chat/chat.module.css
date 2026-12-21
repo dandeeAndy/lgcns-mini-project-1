@@ -1,0 +1,69 @@
+.shell {
+  --muted: #667092;
+  --input-line: #d9dde9;
+  --placeholder: #9aa1ba;
+  font-family: "Inter Variable", "Noto Sans KR Variable", sans-serif;
+  height: 100dvh;
+  position: relative;
+  overflow: clip;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+}
+.main, .mainCollapsed { flex: 1; min-height: 0; overflow-y: auto; container-type: size; }
+.chatColumns { min-height: 100%; display: grid; grid-template-columns: 222px minmax(0, 1fr); }
+.mainCollapsed .chatColumns { grid-template-columns: 56px minmax(0, 1fr) 56px; }
+.sidebarPanel { position: sticky; top: 0; height: calc(100cqh - 2px); padding: 16px 2px 16px 14px; display: flex; flex-direction: column; gap: 10px; }
+.historySidebar { min-height: 0; min-width: 0; background: var(--surface); border: 1px solid var(--line); }
+.mainCollapsed .sidebarPanel { padding-inline: 5px; }
+.historyHeading { display: flex; align-items: center; gap: 4px; min-height: 32px; }
+.main .historyHeading { padding-inline-end: 10px; }
+.historyHeading h2 { margin-inline-end: auto; font-size: 14px; }
+.mainCollapsed .historyHeading { flex-direction: column; align-items: flex-start; }
+.historyList { display: grid; gap: 10px; padding-inline-end: 10px; overflow-y: auto; }
+.historyList[hidden] { display: none; }
+.historyList p { font-size: 13px; color: var(--muted); }
+.conversation, .emptyConversation {
+  min-height: 0; min-width: 0; width: min(70vw, calc(100% - 32px), 960px);
+  justify-self: center; display: grid; grid-template-rows: minmax(max-content, 1fr) auto;
+}
+.emptyConversation { align-content: center; grid-template-rows: auto auto; padding-bottom: 4px; }
+.transcript { min-width: 0; min-height: 0; padding: 32px 0 20px; }
+.emptyConversation .transcript { padding: 0; }
+.welcome { display: grid; gap: 10px; text-align: center; padding-bottom: 12px; }
+.welcome h2 { font-size: 25px; line-height: 36px; }
+.welcome p { font-size: 14px; line-height: 21px; color: var(--muted); }
+.messages { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.userMessage { width: fit-content; max-width: min(86%, 380px); align-self: end; }
+.partial { white-space: pre-wrap; }
+.assistantTurn, .liveTurn { width: min(86%, 518px); min-width: 0; }
+.liveTurn { display: grid; gap: 12px; }
+.pendingMessage { padding: 10px 14px; font-size: 13.5px; line-height: 20px; overflow-wrap: anywhere; background: var(--surface); border-radius: 12px; }
+.sources { display: flex; flex-wrap: wrap; gap: 5px; list-style: none; margin: 8px 0 0; padding: 0; }
+.sources li { min-width: 0; max-width: 100%; }
+.tool { margin-top: 8px; }
+.empty, .more { display: grid; justify-items: center; gap: 7px; color: var(--muted); font-size: 14px; text-align: center; margin-bottom: 12px; }
+.historyNotice { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; min-height: 63px; padding: 8px 14px; border: 1px solid var(--input-line); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 12px; }
+.historyNotice [role="alert"] { color: var(--text); font-size: 14px; font-weight: 700; }
+.composer { padding-bottom: 22px; }
+.progress { display: grid; gap: 5px; padding-top: 5px; color: var(--text); }
+@media (prefers-reduced-motion: no-preference) {
+  .chatColumns { transition: grid-template-columns 250ms ease-in-out; }
+  .assistantTurn:has(details) { animation: answerIn 200ms ease-in-out; }
+}
+@keyframes answerIn { from { opacity: 0; } to { opacity: 1; } }
+.replyError { display: grid; justify-items: start; gap: 8px; color: var(--danger); }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 700px) {
+  .main .chatColumns, .mainCollapsed .chatColumns { grid-template-columns: 54px minmax(0, 1fr); }
+  .historySidebar { grid-area: 1 / 1; position: relative; z-index: 1; }
+  .main .historySidebar { width: 90cqw; }
+  .sidebarPanel, .mainCollapsed .sidebarPanel { padding: 8px 4px; }
+  .main .sidebarPanel { padding-inline: 10px 2px; }
+  .main .historyHeading { padding-inline-end: 8px; }
+  .conversation, .emptyConversation { grid-area: 1 / 2; width: calc(100% - 16px); }
+  .transcript { padding-top: 16px; }
+  .composer { padding-bottom: 12px; }
+  .assistantTurn, .liveTurn { width: min(94%, 518px); }
+}

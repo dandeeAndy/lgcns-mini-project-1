@@ -2,7 +2,6 @@
 .env
 .env.*
 !.env.example
-!.env.*.example
 *.local
 *.pem
 *.key
@@ -20,3 +19,26 @@ Thumbs.db
 # Logs and temporary files
 *.log
 *.tmp
+
+# Spring Boot / Maven / Gradle
+target/
+.gradle/
+build/
+application-local.properties
+application-local.yml
+application-local.yaml
+
+# Python (ai/)
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Frontend
+node_modules/
+.next/
+dist/
+out/
+coverage/
+*.tsbuildinfo

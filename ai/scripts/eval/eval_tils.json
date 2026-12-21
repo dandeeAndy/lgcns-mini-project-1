@@ -1,0 +1,51 @@
+[
+  {
+    "role": "tool",
+    "title": "트랜잭션 전파 정리",
+    "category": "Spring",
+    "studyDate": "2026-12-17",
+    "content": "propagation 기본값 REQUIRED는 기존 트랜잭션에 참여. REQUIRES_NEW는 새 트랜잭션을 연다. 로그 저장에 썼다."
+  },
+  {
+    "role": "tool",
+    "title": "JPA N+1 문제와 fetch join",
+    "category": "DB",
+    "studyDate": "2026-12-15",
+    "content": "지연 로딩 목록에서 쿼리가 N번 더 나간다. join fetch로 한 번에 읽고, 컬렉션은 batch size로 묶었다."
+  },
+  {
+    "role": "tool",
+    "title": "인덱스와 실행 계획",
+    "category": "DB",
+    "studyDate": "2026-12-14",
+    "content": "EXPLAIN type이 ALL이면 풀 스캔. (member_id, study_date) 복합 인덱스로 range가 됐다."
+  },
+  {
+    "role": "tool",
+    "title": "스트림 groupingBy 정리",
+    "category": "Java",
+    "studyDate": "2026-12-11",
+    "content": "Collectors.groupingBy(Post::getCategory, Collectors.counting())로 과목별 개수를 셌다."
+  },
+  {
+    "role": "tool",
+    "title": "JPA 지연 로딩과 프록시",
+    "category": "Spring",
+    "studyDate": "2026-12-09",
+    "content": "JPA 지연 로딩은 프록시를 넣고 처음 접근할 때 쿼리. 컨텍스트가 닫히면 LazyInitializationException."
+  },
+  {
+    "role": "tool",
+    "title": "JPA 연관관계 매핑",
+    "category": "DB",
+    "studyDate": "2026-12-01",
+    "content": "JPA @ManyToOne 기본은 EAGER라 LAZY로 바꿨다. 연관관계 주인은 외래 키가 있는 쪽."
+  },
+  {
+    "role": "other",
+    "title": "B의 JPA 메모",
+    "category": "DB",
+    "studyDate": "2026-12-16",
+    "content": "회원 B의 JPA 메모. 엔티티 그래프를 써 봤다."
+  }
+]

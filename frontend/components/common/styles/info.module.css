@@ -1,0 +1,33 @@
+/* 알림과 회원 정보 */
+.alert, .toast, .row {
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border-radius: 9px;
+  font: 14px/20px Inter, 'Noto Sans KR', sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.alert {
+  background: #fff0ef;
+  color: #ac2b26;
+}
+
+.toast {
+  width: fit-content;
+  padding-inline: 16px;
+  background: #18203a;
+  color: white;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding-inline: 0;
+  color: #18203a;
+}
+
+.row dt { color: #667092; }
+.row dd { margin: 0 0 0 16px; }
+
+.notice { padding: 8px 12px; border-radius: 7px; background: var(--active); color: var(--primary); font-size: 13px; overflow-wrap: anywhere; }
