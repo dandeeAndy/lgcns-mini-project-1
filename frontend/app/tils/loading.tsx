@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { PageLoading } from '../../components/common/PageLoading';
+import { PageLoading } from '@/components/common/PageLoading';
 
 export default function Loading() {
   const pathname = usePathname();

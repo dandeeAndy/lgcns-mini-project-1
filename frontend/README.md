@@ -2,7 +2,7 @@
 
 FE1·FE2 전체 화면의 API 연결 현황, 실제 서버 검증 결과와 한계는 [API 연결 검증 기록](../docs/fe1-api-verification.md)을 참고합니다. 재실행은 Spring JAR를 빌드한 뒤 `npm run test:api`로 할 수 있습니다.
 
-`npm ci` 후 `npm run dev`를 실행하고 `http://localhost:3000/login`에 접속합니다. Spring Boot 서버의 기본 주소는 `http://localhost:8080`입니다. 다른 주소를 사용한다면 `.env.example`을 참고해 `.env.local`의 `BACKEND_API_URL`을 설정합니다.
+Docker Compose를 시작한 뒤 `backend/`에서 별도 터미널로 `.\mvnw.cmd spring-boot:run`을 실행해 둡니다. Spring이 기본 포트 8080에서 실행되어야 회원가입 중복 확인과 로그인이 동작합니다. `frontend/`에서 `npm ci` 후 `npm run dev`를 실행하고 `http://localhost:3000/login`에 접속합니다. Spring Boot 서버의 기본 주소는 `http://localhost:8080`입니다. 다른 주소를 사용한다면 `.env.example`을 참고해 `.env.local`의 `BACKEND_API_URL`을 설정합니다.
 
 Docker DB를 아직 실행하지 않았다면 Windows PowerShell에서 `frontend/scripts/start-local-test-backend.ps1`로 H2 파일 DB를 사용하는 임시 Spring 서버를 실행할 수 있습니다. 계정은 이 로컬 DB에 저장되며 프런트엔드 코드에 고정되지 않습니다. 서버를 재시작해도 같은 로컬 DB를 사용합니다. AI 서비스가 없으면 로그인과 `/chat` 진입은 가능하지만 챗봇 답변은 받을 수 없습니다.
 

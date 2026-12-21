@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { checkAvailability, type AvailabilityField } from "@/lib/api/auth";
-import { errorText } from "@/lib/api/client";
+import { ApiError, errorText } from "@/lib/api/client";
 
 type Result = { value: string; status: "available" | "taken" | "error"; error?: string };
 const labels = { username: "아이디", email: "이메일", nickname: "닉네임" };
@@ -18,7 +18,11 @@ export function useAvailability(field: AvailabilityField, value: string, enabled
         const response = await checkAvailability(field, value, controller.signal);
         if (!controller.signal.aborted) setResult({ value, status: response.available ? "available" : "taken" });
       } catch (failure) {
-        if (!controller.signal.aborted) setResult({ value, status: "error", error: errorText(failure, "중복 확인에 실패했어요. 다시 시도해 주세요.") });
+        if (controller.signal.aborted) return;
+        const error = failure instanceof ApiError && (failure.status === 502 || failure.status === 503)
+          ? "가입 서버의 응답을 받을 수 없어요. 잠시 후 중복 확인을 다시 시도해 주세요."
+          : errorText(failure, "중복 확인에 실패했어요. 다시 시도해 주세요.");
+        setResult({ value, status: "error", error });
       }
     }, 350);
     return () => { clearTimeout(timer); controller.abort(); };

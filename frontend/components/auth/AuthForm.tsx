@@ -140,13 +140,13 @@ export function AuthForm({ mode, notice }: {
   };
 
   if (registered) return (
-    <AuthShell wide title="가입했어요. 로그인해 주세요.">
+    <AuthShell centered title="가입이 완료되었어요.">
       <strong>{registered} 님, 환영해요.</strong>
       <ButtonLink size="large" variant="primary" href="/login">로그인 화면으로</ButtonLink>
     </AuthShell>
   );
   return (
-    <AuthShell wide={joining} title={title} description={joining ? undefined : "TIL 학습 도우미에 로그인하세요."}>
+    <AuthShell wide={joining} title={title}>
       {notice && !message && <Toast inline>{notice}</Toast>}
       {message && <AlertBanner>{message}</AlertBanner>}
       <form className={joining ? styles.signupForm : styles.form} onSubmit={submit} noValidate>
@@ -174,27 +174,24 @@ export function AuthForm({ mode, notice }: {
             },
           };
           return <FormField compact key={field} htmlFor={field} label={labels[field]} error={error}
-            errorId={descriptionId} hint={hint} className={field === "nickname" ? styles.fullField : undefined}
-            labelNote={joining && field === "username" && `<${values.username.trim().toLowerCase() || "username"}>으로 사용될 예정입니다`}>
+            errorId={descriptionId} hint={hint} className={field === "nickname" ? styles.fullField : undefined}>
             {secret ? <PasswordInput {...inputProps} label={labels[field]} /> :
               <Input {...inputProps} type={field === "email" ? "email" : "text"} />}
             {check?.failed && <Button variant="text" disabled={pending} onClick={check.retry}>중복 확인 다시 시도</Button>}
           </FormField>;
         })}
-        {joining ? <FormField compact className={styles.fullField} htmlFor="interests" label="관심사 (선택)">
-          <Input id="interests" disabled placeholder="관심사 등록 준비 중" />
-        </FormField> : <>
+        {!joining && <>
           <Checkbox checked={remember} onChange={event => {
             setRemember(event.target.checked);
             if (!event.target.checked) localStorage.removeItem("til.rememberedUsername");
           }}>아이디 기억하기</Checkbox>
           <nav className={styles.links}>
-            <ButtonLink variant="text" href="/find-id">아이디 찾기</ButtonLink>
-            <ButtonLink variant="text" href="/find-password">비밀번호 찾기</ButtonLink>
+            <ButtonLink variant="text" prefetch={true} href="/find-id">아이디 찾기</ButtonLink>
+            <ButtonLink variant="text" prefetch={true} href="/find-password">비밀번호 찾기</ButtonLink>
           </nav>
         </>}
         <div className={styles.actions}>
-          {joining && <ButtonLink size="large" href="/login">로그인으로</ButtonLink>}
+          {joining && <ButtonLink size="large" href="/login">로그인</ButtonLink>}
           <Button size="large" variant="primary" type="submit" disabled={!canSubmit}>
             {pending ? (joining ? "가입하는 중…" : "로그인하는 중…") : joining ? "가입하기" : "로그인"}
           </Button>

@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AppHeader } from "@/components/common/AppHeader";
+import { PageLoading } from "@/components/common/PageLoading";
 import { Button } from "@/components/common/Button";
 import { ChatBubble, ChatHistoryItem, NewChatButton, PromptComposer, SidebarToggle, TypingIndicator } from "@/components/common/Chat";
 import { getMember } from "@/lib/api/auth";
@@ -11,6 +12,12 @@ import { askQuestion, getMessages, getRooms, isSourceDeleted, type ChatProgress,
 import { ChatMessage, ProgressDetails, UserMessage } from "./ChatMessage";
 import styles from "./chat.module.css";
 
+const mobileQuery = "(max-width: 700px)";
+function subscribeMobile(update: () => void) {
+  const media = window.matchMedia(mobileQuery);
+  media.addEventListener("change", update);
+  return () => media.removeEventListener("change", update);
+}
 const limit = 500;
 
 type UnansweredTurn = { id: string; question: string; progress: ChatProgress[]; partial?: string; error?: string };
@@ -32,7 +39,9 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
   const [unanswered, setUnanswered] = useState<UnansweredTurn | null>(null);
   const [turnProgress, setTurnProgress] = useState<Record<string, ChatProgress[]>>({});
   const [progressOpen, setProgressOpen] = useState<Record<string, boolean>>({});
-  const [historyOpen, setHistoryOpen] = useState(true);
+  const mobile = useSyncExternalStore(subscribeMobile, () => window.matchMedia(mobileQuery).matches, () => false);
+  const [sidebarOverride, setHistoryOpen] = useState<boolean | null>(null);
+  const historyOpen = sidebarOverride ?? !mobile;
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
   const [selectedRoomId, setSelectedRoomId] = useState(initialRoomId);
   const [roomsStatus, setRoomsStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -49,7 +58,7 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [deleted, setDeleted] = useState<Set<number>>(new Set());
   const knownSources = useRef(new Set<number>());
-  const viewport = useRef<HTMLDivElement>(null);
+  const viewport = useRef<HTMLElement>(null);
   const followLatest = useRef(true);
   const saving = useRef(false);
   const loadingPage = useRef(false);
@@ -308,106 +317,109 @@ export function ChatScreen({ initialRoomId }: { initialRoomId: number | null }) 
   return (
     <>
       <AppHeader active="chat" chatRoomId={selectedRoomId} nickname={member.status === "ready" ? member.nickname : "계정"} />
-      <main className={historyOpen ? styles.main : styles.mainCollapsed}>
-        <aside className={styles.historySidebar} aria-label="지난 대화 목록">
-          <div className={styles.historyHeading}>
-            {historyOpen && <h2>지난 대화</h2>}
-            {historyOpen && newChatButton}
-            <SidebarToggle expanded={historyOpen} aria-controls="history-list" onClick={() => setHistoryOpen(open => !open)} />
-            {!historyOpen && newChatButton}
-          </div>
-          <div id="history-list" className={styles.historyList} hidden={!historyOpen}>
-            {roomsStatus === "loading" && <p role="status">대화방을 불러오는 중…</p>}
-            {waiting && selectedRoomId === null && <ChatHistoryItem disabled aria-current="true">{unanswered.question}</ChatHistoryItem>}
-            {rooms.map(room => (
-              <ChatHistoryItem key={room.id} aria-current={selectedRoomId === room.id ? "true" : undefined}
-                disabled={waiting} title={room.title} onClick={() => selectRoom(room.id)}>{room.title}</ChatHistoryItem>
-            ))}
-            {hasOlderRooms && <ChatHistoryItem disabled={loadingOlderRooms || waiting} onClick={() => void olderRooms()}>
-              {loadingOlderRooms ? "불러오는 중…" : "대화방 더 보기"}
-            </ChatHistoryItem>}
-            {roomsError && roomsStatus === "ready" && <p role="alert">{roomsError}</p>}
-          </div>
-        </aside>
-        <section className={empty ? styles.emptyConversation : styles.conversation} aria-labelledby="chat-title">
-          <h1 className={styles.srOnly} id="chat-title">학습 튜터</h1>
-          <div className={styles.transcript} ref={viewport} role="log" aria-label="대화 목록" tabIndex={0}
-            onScroll={event => {
-              const panel = event.currentTarget;
-              followLatest.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 32;
-            }}>
-            {member.status === "checking" && <p className={styles.empty} role="status">로그인 상태를 확인하는 중…</p>}
-            {member.status === "error" && (
-              <div className={styles.empty}>
-                <p role="alert">{member.message}</p>
-                <Button onClick={() => {
-                  setMember({ status: "checking" });
-                  setMemberRetry(value => value + 1);
-                }}>다시 확인하기</Button>
+      <main ref={viewport} onScroll={event => {
+        const panel = event.currentTarget;
+        followLatest.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 32;
+      }} className={historyOpen ? styles.main : styles.mainCollapsed}>
+        <div className={styles.chatColumns}>
+          <aside className={styles.historySidebar} aria-label="지난 대화 목록">
+            <div className={styles.sidebarPanel}>
+              <div className={styles.historyHeading}>
+                {historyOpen && <h2>지난 대화</h2>}
+                {historyOpen && newChatButton}
+                <SidebarToggle expanded={historyOpen} aria-controls="history-list" onClick={() => setHistoryOpen(!historyOpen)} />
+                {!historyOpen && newChatButton}
               </div>
-            )}
-            {authenticated && (roomsStatus === "loading" || history === "loading") && <p className={styles.empty} role="status">대화 기록을 불러오는 중…</p>}
-            {authenticated && historyFailed && (
-              <div className={styles.historyNotice}>
-                <div>
-                  <p role="alert">대화 기록을 불러오지 못했어요.</p>
-                  <p>새 질문은 계속 보낼 수 있어요.</p>
-                </div>
-                <Button disabled={waiting} onClick={() => {
-                  if (saving.current) return;
-                  if (roomsStatus === "error") {
-                    setRoomsStatus("loading");
-                    setRoomsReload(value => value + 1);
-                  }
-                  if (history === "error") {
-                    setHistory("loading");
-                    setReload(value => value + 1);
-                  }
-                }}>다시 불러오기</Button>
+              <div id="history-list" className={styles.historyList} hidden={!historyOpen}>
+                {roomsStatus === "loading" && <p role="status">대화방을 불러오는 중…</p>}
+                {waiting && selectedRoomId === null && <ChatHistoryItem disabled aria-current="true">{unanswered.question}</ChatHistoryItem>}
+                {rooms.map(room => (
+                  <ChatHistoryItem key={room.id} aria-current={selectedRoomId === room.id ? "true" : undefined}
+                    disabled={waiting} title={room.title} onClick={() => selectRoom(room.id)}>{room.title}</ChatHistoryItem>
+                ))}
+                {hasOlderRooms && <ChatHistoryItem disabled={loadingOlderRooms || waiting} onClick={() => void olderRooms()}>
+                  {loadingOlderRooms ? "불러오는 중…" : "대화방 더 보기"}
+                </ChatHistoryItem>}
+                {roomsError && roomsStatus === "ready" && <p role="alert">{roomsError}</p>}
               </div>
-            )}
-            {empty && (
-              <div className={styles.welcome}><h2>무엇을 공부해 볼까요?</h2><p>공부하다 궁금했던 개념을 질문해 보세요.</p></div>
-            )}
-            <div>
-              {hasOlder && (
-                <div className={styles.more}>
-                  <Button onClick={older} disabled={loadingOlder}>
-                    {loadingOlder ? "불러오는 중…" : "이전 대화 더 보기"}
-                  </Button>
-                  {historyError && <p role="alert">{historyError}</p>}
+            </div>
+          </aside>
+          <section className={empty ? styles.emptyConversation : styles.conversation} aria-labelledby="chat-title">
+            <h1 className={styles.srOnly} id="chat-title">학습 튜터</h1>
+            <div className={styles.transcript} role="log" aria-label="대화 목록">
+              {member.status === "checking" && <PageLoading>학습 튜터를 불러오는 중…</PageLoading>}
+              {member.status === "error" && (
+                <div className={styles.empty}>
+                  <p role="alert">{member.message}</p>
+                  <Button onClick={() => {
+                    setMember({ status: "checking" });
+                    setMemberRetry(value => value + 1);
+                  }}>다시 확인하기</Button>
                 </div>
               )}
-              <ol className={styles.messages}>
-                {messages.map(message => <ChatMessage key={message.id} message={message} deleted={deleted}
-                  progress={turnProgress[message.id] && progressProps(String(message.id), turnProgress[message.id])} />)}
-                {unanswered && (
-                  <>
-                    <UserMessage>{unanswered.question}</UserMessage>
-                    <li className={styles.liveTurn}>
-                      {unanswered.progress.length > 0 && <div className={styles.pendingMessage}>
-                        <ProgressDetails {...progressProps(unanswered.id, unanswered.progress, true)} />
-                      </div>}
-                      {unanswered.partial && <ChatBubble sender="tutor"><p className={styles.partial}>{unanswered.partial}</p></ChatBubble>}
-                      {unanswered.error ? (
-                        <div className={styles.pendingMessage + " " + styles.replyError}>
-                          <p role="alert">{unanswered.error}</p>
-                          <Button disabled={composerDisabled}
-                            onClick={() => void sendQuestion(unanswered.question)}>다시 보내기</Button>
-                        </div>
-                      ) : !unanswered.partial && unanswered.progress.length === 0 ? (
-                        <div className={styles.pendingMessage}><TypingIndicator>답변을 기다리는 중</TypingIndicator></div>
-                      ) : null}
-                    </li>
-                  </>
+              {authenticated && (roomsStatus === "loading" || history === "loading") && <PageLoading>대화 기록을 불러오는 중…</PageLoading>}
+              {authenticated && historyFailed && (
+                <div className={styles.historyNotice}>
+                  <div>
+                    <p role="alert">대화 기록을 불러오지 못했어요.</p>
+                    <p>새 질문은 계속 보낼 수 있어요.</p>
+                  </div>
+                  <Button disabled={waiting} onClick={() => {
+                    if (saving.current) return;
+                    if (roomsStatus === "error") {
+                      setRoomsStatus("loading");
+                      setRoomsReload(value => value + 1);
+                    }
+                    if (history === "error") {
+                      setHistory("loading");
+                      setReload(value => value + 1);
+                    }
+                  }}>다시 불러오기</Button>
+                </div>
+              )}
+              {empty && (
+                <div className={styles.welcome}><h2>무엇을 공부해 볼까요?</h2><p>공부하다 궁금했던 개념을 질문해 보세요.</p></div>
+              )}
+              <div>
+                {hasOlder && (
+                  <div className={styles.more}>
+                    <Button onClick={older} disabled={loadingOlder}>
+                      {loadingOlder ? "불러오는 중…" : "이전 대화 더 보기"}
+                    </Button>
+                    {historyError && <p role="alert">{historyError}</p>}
+                  </div>
                 )}
-              </ol>
+                <ol className={styles.messages}>
+                  {messages.map(message => <ChatMessage key={message.id} message={message} deleted={deleted}
+                    progress={turnProgress[message.id] && progressProps(String(message.id), turnProgress[message.id])} />)}
+                  {unanswered && (
+                    <>
+                      <UserMessage>{unanswered.question}</UserMessage>
+                      <li className={styles.liveTurn}>
+                        {unanswered.progress.length > 0 && <div className={styles.pendingMessage}>
+                          <ProgressDetails {...progressProps(unanswered.id, unanswered.progress, true)} />
+                        </div>}
+                        {unanswered.partial && <ChatBubble sender="tutor"><p className={styles.partial}>{unanswered.partial}</p></ChatBubble>}
+                        {unanswered.error ? (
+                          <div className={styles.pendingMessage + " " + styles.replyError}>
+                            <p role="alert">{unanswered.error}</p>
+                            <Button disabled={composerDisabled}
+                              onClick={() => void sendQuestion(unanswered.question)}>다시 보내기</Button>
+                          </div>
+                        ) : !unanswered.partial && unanswered.progress.length === 0 ? (
+                          <div className={styles.pendingMessage}><TypingIndicator>답변을 기다리는 중</TypingIndicator></div>
+                        ) : null}
+                      </li>
+                    </>
+                  )}
+                </ol>
+              </div>
             </div>
-          </div>
-          <div className={styles.composer}>
-            <PromptComposer value={draft} onChange={setDraft} onSend={sendQuestion} maxLength={limit} pending={composerDisabled} />
-          </div>
-        </section>
+            <div className={styles.composer}>
+              <PromptComposer value={draft} onChange={setDraft} onSend={sendQuestion} maxLength={limit} pending={composerDisabled} />
+            </div>
+          </section>
+        </div>
       </main>
     </>
   );

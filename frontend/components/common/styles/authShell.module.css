@@ -3,4 +3,6 @@
 .wideCard { max-width: 720px; }
 .heading { display: grid; gap: 4px; }
 .heading h1 { font-size: 1.45rem; }
-.heading p { color: var(--muted); font-size: .8rem; }
+.card[data-centered] { text-align: center; }
+.card[data-recovery] { max-width: 520px; }
+.heading:has(button) { display: flex; align-items: center; gap: 8px; }
