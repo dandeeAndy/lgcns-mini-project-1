@@ -71,7 +71,7 @@ Java 17 · Spring Boot 4.0.10 · Maven · Spring Web MVC · Spring Data JPA · V
 
 ## AI 서비스 호출
 
-Spring은 AI 서비스를 `AiClient` 한 곳에서만 부릅니다. 모든 요청에 `X-Internal-Token: {AI_INTERNAL_TOKEN}`을 붙입니다. 연결 제한은 2초입니다.
+Spring은 AI 서비스를 `AiClient` 한 곳에서만 부릅니다. 모든 요청에 `X-Internal-Token: {AI_INTERNAL_TOKEN}`을 붙입니다. 연결 제한은 2초입니다. 질문(SSE)은 스트림을 줄 단위로 읽어야 해서 `HttpURLConnection`으로, 색인·색인 삭제·상태 확인은 Spring `RestClient`로 부릅니다.
 
 | 메서드 | 내부 API | 읽기 제한 | 실패하면 |
 | --- | --- | --- | --- |
@@ -84,7 +84,7 @@ Spring은 AI 서비스를 `AiClient` 한 곳에서만 부릅니다. 모든 요�
 
 - `ChatController`는 `@Valid`로 질문을 검사합니다. 공백만 있거나 500자를 넘으면 AI 서비스를 부르지 않고 400입니다.
 - `ChatService`는 `roomId`가 있으면 그 방의 지난 질문·답을 `history`로 붙여 AI 서비스를 부르고(`ChatHistoryService`: 그 방의 질문·답을 모두 보내고, 안전 상한은 최근 200줄·합쳐 120,000자. 모델에 맞게 자르는 일은 AI 서비스가 함), 받은 `progress`·`delta`·`done`·`error`를 `SseEmitter`로 화면에 그대로 넘깁니다.
-- `done`을 받으면 질문과 답·출처를 저장하고(새 채팅이면 대화방도 이때 만듦), `roomId`·`toolName`을 더한 `done`을 화면에 보냅니다.
+- `done`을 받으면 질문과 답·출처를 저장하고(새 채팅이면 대화방도 이때 만듦), `roomId`·`toolName`을 더한 `done`을 화면에 보냅니다. AI 서비스가 쓴 Tool을 알려 주지 않아 `toolName`은 지금 늘 `null`입니다.
 
 ### 색인 (BE2, #26·#29)
 

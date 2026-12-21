@@ -55,7 +55,7 @@ This block is written and re-added by `next dev` (see `node_modules/next/dist/se
 | 1일차 오후 | BE1 → BE2 | AI 클라이언트의 색인·색인 삭제 메서드 모양 (속이 비어 있어도 먼저) |
 | 1일차 끝 | BE2 → FE2 | Postman으로 확인한 TIL 작성·수정·삭제·상세 API |
 | 2일차 오전 초 | BE1·BE2 → AI | Tool이 읽을 `til_post`·`category` 테이블·컬럼 이름 확정 |
-| 2일차 오전 초 | BE1 → AI | MariaDB 읽기 전용(SELECT) 계정. 계정 정보는 팀 메신저로 보내고, 받은 사람이 자기 `.env`에 넣는다 |
+| 2일차 오전 초 | BE1 → AI | MariaDB 읽기 전용(SELECT) 계정을 만드는 스크립트(`docker/mariadb/grant-readonly.sh`). 계정 이름·비밀번호는 각자 자기 `.env`에 정하고 이 스크립트로 만든다 |
 | 2일차 오전 | AI·BE1 → FE1 | 챗 SSE 이벤트(`progress`, `delta`, `done`의 `{answer, sources:[{postId, title, studyDate}]}`, `error`)와 오류 형식 |
 
 ## 4. 지켜야 할 규칙
@@ -107,7 +107,8 @@ This block is written and re-added by `next dev` (see `node_modules/next/dist/se
 
 - `.env`, `.env.local`, API 키, DB 비밀번호, JWT secret은 커밋하지 않는다. 저장소에는 값을 비운 `.env.example`만 둔다.
 - OpenAI 키(`OPENAI_API_KEY`)는 AI 서비스만 읽는다. Spring과 화면 코드에서 쓰지 않는다. `NEXT_PUBLIC_`으로 시작하는 변수에는 비밀 값을 넣지 않는다.
-- `AI_INTERNAL_TOKEN`은 Spring과 AI 서비스가 같은 값을 쓴다. 두 서버가 모두 저장소 루트의 `.env`를 읽으므로(Spring은 `spring.config.import`로 읽는다) 이 파일에 한 번만 넣는다. 값은 저장소 밖(팀 메신저 등)으로 전달한다.
+- `AI_INTERNAL_TOKEN`은 Spring과 AI 서비스가 같은 값을 쓴다. 두 서버가 모두 저장소 루트의 `.env`를 읽으므로(Spring은 `spring.config.import`로 읽는다) 이 파일에 한 번만 넣는다. 내 PC 안에서만 맞으면 되므로 값은 각자 정한다.
+- `.env` 값 가운데 `OPENAI_API_KEY`만 AI 담당에게 받는다. DB 비밀번호, `JWT_SECRET`, `AI_INTERNAL_TOKEN`, 읽기 전용 계정은 각자 정해 넣는다. 받은 키는 저장소·채팅 캡처·발표 자료에 남기지 않는다.
 - 키를 로그, 캡처, 발표 자료에 노출하지 않는다.
 
 ## 5. Git 브랜치 전략 (develop 통합, main 배포)

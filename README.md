@@ -69,7 +69,7 @@
 <details>
 <summary>REST API 21개와 입력·오류 처리 기준</summary>
 
-로컬 서버는 `http://localhost:8080`입니다. 가입·로그인·아이디 찾기·비밀번호 재설정을 제외한 요청은 `Authorization: Bearer {accessToken}`으로 인증합니다. 화면은 Next.js 서버를 거쳐 부르고, 토큰은 HttpOnly 쿠키에 둡니다. 요청·응답 상세는 [API 설계서](docs/api.md)에 있습니다.
+로컬 서버는 `http://localhost:8080`입니다. 가입·로그인·중복 확인(아이디·이메일·닉네임)·아이디 찾기·비밀번호 재설정을 제외한 요청은 `Authorization: Bearer {accessToken}`으로 인증합니다. 화면은 Next.js 서버를 거쳐 부르고, 토큰은 HttpOnly 쿠키에 둡니다. 요청·응답 상세는 [API 설계서](docs/api.md)에 있습니다.
 
 | 담당 | 메서드 | 경로 | 용도 |
 | --- | --- | --- | --- |

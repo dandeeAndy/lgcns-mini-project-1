@@ -4,7 +4,7 @@
 
 ## 공통 계약
 
-기준 주소는 `http://localhost:8080/api`입니다. 요청과 응답은 JSON이며(`/api/chat`의 응답만 SSE), 가입·로그인 외에는 `Authorization: Bearer {accessToken}`을 사용합니다. 토큰 수명은 60분(`JWT_EXPIRATION_MINUTES`)입니다. 화면은 Next.js 서버를 거쳐 부르고, Next.js가 HttpOnly 쿠키의 토큰을 헤더에 붙입니다. 아래 경로는 기준 주소 뒤에 붙입니다.
+기준 주소는 `http://localhost:8080/api`입니다. 요청과 응답은 JSON이며(`/api/chat`의 응답만 SSE), 가입·로그인·중복 확인 3개(아이디·이메일·닉네임)·아이디 찾기·비밀번호 재설정 외에는 `Authorization: Bearer {accessToken}`을 사용합니다. 토큰 수명은 60분(`JWT_EXPIRATION_MINUTES`)입니다. 화면은 Next.js 서버를 거쳐 부르고, Next.js가 HttpOnly 쿠키의 토큰을 헤더에 붙입니다. 아래 경로는 기준 주소 뒤에 붙입니다.
 
 ```json
 {"success":true,"data":{"id":42,"title":"JPA 연관관계와 N+1"}}

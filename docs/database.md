@@ -96,7 +96,7 @@ erDiagram
 | role | VARCHAR(20) | NOT NULL | `USER`(질문) / `ASSISTANT`(튜터 답) |
 | content | TEXT | NOT NULL | 질문은 500자까지, 답은 더 길 수 있음 |
 | sources | TEXT | NULL | 출처 배열을 JSON 문자열로 저장 `[{postId, title, studyDate}]` |
-| tool_name | VARCHAR(50) | NULL | 답에 Tool을 썼으면 화면 태그 이름(예: `내 TIL 목록 조회`) |
+| tool_name | VARCHAR(50) | NULL | Tool 태그 이름을 둘 칸. AI 서비스가 쓴 Tool을 알려 주지 않아 지금은 늘 NULL |
 | created_at | DATETIME | NOT NULL | |
 
 - 인덱스 `idx_chat_message_room_created (chat_room_id, created_at)`.
