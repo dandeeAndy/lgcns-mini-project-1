@@ -33,7 +33,7 @@
 | 역할 | GitHub | 담당 범위 | 연동할 내용 |
 | --- | --- | --- | --- |
 | BE1 | [@Lemon0610](https://github.com/Lemon0610) | 프로젝트 설정, MariaDB 연결, 인증, CORS, 공통 오류, 과목·대화방·대화 기록, `/api/chat` 중계, AI 클라이언트 | 전원에게 실행 방법과 로그인 API, BE2에 AI 클라이언트 색인 메서드 공유 |
-| BE2 | [@lsM1N00](https://github.com/lsM1N00) | TIL CRUD, 검색·페이징, 작성자 검사, 커밋 뒤 색인 요청과 기동 재색인 | FE2에 TIL API, AI에 Tool이 읽을 `til_post`·`category` 컬럼 전달 |
+| BE2 | [@lsM1N00](https://github.com/lsM1N00) | TIL CRUD, 검색(과목·제목·학습 날짜 범위)·페이징, 작성자 검사, 커밋 뒤 색인 요청과 기동 재색인 | FE2에 TIL API, AI에 Tool이 읽을 `til_post`·`category` 컬럼 전달 |
 | AI | [@Jooman-Lee](https://github.com/Jooman-Lee) | Python AI 서비스: 색인 API, RAG(검색 Tool), 기록 조회 Tool 2개, 프롬프트와 평가 | BE1·BE2에 내부 API 계약, FE1에 SSE 이벤트·출처·오류 예시 전달 |
 | FE1 | [@dandeeAndy](https://github.com/dandeeAndy) | 프로젝트·라우팅, 공통 레이아웃, API 클라이언트, 인증, 튜터 | FE2에 로그인 상태와 API 호출 방식 공유 |
 | FE2 | [@yuvin00](https://github.com/yuvin00) | 공통 컴포넌트, TIL 목록·상세·작성·수정, 마크다운 | FE1과 공통 UI를 맞추고 BE2와 목록·폼 검증 |

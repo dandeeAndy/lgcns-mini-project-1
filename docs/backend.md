@@ -90,7 +90,7 @@ Spring은 AI 서비스를 `AiClient` 한 곳에서만 부릅니다. 모든 요�
 
 - `TilIndexer`는 `@TransactionalEventListener(AFTER_COMMIT)`로 이벤트를 받아 커밋이 끝난 뒤에만 `AiClient.index()`·`deleteIndex()`를 부릅니다. 롤백된 요청(403·404 등)은 AI를 부르지 않습니다.
 - 204를 받으면 `TilService.markIndexed()`가 새 트랜잭션(`REQUIRES_NEW`)에서 `indexed_at`만 UPDATE합니다.
-- 실패하면 예외를 잡아 경고 로그(postId만)만 남깁니다. 글 저장은 되돌리지 않고 TIL API 응답도 바꾸지 않습니다.
+- 실패하면 예외를 잡아 경고 로그만 남깁니다. 로그에는 postId와 실패 이유(AI 서비스가 응답했으면 `HTTP 503` 같은 상태 코드, 연결 실패·시간 초과면 예외 종류)만 남기고 제목·본문·응답 본문은 남기지 않습니다(#29). 글 저장은 되돌리지 않고 TIL API 응답도 바꾸지 않습니다.
 - 서버가 요청을 받을 준비가 되면(`ApplicationReadyEvent`) `indexed_at`이 빈 글이 있을 때 먼저 `isHealthy()`로 AI 서비스를 확인하고, 응답하면 그 글을 모두 다시 색인합니다. AI 서비스가 꺼져 있으면 경고 로그 한 줄("미색인 N건은 다음 기동 때 다시 보낸다")만 남기고 건너뜁니다(#29).
 
 ### 회원 탈퇴 (BE1, #33)

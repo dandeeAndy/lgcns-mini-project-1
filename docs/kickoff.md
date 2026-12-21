@@ -25,7 +25,7 @@ LG CNS AM Inspire Camp 7기 4조, 5명입니다. 팀장은 다섯 명 가운데 
 | 역할 | GitHub | 끝까지 구현하는 기능 | 주로 고치는 곳 |
 | --- | --- | --- | --- |
 | BE1 · 공통 기반 | [@Lemon0610](https://github.com/Lemon0610) | 회원가입·로그인(JWT, BCrypt), 아이디·비밀번호 찾기, 마이페이지, CORS, 공통 오류 응답, 과목, 대화방·대화 기록, `POST /api/chat` 중계, AI 클라이언트 | `config/`, `security/`, `exception/`, `member/`, `category/`, `chat/`, `aiclient/`, `docker-compose.yml` |
-| BE2 · TIL 글 | [@lsM1N00](https://github.com/lsM1N00) | TIL 작성·수정·삭제·상세·목록, 과목 필터·제목 검색·페이징, 작성자 확인, 커밋 뒤 색인 요청과 기동 재색인 | `til/` |
+| BE2 · TIL 글 | [@lsM1N00](https://github.com/lsM1N00) | TIL 작성·수정·삭제·상세·목록, 과목 필터·제목 검색·학습 날짜 범위 검색·페이징, 작성자 확인, 커밋 뒤 색인 요청과 기동 재색인 | `til/` |
 | AI | [@Jooman-Lee](https://github.com/Jooman-Lee) | Python AI 서비스: 내부 API(질문·색인·색인 삭제), RAG, Tool, 시스템 프롬프트, 평가 질문 | `ai/` |
 | FE1 | [@dandeeAndy](https://github.com/dandeeAndy) | Next.js 프로젝트, API 클라이언트와 로그인 상태, 로그인·회원가입·아이디/비밀번호 찾기·학습 튜터 화면 | `app/login`, `app/signup`, `app/chat`, `components/auth`, `components/chat`, `lib/api` |
 | FE2 | [@yuvin00](https://github.com/yuvin00) | 공통 컴포넌트, TIL 목록·상세·작성·수정 화면, 마크다운 보기 | `app/tils/**`, `components/til`, `components/common` |
