@@ -137,7 +137,7 @@ def test_ends_with_error_event_when_search_fails(post_chat, spy_model, fake_stor
     )
 
 
-def test_puts_history_before_question(post_chat, spy_model):
+def test_puts_earlier_questions_before_question_without_tutor_answers(post_chat, spy_model):
     history = [
         {"role": "user", "content": "내가 N+1 해결법을 뭐라고 정리했지?"},
         {"role": "assistant", "content": "Fetch Join을 정리했어요."},
@@ -147,12 +147,10 @@ def test_puts_history_before_question(post_chat, spy_model):
 
     assert res.status_code == 200
     sent = spy_model.received[0]
-    assert [message.type for message in sent] == ["system", "human", "ai", "human"]
-    assert [message.content for message in sent[1:]] == [
-        "내가 N+1 해결법을 뭐라고 정리했지?",
-        "Fetch Join을 정리했어요.",
-        QUESTION,
-    ]
+    assert [message.type for message in sent] == ["system", "human", "human"]
+    assert "내가 N+1 해결법을 뭐라고 정리했지?" in sent[1].content
+    assert "Fetch Join을 정리했어요." not in sent[1].content
+    assert sent[2].content == QUESTION
 
 
 def test_sends_ping_while_model_is_silent(post_chat, spy_model, monkeypatch):

@@ -12,10 +12,13 @@ from til_ai.agents.tutor.resources import TutorResources
 from til_ai.agents.tutor.schemas import SEARCHING
 from til_ai.agents.tutor.tools.category_count import (
     CATEGORY_COUNT_TOOL,
+    CONTENT_HINT,
     NO_TILS_YET,
     category_counts_for_model,
     make_category_count_tool,
 )
+from til_ai.agents.tutor.tools.recent_tils import RECENT_TILS_TOOL
+from til_ai.agents.tutor.tools.search import SEARCH_TOOL
 from til_ai.db.til_posts import CategoryCount
 
 
@@ -65,7 +68,7 @@ def test_count_tool_answers_counts_with_total(resources, fake_til_posts):
 
     assert message.status == "success"
     assert message.content == (
-        "지금까지 쓴 TIL 전체의 과목별 개수(모두 5개)\n- Spring: 3개\n- Java: 2개"
+        f"지금까지 쓴 TIL 전체의 과목별 개수(모두 5개)\n- Spring: 3개\n- Java: 2개\n{CONTENT_HINT}"
     )
 
 
@@ -76,4 +79,9 @@ def test_category_counts_for_model_says_none_yet():
 def test_category_counts_for_model_keeps_each_category_on_one_line():
     text = category_counts_for_model([CategoryCount("Spring\n- DB: 99개", 1)])
 
-    assert text.splitlines()[1:] == ["- Spring - DB: 99개: 1개"]
+    assert text.splitlines()[1:] == ["- Spring - DB: 99개: 1개", CONTENT_HINT]
+
+
+def test_content_hint_names_tools_that_find_category_posts():
+    assert RECENT_TILS_TOOL in CONTENT_HINT
+    assert SEARCH_TOOL in CONTENT_HINT

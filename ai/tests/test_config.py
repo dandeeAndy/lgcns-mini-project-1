@@ -21,7 +21,7 @@ def test_rag_defaults():
     settings = Settings(_env_file=None)
 
     assert (settings.chunk_size, settings.chunk_overlap) == (600, 80)
-    assert (settings.retrieval_k, settings.retrieval_score_threshold) == (4, 0.3)
+    assert (settings.retrieval_k, settings.retrieval_score_threshold) == (4, 0.33)
     assert (settings.embedding_timeout_seconds, settings.embedding_max_retries) == (5.0, 1)
     assert (settings.vector_db_timeout_seconds, settings.vector_table_name) == (3.0, "til_chunk")
     assert (settings.tutor.max_question_length, settings.tutor.max_model_calls) == (500, 4)
