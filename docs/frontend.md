@@ -20,7 +20,7 @@ Next.js 16(App Router) · React 19 · TypeScript · `react-markdown` 10 + `remar
 | 경로 | 담당 | 보호 | 화면과 연동 |
 | --- | --- | --- | --- |
 | `/` | FE1 | - | `/login`으로 이동 |
-| `/login` | FE1 | 로그인 상태면 `/tils`로 | 아이디·비밀번호 → `POST /api/auth/login`. 실패하면 "아이디 또는 비밀번호가 맞지 않습니다." 배너 하나. `?registered=1`로 오면 "가입이 완료되었어요." 알림. [아이디 기억하기]는 아이디만 `localStorage`에 둠 |
+| `/login` | FE1 | 로그인 상태면 `/tils`로 | 아이디·비밀번호 → `POST /api/auth/login`. 로그인 요청이 401이면 이동하지 않고 "아이디 또는 비밀번호가 맞지 않습니다." 배너 하나. 보호된 API 호출 중 인증이 만료돼 `?expired=1`로 오면 "로그인이 끝났어요. 다시 로그인해 주세요." 알림. `?registered=1`로 오면 "가입이 완료되었어요." 알림. [아이디 기억하기]는 아이디만 `localStorage`에 둠 |
 | `/signup` | FE1 | - | 아이디·이메일·비밀번호·비밀번호 확인·닉네임. 칸별 검사, 입력 0.35초 뒤 `check-*`로 실시간 중복 확인 후 `POST /api/auth/signup`. 성공하면 가운데 정렬된 완료 화면("가입이 완료되었어요.", "닉네임 님, 환영해요.", [로그인 화면으로]). 관심사 칸과 아이디 옆 부가 안내는 #45에서 뺌 |
 | `/find-id`, `/find-password` | FE1 | - | 아이디 찾기, 메일 보안키로 비밀번호 재설정. 이메일 형식 오류와 서버 오류는 이메일 칸 아래에 표시. 보안키 입력 단계에서 [<]·[보안키 다시 받기]로 이메일 단계로 돌아감 (#45) |
 | `/tils` | FE2 | 로그인 필요 | 목록. 과목 칩, 검색 조건 [제목](0.3초 debounce)·[날짜](시작일~종료일 패널, 달력으로만·오늘까지), 페이지를 주소(`?category=&q=&mode=&from=&to=&page=`)에 남김. 화면 page는 1부터, API page는 0부터. 조건을 바꾸면 필터는 그대로 두고 개수 자리에 "조회 중"과 카드 skeleton, 다른 과목에서 [전체]로 돌아올 때만 목록 자리에 `PageLoading` (#42) |
@@ -46,8 +46,8 @@ Next.js 16(App Router) · React 19 · TypeScript · `react-markdown` 10 + `remar
 - **로그인 토큰**: 로그인에 성공하면 Next.js 서버(`lib/api/server.ts`)가 `accessToken`을 HttpOnly 쿠키 `til_session`(SameSite=Lax, 운영에서 Secure)에 넣고, 브라우저에는 닉네임만 돌려줍니다. 브라우저 스크립트와 `localStorage`에는 토큰이 없습니다.
 - **요청 전달**: `app/api/[...path]/route.ts`가 허용한 경로만 Spring으로 넘깁니다. 그 밖의 경로는 404입니다.
   - 로그인 없이: POST `auth/login`, `auth/signup`, `auth/check-username`, `auth/check-email`, `auth/check-nickname`, `auth/find-id`, `auth/password-reset/request`, `auth/password-reset/confirm`
-  - 쿠키의 토큰을 `Authorization: Bearer`로 붙여서: GET `members/me`, `categories`, `tils`, `tils/{id}`, `chat/rooms`, `chat/messages` · POST `tils`, `chat`, `members/me/withdraw`(성공하면 쿠키도 지움) · PUT·DELETE `tils/{id}` · PATCH `members/me/nickname` · HEAD `tils/{id}`(출처 글 확인)
-- **로그인 만료와 로그아웃**: Spring이 401을 주면 쿠키를 지우고 로그인 화면(`/login?expired=1`)으로 보냅니다. 로그아웃은 마이페이지에서 하며(POST `auth/logout`), Next.js 서버가 Spring 로그아웃 API를 부른 뒤 쿠키를 지우고 `/login`으로 이동합니다. Spring이 꺼져 있어도 쿠키는 지웁니다.
+  - 쿠키의 토큰을 `Authorization: Bearer`로 붙여서: GET `members/me`, `categories`, `tils`, `tils/{id}`, `chat/rooms`, `chat/messages` · POST `tils`, `chat`, `members/me/withdraw`(성공하면 쿠키도 지움) · PUT·DELETE `tils/{id}` · PATCH `members/me/nickname` · HEAD `tils/{id}`(출처 글 확인. 브라우저 요청이고, Spring에는 GET `tils/{id}`로 보냄)
+- **로그인 만료와 로그아웃**: 보호된 API 호출 중 Spring이 401을 주면(인증 만료) 쿠키를 지우고 로그인 화면(`/login?expired=1`)으로 보냅니다. 로그인 요청 자체의 401은 이동하지 않고 로그인 화면에 "아이디 또는 비밀번호가 맞지 않습니다." 배너를 보여 줍니다. 로그아웃은 마이페이지에서 하며(POST `auth/logout`), Next.js 서버가 Spring 로그아웃 API를 부른 뒤 쿠키를 지우고 `/login`으로 이동합니다. Spring이 꺼져 있어도 쿠키는 지웁니다.
 - **TIL 화면**: `AuthenticatedTils`가 `TilProvider`에 `tilGateway`(`lib/api/tils.ts`)를 넣고, TIL 컴포넌트는 Context의 `TilGateway`만 씁니다. 개발 서버에서 Provider가 없으면 `previewGateway`의 예시 데이터로 화면을 볼 수 있습니다(새로고침하면 초기화).
 - **학습 튜터**: 대화 기록은 브라우저에 저장하지 않습니다. `done`을 받은 뒤 대화방 목록을 다시 불러오고, 새로고침하면 Spring에서 다시 읽습니다. 다음 질문에는 `done`의 `roomId`를 보냅니다.
 - 요청 중에는 같은 버튼을 다시 누를 수 없고, 실패하면 입력한 내용을 남겨 둡니다.
@@ -59,7 +59,7 @@ Next.js 16(App Router) · React 19 · TypeScript · `react-markdown` 10 + `remar
 | `client.ts` | `request()`, `ApiError`, `errorText()` | 공통. `{success, data}`에서 `data`를 꺼내고, 실패하면 상태 코드·문구·칸별 오류(`data.errors`)를 `ApiError`로 |
 | `auth.ts` | `login`, `signup`, `checkAvailability`, `getMember`, `updateNickname`, `withdraw`, `logout`, `findUsername`, `requestReset`, `confirmReset` | `/api/auth/*`, `/api/members/me`, `/api/members/me/nickname`, `/api/members/me/withdraw` |
 | `tils.ts` | `tilGateway.categories·list·detail·create·update·remove` | `/api/categories`, `/api/tils`, `/api/tils/{id}` |
-| `chat.ts` | `getRooms`, `getMessages`, `askQuestion`, `isSourceDeleted` | `/api/chat/rooms`, `/api/chat/messages?roomId=`, `POST /api/chat`(SSE), 출처 글이 지워졌는지 `HEAD /api/tils/{id}` |
+| `chat.ts` | `getRooms`, `getMessages`, `askQuestion`, `isSourceDeleted` | `/api/chat/rooms`, `/api/chat/messages?roomId=`, `POST /api/chat`(SSE), 출처 글이 지워졌는지 `GET /api/tils/{id}`(브라우저는 Next.js에 `HEAD /api/tils/{id}`를 보내고, Next.js가 Spring에 GET으로 보냄) |
 
 - **SSE 읽기**: `POST`에 쿠키를 함께 보내야 하므로 `EventSource` 대신 `fetch` 스트림을 읽습니다. 빈 줄로 이벤트를 나누고 `:`로 시작하는 줄은 무시합니다. `progress`는 진행 문구로, `delta`는 답에 이어 붙이고, `done`이 오면 최종 답과 출처를 표시합니다. `error`나 `done` 없이 끝난 스트림은 다시 보내기 버튼으로 보여 줍니다.
 - **출처 칩**: `제목 · MM/DD`로 보여 주고 누르면 `/tils/{postId}`로 갑니다. 글이 지워졌으면(404) "삭제된 글"로 표시하고 누를 수 없습니다.
