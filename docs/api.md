@@ -1,13 +1,13 @@
 # 4. API 설계서
 
-[README](../README.md) · [강사 템플릿](https://github.com/inspirecamp7/Project_Guide/blob/main/0.%EA%B0%9C%EB%B0%9C%EC%82%B0%EC%B6%9C%EB%AC%BC%EB%AC%B8%EC%84%9C%ED%85%9C%ED%94%8C%EB%A6%BF/4.%20API%EC%84%A4%EA%B3%84%EC%84%9C.md) · **설계 초안** · B 취합, A·C·D·E·F 검토
+[README](../README.md) · [강사 템플릿](https://github.com/inspirecamp7/Project_Guide/blob/main/0.%EA%B0%9C%EB%B0%9C%EC%82%B0%EC%B6%9C%EB%AC%BC%EB%AC%B8%EC%84%9C%ED%85%9C%ED%94%8C%EB%A6%BF/4.%20API%EC%84%A4%EA%B3%84%EC%84%9C.md) · 12/20 `develop` 기준(#44까지) · BE1·BE2 취합, AI·FE1·FE2 검토 · 제출용 정리본은 [4. API설계서](../%EC%82%B0%EC%B6%9C%EB%AC%BC/4.%20API%EC%84%A4%EA%B3%84%EC%84%9C.md)
 
 ## 공통 계약
 
-기준 주소는 `http://localhost:8080/api`입니다. 요청과 응답은 JSON이며(`/api/chat`의 응답만 SSE), 가입·로그인 외에는 `Authorization: Bearer {accessToken}`을 사용합니다. 토큰 수명은 첫날 합의합니다. 아래 경로는 기준 주소 뒤에 붙입니다.
+기준 주소는 `http://localhost:8080/api`입니다. 요청과 응답은 JSON이며(`/api/chat`의 응답만 SSE), 가입·로그인·중복 확인 3개(아이디·이메일·닉네임)·아이디 찾기·비밀번호 재설정 외에는 `Authorization: Bearer {accessToken}`을 사용합니다. 토큰 수명은 60분(`JWT_EXPIRATION_MINUTES`)입니다. 화면은 Next.js 서버를 거쳐 부르고, Next.js가 HttpOnly 쿠키의 토큰을 헤더에 붙입니다. 아래 경로는 기준 주소 뒤에 붙입니다.
 
 ```json
-{"success":true,"data":{"id":7,"title":"스프링 읽기"}}
+{"success":true,"data":{"id":42,"title":"JPA 연관관계와 N+1"}}
 ```
 
 ```json
@@ -18,35 +18,36 @@
 
 | 상태 | 화면 처리 |
 | --- | --- |
-| 200 / 201 / 204 | 조회·변경 성공 / 신규 생성 / 삭제 성공(본문 없음) |
+| 200 / 201 / 204 | 조회·변경 성공 / 신규 생성 / 삭제·회원 탈퇴 성공(본문 없음) |
 | 400 / 401 / 403 | 입력 오류 표시 / 로그인으로 이동 / 권한 안내 |
 | 404 / 409 | 대상 없음 / 중복 가입이나 삭제 불가 안내 |
 | 429 / 503 | 요청 제한·외부 서비스 오류 시 재시도 안내 |
+
+회원 탈퇴의 비밀번호 불일치는 401이 아니라 400 `WRONG_PASSWORD`입니다. 401이면 화면이 로그인이 끝난 줄 알고 로그아웃시키기 때문입니다.
 
 ## 인증과 업무
 
 | 담당 | 메서드와 경로 | 요청 | 성공 시 data 또는 상태 |
 | --- | --- | --- | --- |
-| A | POST `/auth/signup` | username, email, nickname, password, passwordConfirm(선택) | 201 · id, username, nickname. 중복은 409 `DUPLICATE_USERNAME`·`DUPLICATE_EMAIL` ·`DUPLICATE_NICKNAME`(닉네임 대소문자 무시) |
-| A | POST `/auth/check-username` · `/auth/check-email` · `/auth/check-nickname` | 각각 `{username}` · `{email}` · `{nickname}` (로그인 불필요) | available(`true`면 사용 가능). 가입과 같은 규칙으로 다듬어(공백 제거, 아이디·이메일 소문자, 닉네임 대소문자 무시) 비교. 규칙 위반은 400 `INVALID_INPUT`. 확인 뒤에도 가입 때 다시 검사함 |
-| A | POST `/auth/login` | username, password | accessToken, tokenType(`Bearer`), expiresIn(초), nickname. 실패는 401 `LOGIN_FAILED` |
-| A | POST `/auth/password-reset/request` | email (로그인 불필요) | maskedEmail, expiresInMinutes(30). 보안키 10자를 메일로 보냄(이전 보안키는 무효). 없으면 404 `ACCOUNT_NOT_FOUND`, 메일 실패 503 `MAIL_UNAVAILABLE` |
-| A | POST `/auth/password-reset/confirm` | resetKey, newPassword, newPasswordConfirm(선택) | 204. 보안키가 틀리거나 만료(30분)·사용됐으면 400 `INVALID_RESET_KEY`. 새 비밀번호 규칙은 가입과 같음 |
-| A | POST `/auth/find-id` | email (로그인 불필요) | maskedUsername(예: `st*****23`), maskedEmail(예: `s***@example.com`). 없으면 404 `ACCOUNT_NOT_FOUND` |
-| A | POST `/auth/logout` | 본문 없음, 토큰 필요 | 204. 서버는 기록만 남기고, 화면이 토큰을 지우면 로그아웃이 끝남 |
-| A | GET `/members/me` | 토큰 필요 | id, username, email, nickname |
-| A | PATCH `/members/me/nickname` | `{nickname}`, 토큰 필요. 가입과 같은 규칙(앞뒤 공백 빼고 2~20자) | 바뀐 내 정보 id, username, email, nickname. 다른 회원이 쓰는 닉네임은 409 `DUPLICATE_NICKNAME`(대소문자 무시, 내 지금 닉네임은 중복 아님) |
-| A | GET `/chat/rooms?page=0&size=20` | 토큰 필요. size 1~100 | 내 채팅 목록(사이드). content는 `[{id, title, lastMessageAt}]`, 최근에 대화한 방부터. title은 첫 질문 앞 30자 |
-| A | GET `/chat/messages?roomId=1&page=0&size=50` | 토큰 필요. roomId 필수, size 1~100 | 그 대화방의 기록. 남의 방·없는 방은 404 `CHAT_ROOM_NOT_FOUND`. content는 말풍선 배열 `[{id, role(USER·ASSISTANT), content, sources, toolName, createdAt}]`, page·size·totalElements·totalPages·first·last. page 0이 가장 최근이고, 한 페이지 안은 오래된 것부터 |
-| A | GET `/categories` | 토큰 필요 | 과목 배열 `[{id, name}]`, 정해 둔 순서(Java, Spring, DB, Frontend, AI). 페이징 없음 |
-| B | GET `/tils?categoryId=3&q=JPA&page=0` | 토큰 필요. categoryId·q는 선택, page는 0부터. sort·size는 받지 않음 | 내 TIL 목록. 학습 날짜 최신순(같은 날짜는 나중에 쓴 글부터) 10개. content는 카드 배열 `[{id, categoryId, categoryName, title, preview, studyDate, indexed}]`, page·size·totalElements·totalPages·first·last |
-| B | GET `/tils/{id}` | 토큰 필요 | id, categoryId, categoryName, title, content, studyDate, indexed, createdAt, updatedAt. 남의 글은 403 `TIL_FORBIDDEN`, 없는 글은 404 `TIL_NOT_FOUND` |
-| B | POST `/tils` | title, content, categoryId, studyDate | 201 · 상세와 같은 형식. 없는 과목은 404 `CATEGORY_NOT_FOUND` |
-| B | PUT `/tils/{id}` | 작성과 같음(네 칸 모두 보냄) | 상세와 같은 형식. 남의 글은 403 `TIL_FORBIDDEN`, 없는 글·과목은 404 |
-| B | DELETE `/tils/{id}` | 토큰 필요, 본문 없음 | 204. 남의 글은 403 `TIL_FORBIDDEN`, 없는 글은 404 `TIL_NOT_FOUND` |
-| C | POST `/studies/{id}/meetings` | 운영자만 startsAt, ISO 8601 시차 포함 | 201 · id, startsAt |
-| C | GET `/studies/{id}/meetings` | 참여자만 | 회차별 id, startsAt, attended 배열 |
-| C | PUT `/meetings/{id}/attendance/me` | 참여자 본인, 본문 없음 | meetingId, attended, markedAt. 재요청 시 기존 값 유지 |
+| BE1 | POST `/auth/signup` | username, email, nickname, password, passwordConfirm(선택) | 201 · id, username, nickname. 중복은 409 `DUPLICATE_USERNAME`·`DUPLICATE_EMAIL` ·`DUPLICATE_NICKNAME`(닉네임 대소문자 무시) |
+| BE1 | POST `/auth/check-username` · `/auth/check-email` · `/auth/check-nickname` | 각각 `{username}` · `{email}` · `{nickname}` (로그인 불필요) | available(`true`면 사용 가능). 가입과 같은 규칙으로 다듬어(공백 제거, 아이디·이메일 소문자, 닉네임 대소문자 무시) 비교. 규칙 위반은 400 `INVALID_INPUT`. 확인 뒤에도 가입 때 다시 검사함 |
+| BE1 | POST `/auth/login` | username, password | accessToken, tokenType(`Bearer`), expiresIn(초), nickname. 실패는 401 `LOGIN_FAILED` |
+| BE1 | POST `/auth/password-reset/request` | email (로그인 불필요) | maskedEmail, expiresInMinutes(30). 보안키 10자를 메일로 보냄(이전 보안키는 무효). 없으면 404 `ACCOUNT_NOT_FOUND`, 메일 실패 503 `MAIL_UNAVAILABLE` |
+| BE1 | POST `/auth/password-reset/confirm` | resetKey, newPassword, newPasswordConfirm(선택) | 204. 보안키가 틀리거나 만료(30분)·사용됐으면 400 `INVALID_RESET_KEY`. 새 비밀번호 규칙은 가입과 같음 |
+| BE1 | POST `/auth/find-id` | email (로그인 불필요) | maskedUsername(예: `st*****23`), maskedEmail(예: `s***@example.com`). 없으면 404 `ACCOUNT_NOT_FOUND` |
+| BE1 | POST `/auth/logout` | 본문 없음, 토큰 필요 | 204. 서버는 기록만 남기고, 화면이 토큰을 지우면 로그아웃이 끝남 |
+| BE1 | GET `/members/me` | 토큰 필요 | id, username, email, nickname |
+| BE1 | PATCH `/members/me/nickname` | `{nickname}`, 토큰 필요. 가입과 같은 규칙(앞뒤 공백 빼고 2~20자) | 바뀐 내 정보 id, username, email, nickname. 다른 회원이 쓰는 닉네임은 409 `DUPLICATE_NICKNAME`(대소문자 무시, 내 지금 닉네임은 중복 아님) |
+| BE1 | POST `/members/me/withdraw` | `{password}`, 토큰 필요 | 204(본문 없음). 내 회원·TIL·대화방·대화 기록·비밀번호 재설정 보안키를 지우고, 커밋 뒤 글마다 AI 색인 삭제를 요청함. 비밀번호가 틀리면 400 `WRONG_PASSWORD` "비밀번호가 맞지 않습니다."(`data.errors.password`), 비우면 400 `INVALID_INPUT` "비밀번호를 입력해 주세요.", 토큰이 없거나 이미 탈퇴한 계정의 토큰이면 401. 비밀번호를 본문으로 받아야 해서 DELETE 대신 POST를 씀 |
+| BE1 | GET `/chat/rooms?page=0&size=20` | 토큰 필요. size 1~100 | 내 채팅 목록(사이드). content는 `[{id, title, lastMessageAt}]`, 최근에 대화한 방부터. title은 첫 질문 앞 30자 |
+| BE1 | GET `/chat/messages?roomId=1&page=0&size=50` | 토큰 필요. roomId 필수, size 1~100 | 그 대화방의 기록. 남의 방·없는 방은 404 `CHAT_ROOM_NOT_FOUND`. content는 말풍선 배열 `[{id, role(USER·ASSISTANT), content, sources, toolName, createdAt}]`, page·size·totalElements·totalPages·first·last. page 0이 가장 최근이고, 한 페이지 안은 오래된 것부터 |
+| BE1 | GET `/categories` | 토큰 필요 | 과목 배열 `[{id, name}]`, 정해 둔 순서(Java, Spring, DB, Frontend, AI). 페이징 없음 |
+| BE1 | POST `/chat` | question(1~500자, 공백만은 안 됨), roomId(선택, 새 채팅이면 생략) | 200 `text/event-stream`. 이벤트는 아래 [챗봇](#챗봇) 절. 스트림을 열기 전 오류는 공통 오류 JSON |
+| BE2 | GET `/tils?categoryId=3&q=JPA&from=2026-12-01&to=2026-12-18&page=0` | 토큰 필요. categoryId·q는 선택, page는 0부터. `from`·`to`(선택, `YYYY-MM-DD`, 그날 포함)는 학습 날짜 범위. 둘 중 하나만 줘도 됨. `from`이 `to`보다 늦으면 400 `INVALID_INPUT`(`data.errors.to`), 날짜 형식이 틀리면 400 `INVALID_INPUT`. sort·size는 받지 않음 | 내 TIL 목록. 학습 날짜 최신순(같은 날짜는 나중에 쓴 글부터) 10개. content는 카드 배열 `[{id, categoryId, categoryName, title, preview, studyDate, indexed}]`, page·size·totalElements·totalPages·first·last |
+| BE2 | GET `/tils/{id}` | 토큰 필요 | id, categoryId, categoryName, title, content, studyDate, indexed, createdAt, updatedAt. 남의 글은 403 `TIL_FORBIDDEN`, 없는 글은 404 `TIL_NOT_FOUND` |
+| BE2 | POST `/tils` | title, content, categoryId, studyDate | 201 · 상세와 같은 형식. 없는 과목은 404 `CATEGORY_NOT_FOUND` |
+| BE2 | PUT `/tils/{id}` | 작성과 같음(네 칸 모두 보냄) | 상세와 같은 형식. 남의 글은 403 `TIL_FORBIDDEN`, 없는 글·과목은 404 |
+| BE2 | DELETE `/tils/{id}` | 토큰 필요, 본문 없음 | 204. 남의 글은 403 `TIL_FORBIDDEN`, 없는 글은 404 `TIL_NOT_FOUND` |
 
 ### TIL 글 (`/tils`)
 
@@ -125,7 +126,7 @@ Spring이 지킬 것:
 
 화면이 지킬 것:
 
-- POST 요청에 JWT를 붙여야 하므로 `EventSource` 대신 fetch로 받은 스트림을 읽습니다.
+- 브라우저는 Next.js의 `/api/chat`에 POST 요청을 보내고 fetch로 SSE 응답을 읽습니다. Next.js 서버가 세션 쿠키의 JWT를 `Authorization: Bearer` 헤더에 붙여 Spring에 전달합니다.
 - SSE 규격대로 읽습니다. 빈 줄로 이벤트를 나누고, `event:`·`data:` 뒤의 공백 하나는 있을 수도 없을 수도 있으며, `:`로 시작하는 줄은 무시합니다. 이벤트 하나가 여러 번에 나뉘어 도착할 수 있습니다.
 
 기록 조회 Tool(`my_recent_tils`, `my_til_count_by_category`)로만 답한 경우 `sources`가 빈 배열이어도 정상입니다. 브라우저는 회원 번호를 보내지 않습니다. OpenAI 호출은 AI 서비스만 수행합니다. [질문별 기대 동작](ai.md)을 함께 확인하세요.
@@ -141,7 +142,7 @@ Spring이 지킬 것:
 | --- | --- | --- | --- | --- | --- |
 | POST | `/internal/chat` | memberId, question, history | 200 SSE 스트림 (progress, delta, done) | `/api/chat` 요청마다 | 이벤트 사이 30초 |
 | POST | `/internal/index` | postId, memberId, title, category, studyDate, content | 204 | TIL 작성·수정 커밋 뒤 | 10초 |
-| DELETE | `/internal/index/{postId}` | 없음 | 204 (없는 글도 204) | TIL 삭제 커밋 뒤 | 10초 |
+| DELETE | `/internal/index/{postId}` | 없음 | 204 (없는 글도 204) | TIL 삭제 또는 회원 탈퇴 커밋 뒤(글마다) | 10초 |
 | GET | `/health` | 없음, 토큰 불필요 | 200 `{"status":"ok"}` | 기동 확인 | 2초 |
 
 ### POST /internal/chat
@@ -167,7 +168,7 @@ Spring이 지킬 것:
 
 | event | data | 언제 |
 | --- | --- | --- |
-| `progress` | `{"step": "...", "message": "..."}` | 처리 단계가 바뀔 때. `message`는 화면에 그대로 보여 줄 문구입니다 |
+| `progress` | `{"step": "...", "message": "..."}` | 처리 단계가 바뀔 때. 모델을 부를 때마다 `generating`("답을 만드는 중…"), Tool을 실행할 때마다 `searching`("내 TIL에서 찾는 중…")이 옵니다. `message`는 화면에 그대로 보여 줄 문구입니다 |
 | `delta` | `{"text": "..."}` | 답의 글자 조각. 받은 순서대로 이어 붙이면 답이 됩니다 |
 | `done` | `{"answer": "...", "sources": [...]}` | 마지막 이벤트. `answer`는 `delta`를 모두 이어 붙인 답입니다 |
 | `error` | `{"code": "...", "message": "..."}` | 스트림을 연 뒤 실패했을 때. `code`는 `AI_RATE_LIMITED`나 `AI_UNAVAILABLE`이고, 이 이벤트 뒤에 스트림이 닫힙니다 |
@@ -235,4 +236,4 @@ AI 서비스는 본문을 조각으로 나누고 조각마다 앞에 `[제목 / 
 ### 색인 상태 (`indexed_at`)
 
 - Spring은 TIL을 작성·수정하는 트랜잭션에서 `indexed_at`을 비웁니다. 커밋 뒤 색인 API가 204를 돌려주면 Spring이 `indexed_at`을 채웁니다.
-- Spring은 기동할 때 `indexed_at`이 빈 글을 색인 API로 다시 보냅니다.
+- Spring은 기동할 때 `indexed_at`이 빈 글이 있으면 먼저 AI 서비스 `GET /health`를 확인하고, 응답하면 그 글들을 색인 API로 다시 보냅니다. AI 서비스가 꺼져 있으면 건너뛰고, `indexed_at`이 비어 있으니 다음 기동 때 다시 보냅니다.
